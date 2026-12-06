@@ -34,3 +34,8 @@ Thumbs.db
 *.swp
 *.swo
 .antigravity/
+
+# Installed agent skills (restore from skills-lock.json)
+/.agents/skills/
+/.claude/skills/
+/agent/skills/
