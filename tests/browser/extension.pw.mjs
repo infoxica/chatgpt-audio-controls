@@ -1248,7 +1248,12 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await page.locator('.layout-settings').getByRole('button',{name:'Reset layout'}).click();
     await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('composer');
     await page.getByRole('button',{name:'Shortcuts & Gestures'}).click();
-    await expect(page.locator('.release-ui kbd')).toHaveCount(17);await expect(page.locator('.release-ui')).toContainText('Alt+Shift+Y');
+    const commands = await worker.evaluate(() => Object.keys(chrome.runtime.getManifest().commands));
+    const shortcuts = page.locator('.command-shortcuts');
+    await expect(shortcuts.locator('.shortcut-row kbd')).toHaveCount(commands.length);
+    const freshAudio = shortcuts.locator('.shortcut-row').filter({hasText: 'Request fresh audio for this response'});
+    await expect(freshAudio.locator('kbd')).toHaveText('Not assigned');
+    await expect(shortcuts.getByText('Alt+Shift+Y', {exact: true})).toBeVisible();
     await page.close();
   });
   if(distribution==='extension') test('compact settings support, language order, shortcut edit guidance and screenshots',async()=>{
