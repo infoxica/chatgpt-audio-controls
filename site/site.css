@@ -43,6 +43,8 @@
 .demo-transcript{margin-block:16px;font-size:14px;color:var(--muted,#888)}.demo-transcript summary{cursor:pointer;padding-block:10px}.demo-transcript li{margin-block:8px}
 
 /* A quiet, optional way to support the independent developer. */
+.top .contact-header { text-decoration:none; min-height:44px; }
+.top .contact-header[aria-current="page"],.navigation-item[aria-current="page"],.mega-link[aria-current="page"] { color:var(--text); text-decoration:underline; text-underline-offset:5px; }
 .donate-header { gap:6px; min-height:44px; color:var(--text); border-color:#db709355; white-space:normal; }
 .donate-header svg,.support-heart,.donation-amounts svg { color:#d66b91; flex-shrink:0; }
 .support-section { border:0; padding:0; margin-block:32px; }
@@ -113,8 +115,9 @@ p,li{overflow-wrap:anywhere}
  .top .brand{font-size:12px;gap:6px;flex-shrink:1;min-width:0}.top .brand img{width:28px;height:28px}
  .top .header-actions{gap:2px;flex-wrap:nowrap;flex:none;direction:ltr}.top .header-settings{gap:2px}
  .top .donate-header,.top .theme-toggle,.top .language-picker,.top .mobile-navigation .navigation-trigger{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:44px;padding:8px;flex:none}
- .top .donate-header span{display:none}
+ .top .contact-header,.top .donate-header span{display:none}
 }
+
 
 .hero .eyebrow { flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .eyebrow-brand, .store-stat { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

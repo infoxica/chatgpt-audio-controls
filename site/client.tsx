@@ -13,7 +13,8 @@ hydrateRoot(document.getElementById('site-controls')!, <HeaderControls {...props
 hydrateRoot(document.getElementById('site-navigation')!, <SiteNavigation {...props<SiteNavigationProps>('site-navigation')} />, { identifierPrefix: 'site-navigation' });
 const faq = document.getElementById('site-faq');
 if (faq) hydrateRoot(faq, <FaqAccordion {...props<FaqAccordionProps>('site-faq')} />, { identifierPrefix: 'site-faq' });
-hydrateRoot(document.getElementById('site-consent')!, <ConsentBanner {...props<ConsentBannerProps>('site-consent')} />, { identifierPrefix: 'site-consent' });
+const consent = document.getElementById('site-consent');
+if (consent) hydrateRoot(consent, <ConsentBanner {...props<ConsentBannerProps>('site-consent')} />, { identifierPrefix: 'site-consent' });
 
 installImageViewer();
 const stats = document.querySelector<HTMLElement>('.store-stats');
