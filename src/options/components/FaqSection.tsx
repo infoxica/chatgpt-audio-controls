@@ -1,3 +1,4 @@
+import { playbackFaq } from '../../shared/i18n/playback-faq';
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
 import { TranslationSchema } from "../../shared/i18n";
@@ -42,11 +43,11 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ t, language }) => {
           <HelpCircle size={16} color="var(--accent)" />
           <span>{t.options.faq.title}</span>
         </div>
-        <p className="card-desc">
-          {t.options.faq.subtitle}
-        </p>
 
         <div style={{ marginTop: 8 }}>
+          {playbackFaq(language).map(([question, answer]) => (
+            <FaqItem key={question} question={question} answer={<p>{answer}</p>} />
+          ))}
           <FaqItem
             question={t.options.faq.q1}
             answer={<p>{t.options.faq.a1}</p>}

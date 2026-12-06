@@ -54,7 +54,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({ t, language, theme }) => {
         <div className="toggle-row">
           <div className="toggle-info">
             <span className="toggle-label" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={14} color="var(--accent)" /> {t.popup.about.privacyTitle}
+              <ShieldCheck size={14} color="var(--accent)" /> {getReleaseCopy(language).privacy}
             </span>
             <span className="toggle-desc">{getReleaseCopy(language).privacyBody}</span>
           </div>

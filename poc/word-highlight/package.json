@@ -1,0 +1,6 @@
+{
+  "name": "offline-word-highlight-poc",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@huggingface/transformers": "3.8.1" }
+}

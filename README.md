@@ -71,6 +71,10 @@ Align the controls with the top or bottom of your composer.
 ## ✨ Features
 
 ### 🎛️ Integrated Floating Player
+- **Stop and replay.** Stop returns to the beginning and keeps the recording for replay or download. Pause keeps your place. If a recording cuts off, Shift-click Stop or use the **Request fresh audio for this response** shortcut. When ChatGPT keeps the recording in the open tab, you’ll be asked to reload the chat. Finish any edits or uploads first. The player then requests the same reply again.
+- **Free-floating desktop stack**: Drag to a clear position or use a fixed preset. Focus the group handle and use arrows (Shift for 10 pixels), Enter to save, or Escape to cancel. Pill grips swap the order.
+- **Optional automatic reading.** Turn on **Automatically read new responses** to hear the first reply in a new chat and each new reply in an ongoing chat. Keep the chat in the foreground. If another reply is playing when the new one finishes, playback continues and the new reply is skipped.
+- **Desktop dictation command**: Assign Start / finish dictation in your browser's extension shortcuts and choose Global where supported. It brings ChatGPT forward, uses its native dictation microphone and leaves the text for review without sending it. Conflicting browser or OS shortcuts can take precedence; assignments are not synchronized with ChatGPT. The userscript provides a focused-page action only.
 - **Sleek Seeker & Scrubbing**: Precise 2px→4px progress bar with live timers (`0:00 / 0:00`).
 - **Hold to Accelerate**: Hold down the ◀10s or 10s▶ buttons to smoothly scrub through long audio with dynamic acceleration (up to 50× seek rate).
 - **Speed Presets**: Instant switching between `0.5×`, `0.75×`, `1.0×`, `1.25×`, `1.5×`, `1.75×`, `2.0×`, `2.5×`, and `3.0×`.
@@ -239,6 +243,11 @@ If you prefer using a userscript manager (on Firefox, Chrome, Safari, or Edge):
 ---
 
 ## ❓ FAQ
+
+<details>
+<summary><strong>Why do some words sound unusual?</strong></summary>
+ChatGPT generates the voice and pronunciation; Audio Controls manages playback. Repeated letters, slang, and unusual spellings can sometimes sound unexpected. Try ChatGPT's native Read Aloud for comparison. If the audio sounds different only with the extension enabled, please report it so we can investigate.
+</details>
 
 <details>
 <summary><strong>How do I download the speech audio?</strong></summary>

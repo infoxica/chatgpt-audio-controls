@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "오디오 정지"
+  },
+  "command_regenerate_audio": {
+    "message": "이 답변의 음성 다시 생성"
+  },
+  "command_toggle_dictation": {
+    "message": "받아쓰기 시작 / 완료"
+  },
   "command_play_pause": {
     "message": "재생 / 일시 정지"
   },

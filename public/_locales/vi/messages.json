@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Dừng âm thanh"
+  },
+  "command_regenerate_audio": {
+    "message": "Tạo lại âm thanh cho câu trả lời này"
+  },
+  "command_toggle_dictation": {
+    "message": "Bắt đầu / kết thúc đọc chính tả"
+  },
   "command_play_pause": {
     "message": "Phát / Tạm dừng"
   },

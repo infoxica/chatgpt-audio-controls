@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "توقف صدا"
+  },
+  "command_regenerate_audio": {
+    "message": "ساخت دوبارهٔ صوت این پاسخ"
+  },
+  "command_toggle_dictation": {
+    "message": "شروع / پایان گفتارنویسی"
+  },
   "command_play_pause": {
     "message": "پخش / مکث"
   },

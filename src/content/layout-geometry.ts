@@ -2,9 +2,9 @@ import { LayoutProfile } from '../shared/layout';
 export type Rect = { x: number; y: number; width: number; height: number };
 export type GeometryEnvironment = { actions?: Rect[]; cornerLeft?: number; cornerRight?: number };
 export type PlayerGeometry = { seek: Rect; controls: Rect; circle: Rect; circleVisual?: Rect; verticalSeek: boolean; verticalControls: boolean; compactControls?: boolean; surface?: Rect; attachedToComposer?: boolean };
-// Eight full-size controls, or grip + transport + More, plus padding/border.
-export const FULL_CONTROLS_LENGTH = 356;
-export const COMPACT_CONTROLS_LENGTH = 224;
+// Nine full-size controls, or grip + four transport buttons + More, plus padding/border.
+export const FULL_CONTROLS_LENGTH = 400;
+export const COMPACT_CONTROLS_LENGTH = 268;
 export const intersects = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 export const fits = (r: Rect, v: Rect) => r.x >= v.x - .5 && r.y >= v.y - .5 && r.x + r.width <= v.x + v.width + .5 && r.y + r.height <= v.y + v.height + .5;
 export const distanceToRect = (x: number, y: number, r: Rect) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.width), Math.max(r.y - y, 0, y - r.y - r.height));
@@ -25,7 +25,7 @@ function resolveWithActions(p: LayoutProfile, v: Rect, expanded: boolean, compos
   for (let attempt = 0; attempt <= (environment.actions?.length || 0); attempt++) {
     const result = resolveGeometry(p, area, expanded, composer, rtl, narrow, environment, controlsLength);
     if (!result) return null;
-    const parts = expanded ? [result.seek, result.controls, result.circle, ...(result.surface ? [result.surface] : [])] : [result.circle];
+    const parts = expanded ? [result.seek, result.controls, result.circle, ...(p.preset === 'free' && result.surface ? [result.surface] : [])] : [result.circle];
     const collision = environment.actions?.find(o => parts.some(r => intersects(r, { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16 })));
     if (!collision) return result;
     if (!p.preset.startsWith('top')) return null;
@@ -36,11 +36,25 @@ function resolveWithActions(p: LayoutProfile, v: Rect, expanded: boolean, compos
   return null;
 }
 function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer: Rect | undefined, rtl: boolean, narrow: boolean, environment: GeometryEnvironment, controlsLength: number): PlayerGeometry | null {
-  const gap = 6, thick = 48, seekLength = 244;
+  const gap = 6, thick = 48, seekLength = 220;
   let compactControls = controlsLength === COMPACT_CONTROLS_LENGTH;
   let a: Rect, b: Rect, circle: Rect, circleVisual: Rect | undefined, verticalSeek = false, verticalControls = false, surface: Rect | undefined;
-  if (p.preset === 'composer') {
+  if (p.preset === 'free') {
+    if (narrow) return null;
+    const width = Math.min(FULL_CONTROLS_LENGTH + 8, v.width);
+    if (width < COMPACT_CONTROLS_LENGTH + 8 || v.height < 100) return null;
+    compactControls = width - 8 < FULL_CONTROLS_LENGTH;
+    const position = p.position || { x: .5, y: .3 };
+    const x = v.x + (v.width - width) * position.x;
+    const y = v.y + (v.height - 100) * position.y;
+    const handleLeft = position.x < .5;
+    surface = rect(x, y, width, 100);
+    a = rect(x + (handleLeft ? 48 : 4), y + (p.seekFirst ? 2 : 50), width - 52, 48);
+    b = rect(x + 4, y + (p.seekFirst ? 50 : 2), width - 8, 48);
+    circle = rect(handleLeft ? x + 4 : x + width - 48, a.y + 2, 44, 44);
+  } else if (p.preset === 'composer') {
     if (!composer || composer.width < 232) return null;
+    // Restore 1.4.1 docking rules; control lengths alone include the new Stop button.
     const width = composer.width, stacked = narrow, dockControlsLength = width < 600 ? COMPACT_CONTROLS_LENGTH : controlsLength;
     compactControls = (stacked ? width - 12 : dockControlsLength) < FULL_CONTROLS_LENGTH;
     if (!stacked && width < 430) return null;
@@ -129,6 +143,6 @@ function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer:
     const result = { seek, controls, circle, verticalSeek, verticalControls, compactControls };
     return (expanded ? [seek, controls, circle] : [circle]).every(r => fits(r, v)) ? result : null;
   }
-  const result = { seek: a, controls: b, circle, circleVisual, verticalSeek, verticalControls, compactControls, surface, attachedToComposer: !!surface };
+  const result = { seek: a, controls: b, circle, circleVisual, verticalSeek, verticalControls, compactControls, surface, attachedToComposer: p.preset === 'composer' };
   return (expanded ? [a, b, circle, ...(surface ? [surface] : [])] : [circle]).every(r => fits(r, v)) ? result : null;
 }

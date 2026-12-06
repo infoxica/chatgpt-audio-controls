@@ -6,7 +6,7 @@ if (!compiled.success) throw new Error('Could not build command worker fixture')
 const source = await compiled.outputs[0].text();
 function worker(available = true) {
   const listeners: Record<string, (...args: any[]) => any> = {}, calls: unknown[] = [];
-  const event = (name: string) => ({ addListener: (cb: (...args: any[]) => any) => { listeners[name] = cb; } });
+  const event = (name: string) => ({ addListener: (cb: (...args: any[]) => any) => { const previous = listeners[name]; listeners[name] = (...args) => { previous?.(...args); return cb(...args); }; } });
   const chrome = {
     runtime: { id: 'test', onInstalled: event('install'), onStartup: event('startup'), onMessage: event('message'), openOptionsPage: () => calls.push('options') },
     storage: { onChanged: event('storage') },
@@ -18,11 +18,12 @@ function worker(available = true) {
 }
 test('registered commands route once to the active tab main frame; unknown commands are ignored', async () => {
   const { listeners, calls } = worker();
-  for (const command of COMMANDS) listeners.command(command);
+  const pageCommands = COMMANDS.filter(command => command !== 'toggle-dictation');
+  for (const command of pageCommands) listeners.command(command);
   listeners.command('unregistered');await new Promise(resolve => setTimeout(resolve, 0));
-  expect(calls).toHaveLength(COMMANDS.length * 2);
-  expect(calls.filter(Array.isArray)).toEqual(COMMANDS.map(type => [7, { type }, { frameId: 0 }]));
-  expect(calls.filter(c => !Array.isArray(c))).toEqual(COMMANDS.map(() => ({active:true,lastFocusedWindow:true})));
+  expect(calls).toHaveLength(pageCommands.length * 2);
+  expect(calls.filter(Array.isArray)).toEqual(pageCommands.map(type => [7, { type }, { frameId: 0 }]));
+  expect(calls.filter(c => !Array.isArray(c))).toEqual(pageCommands.map(() => ({active:true,lastFocusedWindow:true})));
 });
 test('missing command API and rejected queries return unassigned bindings without breaking settings', async () => {
   const mobile=worker(false);let response: unknown;

@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Apturēt audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Izveidot šīs atbildes audio no jauna"
+  },
+  "command_toggle_dictation": {
+    "message": "Sākt / pabeigt diktēšanu"
+  },
   "command_play_pause": {
     "message": "Atskaņot audio / Pauzēt audio"
   },

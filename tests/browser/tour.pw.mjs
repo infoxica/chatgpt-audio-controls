@@ -21,10 +21,10 @@ async function tour(page,language='en',theme='system',fail=false) {
 
 test('tour supports back, forward, completion, keyboard and narrow viewports',async({page})=>{
   await tour(page);
-  await expect(page.locator('#progress')).toHaveText('1 / 5');
+  await expect(page.locator('#progress')).toHaveText('1 / 6');
   await expect(page.getByRole('button',{name:'Back',exact:true})).toBeDisabled();
-  await page.keyboard.press('ArrowRight'); await expect(page.locator('#progress')).toHaveText('2 / 5');
-  await page.keyboard.press('ArrowLeft'); await expect(page.locator('#progress')).toHaveText('1 / 5');
+  await page.keyboard.press('ArrowRight'); await expect(page.locator('#progress')).toHaveText('2 / 6');
+  await page.keyboard.press('ArrowLeft'); await expect(page.locator('#progress')).toHaveText('1 / 6');
   for(const width of [320,390,768]) {
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -32,7 +32,7 @@ test('tour supports back, forward, completion, keyboard and narrow viewports',as
   }
   await page.setViewportSize({width:1100,height:900});
   await page.screenshot({path:'build/browser-results/feature-tour-desktop.png'});
-  for(let i=0;i<4;i++)await page.locator('#next').click();
+  for(let i=0;i<5;i++)await page.locator('#next').click();
   await expect(page.locator('#next')).toHaveText('Open ChatGPT');
   await page.locator('#next').click(); await expect(page).toHaveURL('https://chatgpt.com/');
   await page.goBack();

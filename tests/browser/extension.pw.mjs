@@ -20,7 +20,7 @@ function fixture() { return `<!doctype html><html><head><meta charset="utf-8"><s
 const host=document.getElementById('host');
 async function start(){const r=await fetch('/speech.wav');const blob=await r.blob();host.src=URL.createObjectURL(blob);await host.play();}
 document.getElementById('native-read').onclick=start;document.getElementById('new-read').onclick=start;
-host.addEventListener('pause',()=>{if(host.src){URL.revokeObjectURL(host.src);host.removeAttribute('src');host.load();}});
+host.addEventListener('pause',()=>{if(host.src&&!(window.fixtureKeepNaturalEnd&&host.ended)){URL.revokeObjectURL(host.src);host.removeAttribute('src');host.load();}});
 </script></body></html>`; }
 
 for (const distribution of ['extension','userscript']) test.describe(distribution,()=>{
@@ -61,8 +61,98 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     expect(await storedLayout(page)).toEqual(saved);
     await page.close();
   });
+  test('compact free surface keeps both orders and flips its handle without RTL moving the saved position',async()=>{
+    const page=await open(1512);await page.emulateMedia({reducedMotion:'reduce'});
+    await page.evaluate(()=>document.documentElement.classList.add('light'));
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    for(const language of ['en','ar']) {
+      await setting(page,{language,hideFloatingControls:false});
+      for(const x of [.1,.8]) for(const seekFirst of [true,false]) {
+        await layout(page,profile({preset:'free',seekFirst,position:{x,y:.2}}));
+        await expect(page.locator('#cgpt-ra-dock')).toHaveClass(/cgpt-ra-free-surface/);
+        await expect.poll(()=>page.evaluate(({x,seekFirst})=>{
+          const rect=id=>document.querySelector(id).getBoundingClientRect();
+          const s=rect('#cgpt-ra-dock'),a=rect('#cgpt-ra-left'),b=rect('#cgpt-ra-right'),c=rect('#cgpt-ra-floating-toggle');
+          return s.width===408&&s.height===100&&(x<.5?c.left<a.left:c.left>=a.right)&&((a.top<b.top)===seekFirst)&&[a,b,c].every(r=>r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom);
+        },{x,seekFirst})).toBe(true);
+        await expect(page.locator('#cgpt-ra-layer > .cgpt-ra-dock-join')).toBeHidden();
+        await expect(page.locator('#cgpt-ra-floating-toggle')).not.toHaveClass(/cgpt-ra-dock-toggle/);
+      }
+    }
+    await setting(page,{language:'en'});
+    for(const x of [160,1340]) {
+      const previous=(await storedLayout(page)).desktop.position;
+      await startDrag(page,'#cgpt-ra-floating-toggle');await page.mouse.move(x,400);
+      await expect(page.locator('.cgpt-ra-free-target .cgpt-ra-drop-shape')).toHaveCount(2);
+      const target=await page.locator('.cgpt-ra-free-target .cgpt-ra-drop-shape').first().boundingBox();
+      await page.mouse.up();await expect.poll(async()=>(await storedLayout(page)).desktop.position).not.toEqual(previous);
+      await expect.poll(()=>page.locator('#cgpt-ra-dock').boundingBox()).toEqual(target);
+      await expect.poll(()=>page.evaluate(()=>{
+        const c=document.querySelector('#cgpt-ra-floating-toggle').getBoundingClientRect(),s=document.querySelector('#cgpt-ra-dock').getBoundingClientRect();return c.x<s.x+s.width/2;
+      })).toBe(x<756);
+    }
+    await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-compact-free.png`});
+    await page.locator('#cgpt-ra-floating-toggle').click();await expect(page.locator('#cgpt-ra-dock')).toBeHidden();
+    await page.close();
+  });
+  test('1.4.1 docking tracks ordinary composer growth and replacement',async()=>{
+    const page=await open(1512);await page.emulateMedia({reducedMotion:'reduce'});
+    await setting(page,{language:'en',hideFloatingControls:false});await layout(page,profile({preset:'composer'}));
+    await page.evaluate(()=>{
+      const form=document.querySelector('form');form.id='real-composer';
+      form.querySelector('button').style.cssText='position:absolute;top:2px;right:24px;width:44px;height:44px';
+    });
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    for(const [width,height,top] of [[760,140,320],[460,340,400],[600,70,630],[760,100,650]]) {
+      await page.locator('#real-composer').evaluate((el,{width,height,top})=>Object.assign(el.style,{width:`${width}px`,height:`${height}px`,top:`${top}px`,bottom:'auto'}),{width,height,top});
+      const before=await page.locator('#real-composer').getAttribute('style');
+      for(const seekFirst of [true,false]) {
+        await layout(page,profile({preset:'composer',seekFirst}));
+        await expect.poll(()=>page.evaluate(()=>{
+          const c=document.querySelector('#real-composer').getBoundingClientRect(),d=document.querySelector('#cgpt-ra-dock').getBoundingClientRect();
+          return Math.abs(d.bottom-c.top)<.5&&Math.abs(d.width-c.width)<.5;
+        })).toBe(true);
+        expect(await page.locator('#real-composer').getAttribute('style')).toBe(before);
+        await expect(page.locator('#cgpt-ra-right')).toBeVisible();
+      }
+    }
+    await page.locator('#real-composer').evaluate(el=>el.replaceWith(el.cloneNode(true)));
+    await expect.poll(()=>page.evaluate(()=>document.querySelector('#cgpt-ra-dock').getBoundingClientRect().bottom===document.querySelector('#real-composer').getBoundingClientRect().top)).toBe(true);
+    await page.close();
+  });
+  test('volume hover and scroll expose level; compact help has no horizontal overflow',async()=>{
+    const page=await open();await setting(page,{language:'en',hideFloatingControls:false});await layout(page,profile({preset:'composer'}));
+    await page.locator('#native-read').click();await page.bringToFront();await revealSecondary(page);
+    const volume=page.locator('.cgpt-ra-volume-btn');await expect(volume).toHaveAttribute('title',/100%$/);
+    await volume.hover();await page.mouse.wheel(0,60);
+    await expect(volume).toHaveAttribute('title',/95%$/);await expect(volume).toHaveAttribute('aria-label',/95%$/);
+    await expect(page.locator('.cgpt-ra-volume-feedback')).toHaveText('95%');await expect(page.locator('.cgpt-ra-volume-feedback')).toBeVisible();
+    await expect(page.locator('.cgpt-ra-volume-feedback')).toBeHidden({timeout:4000});
+    for(const language of ['en','de','ar']) {
+      await setting(page,{language});
+      for(const width of [320,390,768,1512]) {
+        // A fresh extension install opens its welcome tab asynchronously.
+        // Keep this interactive resize sweep foregrounded, as real clicks are.
+        await page.bringToFront();
+        await page.setViewportSize({width,height:800});
+        await expect.poll(()=>page.locator('#cgpt-ra-right').evaluate(el=>el.classList.contains('cgpt-ra-compact-controls'))).toBe(width<768);
+        await revealSecondary(page);
+        await expect(page.locator('.cgpt-ra-help-wrap > button'), `${language} ${width}: help trigger`).toBeVisible();
+        if(!await page.locator('.cgpt-ra-help').isVisible())await page.locator('.cgpt-ra-help-wrap > button').click();
+        await expect(page.locator('.cgpt-ra-help')).toBeVisible();
+        expect(await page.locator('.cgpt-ra-help').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        expect(await page.locator('.cgpt-ra-help').textContent()).not.toContain('The visibility shortcut also works while typing.');
+        if(language==='en'&&width===390)await page.locator('.cgpt-ra-help').screenshot({path:`build/acceptance-1.5.0/${distribution}-compact-help.png`});
+        await page.keyboard.press('Escape');
+      }
+    }
+    await setting(page,{language:'en'});await layout(page);
+    await page.close();
+  });
   test('feature tour is accessible from player help in both distributions',async()=>{
-    const page=await open(); await page.locator('#cgpt-ra-floating-toggle').click();
+    const page=await open(); await setting(page,{language:'en',hideFloatingControls:false});
+    await expect(page.locator('.cgpt-ra-help-title')).toHaveText('Read Aloud Shortcuts');
+    await page.locator('#cgpt-ra-floating-toggle').click();
     await expect(page.locator('#cgpt-ra-right')).toBeVisible();
     if(await page.locator('.cgpt-ra-more').isVisible()) await page.locator('.cgpt-ra-more').click();
     await page.locator('.cgpt-ra-help-wrap > button').click();
@@ -70,7 +160,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     if(distribution==='extension') {
       const created=context.waitForEvent('page'); await link.click(); const tour=await created;
       await expect(tour).toHaveURL(`chrome-extension://${extensionId}/src/tour/index.html`);
-      await expect(tour.locator('#progress')).toHaveText('1 / 5'); await tour.close();
+      await expect(tour.locator('#progress')).toHaveText('1 / 6'); await tour.close();
       const surface=await context.newPage();
       await surface.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
       await expect(surface.locator('aside').getByRole('link',{name:'Feature tour',exact:true})).toBeVisible();
@@ -80,7 +170,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
       const replay=surface.locator('.sidebar-footer').getByRole('link',{name:'Feature tour',exact:true});
       await expect(replay).toBeVisible(); await replay.focus(); await expect(replay).toBeFocused();
       const reopened=context.waitForEvent('page'); await replay.click(); const replayed=await reopened;
-      await expect(replayed.locator('#progress')).toHaveText('1 / 5'); await replayed.close(); await surface.close();
+      await expect(replayed.locator('#progress')).toHaveText('1 / 6'); await replayed.close(); await surface.close();
     } else {
       await link.click(); await expect(page.locator('#cgpt-ra-tour')).toBeVisible();
       await expect(page.locator('#cgpt-ra-tour #progress')).toHaveText('1 / 5');
@@ -99,7 +189,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
   });
   test('transport order and nested accent changes propagate without changing appearance',async()=>{
     const page=await open(1512);await page.locator('#cgpt-ra-floating-toggle').click();
-    expect(await page.locator('.cgpt-ra-transport-row > button').evaluateAll(els=>els.map(e=>e.classList.contains('cgpt-ra-play')?'play':e.classList.contains('cgpt-ra-back')?'back':'next'))).toEqual(['play','back','next']);
+    expect(await page.locator('.cgpt-ra-transport-row > button').evaluateAll(els=>els.map(e=>e.classList.contains('cgpt-ra-play')?'play':e.classList.contains('cgpt-ra-stop')?'stop':e.classList.contains('cgpt-ra-back')?'back':'next'))).toEqual(['play','stop','back','next']);
     const appearance=await page.locator('html').getAttribute('class');
     let dashboard;
     if(distribution==='extension'){dashboard=await context.newPage();await dashboard.goto(`chrome-extension://${extensionId}/src/options/index.html`);}
@@ -118,6 +208,246 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     if(dashboard){const popup=await context.newPage();await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);await expect.poll(()=>popup.locator('html').evaluate(e=>e.style.getPropertyValue('--accent'))).toBe('#53b559');await popup.close();await dashboard.close();}
     await page.close();
   });
+  test('Stop retains exact audio and replays from zero without collapsing',async()=>{
+    const page=await open(); await page.bringToFront(); await page.locator('#native-read').click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(1);
+    await page.locator('.cgpt-ra-stop').click();
+    await expect(page.locator('.cgpt-ra-current')).toHaveText('0:00');
+    await expect(page.locator('#cgpt-ra-right')).toBeVisible();
+    await page.locator('.cgpt-ra-stop').click();
+    expect(await page.locator('#host').evaluate(a=>a.paused)).toBe(true);
+    await revealSecondary(page); const downloading = page.waitForEvent('download'); await page.locator('.cgpt-ra-download').click();
+    expect(await fs.readFile(await (await downloading).path())).toEqual(wav()); await page.keyboard.press('Escape');
+    await page.locator('.cgpt-ra-play').click(); await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    expect(await time(page)).toBeLessThan(5);
+    await page.evaluate(()=>document.documentElement.classList.add('light'));
+    await page.waitForTimeout(300);
+    await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-stop-replay.png`});
+    await page.close();
+  });
+  test('foreground autoplay starts only new completed responses and Stop suppresses repeats',async()=>{
+    const page=await open(); await page.bringToFront();
+    await page.evaluate(()=>{
+      const article=document.querySelector('article');
+      const response=document.createElement('div'); response.dataset.messageAuthorRole='assistant';response.dataset.messageId='history';response.textContent='Fictional response.';article.prepend(response);
+      const button=document.querySelector('#native-read');button.dataset.testid='voice-play-turn-action-button';
+      window.fixtureReads=0;button.addEventListener('click',()=>window.fixtureReads++);
+    });
+    await setting(page,{language:'en',autoReadResponses:true,notifyDownloadReady:false});
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await page.waitForTimeout(650);
+    expect(await page.evaluate(()=>window.fixtureReads)).toBe(0);
+    await page.evaluate(()=>{const r=document.querySelector('[data-message-id]');r.dataset.messageId='new';r.dataset.isStreaming='true';});
+    await page.waitForTimeout(650);expect(await page.evaluate(()=>window.fixtureReads)).toBe(0);
+    await page.evaluate(()=>document.querySelector('[data-message-id]').dataset.isStreaming='false');
+    await expect.poll(()=>page.evaluate(()=>window.fixtureReads)).toBe(1);
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('.cgpt-ra-stop').click();await page.waitForTimeout(650);
+    expect(await page.evaluate(()=>window.fixtureReads)).toBe(1);
+    await setting(page,{language:'en',autoReadResponses:false}); await page.close();
+  });
+  test('first-chat autoplay follows URL assignment and retries native audio only on explicit regeneration', async () => {
+    const page=await open(); await page.bringToFront();
+    await setting(page,{autoReadResponses:true,language:'en',notifyDownloadReady:false});
+    await layout(page);
+    const bytes=wav();let requests=0;
+    await page.route('**/speech.wav',route=>{
+      // Distinguish the replacement recording from replaying a cached Blob.
+      bytes.writeInt16LE(++requests,44);
+      return route.fulfill({contentType:'audio/wav',body:bytes});
+    });
+    await page.evaluate(()=>{
+      const button=document.querySelector('#native-read');button.dataset.testid='voice-play-turn-action-button';
+      document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true}));
+      history.replaceState({},'', '/c/first');
+      const response=document.createElement('div');response.dataset.messageAuthorRole='assistant';response.dataset.messageId='first';document.querySelector('article').prepend(response);
+      history.replaceState({presentation:true},'',location.href);
+    });
+    await expect.poll(()=>requests).toBe(1);
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('.cgpt-ra-stop').click();
+    await page.locator('.cgpt-ra-play').click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);expect(requests).toBe(1);
+    await page.evaluate(()=>{
+      const old=document.querySelector('[data-message-id]');old.replaceWith(old.cloneNode(true));
+      const other=document.createElement('article');other.innerHTML='<div data-message-author-role="assistant" data-message-id="different"></div><button data-testid="voice-play-turn-action-button">Read aloud</button>';
+      other.querySelector('button').onclick=()=>{window.wrongTurn=true};document.querySelector('main').append(other);
+    });
+    await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await expect.poll(()=>requests).toBe(2);
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    if(distribution==='extension') {
+      await worker.evaluate(async()=>{const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await chrome.tabs.sendMessage(tab.id,{type:'regenerate-audio'},{frameId:0});});
+      await expect.poll(()=>requests).toBe(3);
+      await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(()=>Boolean(window.wrongTurn))).toBe(false);
+    await revealSecondary(page);
+    const download=page.waitForEvent('download');await page.locator('.cgpt-ra-download').click();
+    expect(await fs.readFile(await (await download).path())).toEqual(bytes);
+    await setting(page,{autoReadResponses:false});await page.close();
+  });
+  test('manual regeneration targets the recorded reply and leaves unassociated audio available',async()=>{
+    const page=await open();await setting(page,{language:'en',autoReadResponses:false,notifyDownloadReady:false});await layout(page);
+    let requests=0;page.on('request',request=>{if(request.url().endsWith('/speech.wav'))requests++;});
+    await page.locator('#new-read').click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await expect(page.locator('#cgpt-ra-status')).toContainText('ChatGPT');
+    expect(requests).toBe(1);
+    await expect(page.locator('.cgpt-ra-stop')).toBeEnabled();
+    await page.evaluate(()=>{
+      const response=document.createElement('div');response.dataset.messageId='manual';response.dataset.messageAuthorRole='assistant';
+      document.querySelector('article').prepend(response);document.querySelector('#native-read').dataset.testid='voice-play-turn-action-button';
+    });
+    await page.locator('#native-read').click();await expect.poll(()=>requests).toBe(2);
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await expect.poll(()=>requests).toBe(3);await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.close();
+  });
+  test('rail transcript autoplay and Shift-Stop escape ChatGPT document audio cache', async () => {
+    const page=await open(); const url='https://chatgpt.com/c/rail', speech='/backend-api/synthesize?conversation_id=rail&message_id=spoken&format=aac';
+    let calls=0;
+    await page.route('**/backend-api/synthesize?*',route=>{calls++;return route.fulfill({contentType:'audio/wav',body:wav()});});
+    await page.route(url,route=>route.fulfill({contentType:'text/html',body:`<main><section data-rail-chat-transcript hidden></section><section data-rail-chat-transcript style="min-height:100px"></section></main>
+      <form data-chatgpt-composer><div class="ProseMirror" contenteditable="true" aria-label="Ask ChatGPT"></div><button type="submit">Send</button></form><audio></audio>
+      <script>
+      let cache;const host=document.querySelector('audio'),transcript=document.querySelectorAll('section')[1];
+      function render(){transcript.innerHTML='<div data-turn-key="turn"><div data-talvt-turn-state="complete"><div data-chatgpt-assistant-response data-final-response><div data-chatgpt-selection-message-id="spoken">Test reply</div></div><div class="turn-action-controls"><button aria-pressed="false" aria-label="Read aloud">Read aloud</button></div></div></div>';
+      transcript.querySelector('button').onclick=async()=>{await Promise.resolve();cache||=URL.createObjectURL(await(await fetch('${speech}')).blob());host.src=cache;await host.play()}}
+      document.querySelector('form').onsubmit=e=>{e.preventDefault();sessionStorage.setItem('rail-fixture-turn','1');render()};
+      if(sessionStorage.getItem('rail-fixture-turn'))render();
+      </script>`}));
+    await page.goto(url);await setting(page,{language:'en',autoReadResponses:true,notifyDownloadReady:false});await layout(page);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await expect.poll(()=>calls).toBe(1);await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    page.once('dialog',dialog=>dialog.dismiss());
+    await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});expect(calls).toBe(1);
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await expect.poll(()=>calls,{timeout:12000}).toBe(2);await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.reload();await expect(page.getByRole('button',{name:'Read aloud',exact:true})).toBeVisible();
+    await page.waitForTimeout(700);expect(calls).toBe(2);
+    await setting(page,{autoReadResponses:false});await page.close();
+  });
+  test('old highlighting preferences leave stable playback and response text alone', async () => {
+    const page=await open(); await page.bringToFront();
+    await setting(page,{language:'en',estimatedHighlight:true});
+    await page.locator('#native-read').click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    expect(await page.evaluate(()=>CSS.highlights.has('cgpt-audio-estimate'))).toBe(false);
+    await page.close();
+  });
+  test('scrolling code block toolbars do not displace the composer dock',async()=>{
+    const page=await open(1512);await page.bringToFront();await page.emulateMedia({reducedMotion:'reduce'});
+    await setting(page,{language:'en',notifyDownloadReady:false});await layout(page,profile({preset:'composer'}));
+    await page.locator('#cgpt-ra-floating-toggle').click();const saved=await storedLayout(page);
+    await page.evaluate(()=>{
+      const c=document.querySelector('form').getBoundingClientRect(),article=document.querySelector('article');
+      article.style.cssText=`position:relative;margin-top:${c.top-105}px;height:1200px`;
+      const header=document.createElement('header');header.style.cssText='position:sticky;top:0;height:44px';
+      header.innerHTML='<button id="code-copy">Copy code</button>';article.append(header);
+      const pre=document.createElement('pre');pre.textContent='console.log("Fictional example");';article.append(pre);
+    });
+    for(const y of [0,24,80,140,0]){
+      await page.evaluate(y=>window.scrollTo(0,y),y);
+      await expect.poll(()=>page.evaluate(()=>{
+        const c=document.querySelector('form').getBoundingClientRect(),d=document.querySelector('#cgpt-ra-dock').getBoundingClientRect();return Math.abs(d.bottom-c.top)<.5&&Math.abs(d.width-c.width)<.5;
+      })).toBe(true);
+      await expect(page.locator('#cgpt-ra-layer > .cgpt-ra-dock-join')).toBeVisible();
+    }
+    expect(await storedLayout(page)).toEqual(saved);await page.close();
+  });
+  test('dock restoration clears fallback state and ignores detached writing editors',async()=>{
+    const page=await open(1512);await page.bringToFront();await page.emulateMedia({reducedMotion:'reduce'});
+    await page.evaluate(()=>{
+      document.documentElement.classList.add('light');
+      const form=document.querySelector('form');form.removeAttribute('data-chatgpt-composer');
+      const prompt=form.querySelector('[contenteditable]');prompt.id='prompt-textarea';prompt.classList.add('ProseMirror');prompt.setAttribute('aria-label','Ask ChatGPT');
+      const card=document.createElement('section');card.id='writing-canvas';card.style.cssText='position:fixed;top:80px;left:400px;width:650px;border-radius:24px;background:#333';
+      card.innerHTML='<div class="ProseMirror" contenteditable="true">Fictional writing canvas</div><button>Copy</button>';
+      document.body.prepend(card);card.querySelector('[contenteditable]').focus();
+    });
+    await layout(page,profile({preset:'composer'}));await page.locator('#cgpt-ra-floating-toggle').click();
+    const assertDock=async()=>{
+      await expect(page.locator('#cgpt-ra-right')).toBeVisible();
+      await expect(page.locator('#cgpt-ra-floating-toggle')).toHaveClass(/cgpt-ra-dock-toggle/);
+      await expect.poll(()=>page.evaluate(()=>Math.abs(document.querySelector('#cgpt-ra-dock').getBoundingClientRect().bottom-document.querySelector('form').getBoundingClientRect().top))).toBeLessThan(.5);
+    };
+    await assertDock();const saved=await storedLayout(page);
+    // Temporary application overlays eliminate every safe position, forcing
+    // the no-geometry fallback before the same saved dock becomes usable again.
+    await page.evaluate(()=>{for(let y=0;y<innerHeight;y+=160){const h=document.createElement('header');h.className='blocking-chrome';h.style.cssText=`position:fixed;top:${y}px;left:0;width:100%;height:160px`;document.body.append(h);}});
+    await expect(page.locator('#cgpt-ra-right')).toBeHidden();
+    await page.evaluate(()=>document.querySelectorAll('.blocking-chrome').forEach(e=>e.remove()));
+    await assertDock();expect(await storedLayout(page)).toEqual(saved);
+    await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-restored-dock.png`});
+    await page.locator('#cgpt-ra-floating-toggle').click();await expect(page.locator('#cgpt-ra-dock')).toBeHidden();
+    await expect(page.locator('#cgpt-ra-floating-toggle')).toHaveClass(/cgpt-ra-dock-toggle/);
+    await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-restored-dock-collapsed.png`});
+    await page.close();
+  });
+  test('retained payload supplies total duration without pausing native streaming audio',async()=>{
+    const page=await open();await page.bringToFront();
+    await page.evaluate(()=>{const host=document.querySelector('#host');Object.defineProperty(host,'duration',{get:()=>Infinity,configurable:true});window.nativePauses=0;host.addEventListener('pause',()=>window.nativePauses++);});
+    await setting(page,{language:'en',notifyDownloadReady:true});await page.locator('#native-read').click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await expect(page.locator('.cgpt-ra-duration')).toHaveText('2:00');
+    expect(await page.evaluate(()=>window.nativePauses)).toBe(0);
+    expect(await page.locator('#host').evaluate(a=>a.paused)).toBe(false);
+    const downloading=page.waitForEvent('download');await revealSecondary(page);await page.locator('.cgpt-ra-download').click();
+    expect(await fs.readFile(await(await downloading).path())).toEqual(wav());
+    expect(await page.evaluate(()=>window.nativePauses)).toBe(0);await page.close();
+  });
+  test('autoplay naturally collapses then waits for the next completed response',async()=>{
+    const page=await open();await page.bringToFront();await page.emulateMedia({reducedMotion:'reduce'});
+    const clip=wav().subarray(0,44+8000*3*2);clip.writeUInt32LE(clip.length-8,4);clip.writeUInt32LE(clip.length-44,40);
+    await page.route('**/autoplay.wav',route=>route.fulfill({contentType:'audio/wav',body:clip}));
+    await page.evaluate(()=>{
+      // Preserve a real ended event in this fixture; other cases still exercise destructive pause.
+      window.fixtureKeepNaturalEnd=true;
+      const response=document.createElement('div');response.dataset.messageAuthorRole='assistant';response.dataset.messageId='history';response.textContent='Fictional history.';
+      document.querySelector('article').prepend(response);const read=document.querySelector('#native-read');read.dataset.testid='voice-play-turn-action-button';
+      window.fixtureReads=0;read.onclick=async()=>{window.fixtureReads++;const blob=await(await fetch('/autoplay.wav')).blob();const audio=document.querySelector('#host');audio.src=URL.createObjectURL(blob);await audio.play();};
+    });
+    await setting(page,{language:'en',autoReadResponses:true,notifyDownloadReady:false});await page.waitForTimeout(650);
+    const handle=page.locator('#cgpt-ra-floating-toggle');await expect(handle).toHaveAttribute('aria-expanded','false');
+    expect(await page.evaluate(()=>window.fixtureReads)).toBe(0);
+    for(let n=1;n<=2;n++){
+      await page.evaluate(n=>{const r=document.querySelector('[data-message-id]');r.dataset.messageId=`response-${n}`;r.dataset.isStreaming='true';r.textContent='A fictional new response.';},n);
+      await page.waitForTimeout(650);expect(await page.evaluate(()=>window.fixtureReads)).toBe(n-1);
+      await page.evaluate(()=>document.querySelector('[data-message-id]').dataset.isStreaming='false');
+      await expect.poll(()=>page.evaluate(()=>window.fixtureReads)).toBe(n);
+      await expect(handle).toHaveAttribute('aria-expanded','true');await expect.poll(()=>time(page)).toBeGreaterThan(0);
+      await expect(handle).toHaveAttribute('aria-expanded','false',{timeout:8000});
+      await page.waitForTimeout(650);expect(await page.evaluate(()=>window.fixtureReads)).toBe(n);
+    }
+    await setting(page,{language:'en',autoReadResponses:false});await page.close();
+  });
+  test('free stack saves arbitrary drops, keyboard movement and pill order; Escape restores',async()=>{
+    const page=await open(1512); await layout(page,profile({preset:'free',position:{x:.35,y:.25}}));
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await expect(page.locator('#cgpt-ra-right')).toBeVisible();
+    const original=await storedLayout(page), handle=page.locator('#cgpt-ra-floating-toggle');
+    await handle.focus(); await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('Escape');
+    expect(await storedLayout(page)).toEqual(original);
+    await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('Enter');
+    await expect.poll(async()=>(await storedLayout(page)).desktop.position.x).toBeGreaterThan(original.desktop.position.x);
+    const beforeDrop=(await storedLayout(page)).desktop.position;
+    await startDrag(page,'#cgpt-ra-floating-toggle'); await page.mouse.move(1000,350); await page.mouse.up();
+    await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('free');
+    await expect.poll(async()=>(await storedLayout(page)).desktop.position).not.toEqual(beforeDrop);
+    const saved=await storedLayout(page);
+    await page.locator('#cgpt-ra-left .cgpt-ra-grip').focus(); await page.keyboard.press('Enter');
+    await expect.poll(async()=>(await storedLayout(page)).desktop.seekFirst).toBe(!saved.desktop.seekFirst);
+    await page.evaluate(()=>document.documentElement.classList.add('light'));
+    await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
+    await page.waitForTimeout(300);
+    await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-free-stack.png`});
+    await page.reload(); await expect(page.locator('#cgpt-ra-floating-toggle')).toBeVisible();
+    expect((await storedLayout(page)).desktop.position).toEqual(saved.desktop.position); await page.close();
+  });
   async function revealSecondary(page) {
     await expect(page.locator('#cgpt-ra-right')).toBeVisible();
     const more=page.locator('.cgpt-ra-more');
@@ -127,7 +457,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
   const layoutKey = 'cgpt-ra-layout-v1';
   const profile = (overrides={}) => ({preset:'original',seekFirst:true,...overrides});
   async function layout(page, desktop=profile(), narrow=profile({preset:'composer'})) {
-    const value={version:2,desktop,narrow};
+    const value={version:3,desktop,narrow};
     if(distribution==='extension') await worker.evaluate(({layoutKey,value})=>chrome.storage.local.set({[layoutKey]:value}),{layoutKey,value});
     else await page.evaluate(({layoutKey,value})=>{localStorage.setItem(layoutKey,JSON.stringify(value));window.postMessage({source:'chatgpt-audio-controls-settings-bridge',type:'CGPT_RA_LAYOUT_UPDATE',layout:value},'*');},{layoutKey,value});
     return value;
@@ -296,7 +626,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
       await startDrag(page,'#cgpt-ra-floating-toggle');
       if(cancel==='escape')await page.keyboard.press('Escape');
       else if(cancel==='pointercancel')await circle.dispatchEvent('pointercancel',{pointerId:1});
-      else await page.mouse.move(780,200);
+      else await page.mouse.move(780,700);
       await page.mouse.up();await expect(page.locator('#cgpt-ra-drop-targets')).toHaveCount(0);expect(await storedLayout(page)).toEqual(saved);
     }
     await circle.press('Enter');await expect(circle).toHaveAttribute('aria-expanded','false');await circle.press('Enter');await expect(circle).toHaveAttribute('aria-expanded','true');
@@ -545,13 +875,13 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     }
     await setting(page,{language:'en'});await page.close();
   });
-  test('renamed and localized composers use the painted surface and inset the collapsed tab',async()=>{
+  test('1.4.1 explicit composer markers preserve localized docking and collapsed tab',async()=>{
     const page=await open(1512);await page.emulateMedia({reducedMotion:'reduce'});
     await setting(page,{language:'en',notifyDownloadReady:false});
     await page.evaluate(()=>{
       const form=document.querySelector('form'),surface=document.createElement('div');surface.id='painted-composer';
       surface.style.cssText='background:#212121;border-radius:28px;border:1px solid #424242;padding:12px';
-      surface.append(...form.childNodes);form.append(surface);form.dataset.type='unified-composer';
+      surface.append(...form.childNodes);form.append(surface);form.removeAttribute('data-chatgpt-composer');surface.dataset.chatgptComposer='';
       form.style.cssText+=';background:transparent;border-radius:0;padding:10px';
       const input=surface.querySelector('[contenteditable]');input.classList.add('ProseMirror');input.setAttribute('aria-label','Work with ChatGPT');
     });
@@ -574,7 +904,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     }
     await setting(page,{language:'en'});await layout(page);await page.close();
   });
-  test('docking reserves eight pixels around nearby native buttons and restores the saved dock',async()=>{
+  test('1.4.1 docking ignores response actions rather than relocating the saved dock',async()=>{
     const page=await open(1512);await page.emulateMedia({reducedMotion:'reduce'});
     await setting(page,{language:'en',notifyDownloadReady:false});
     await layout(page,profile({preset:'composer'}));await page.locator('#cgpt-ra-floating-toggle').click();
@@ -587,10 +917,8 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     });
     const action=page.locator('#nearby-native-action'),style=await action.getAttribute('style');
     await expect.poll(()=>page.evaluate(()=>{
-      const a=document.querySelector('#nearby-native-action').getBoundingClientRect();
-      return ['#cgpt-ra-dock','#cgpt-ra-floating-toggle'].every(id=>{const r=document.querySelector(id).getBoundingClientRect();return r.bottom<=a.top-8||r.top>=a.bottom+8||r.right<=a.left-8||r.left>=a.right+8;});
+      return Math.abs(document.querySelector('#cgpt-ra-dock').getBoundingClientRect().bottom-document.querySelector('form').getBoundingClientRect().top)<.5;
     })).toBe(true);
-    await action.click();await expect(action).toHaveAttribute('data-clicked','true');
     expect(await action.getAttribute('style')).toBe(style);expect(await page.locator('form').getAttribute('style')).toBe(nativeStyle);
     await action.evaluate(e=>e.remove());
     await expect.poll(()=>page.evaluate(()=>Math.abs(document.querySelector('#cgpt-ra-dock').getBoundingClientRect().bottom-document.querySelector('form').getBoundingClientRect().top))).toBeLessThan(.5);
@@ -920,7 +1248,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await page.locator('.layout-settings').getByRole('button',{name:'Reset layout'}).click();
     await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('composer');
     await page.getByRole('button',{name:'Shortcuts & Gestures'}).click();
-    await expect(page.locator('.release-ui kbd')).toHaveCount(15);await expect(page.locator('.release-ui')).toContainText('Alt+Shift+Y');
+    await expect(page.locator('.release-ui kbd')).toHaveCount(17);await expect(page.locator('.release-ui')).toContainText('Alt+Shift+Y');
     await page.close();
   });
   if(distribution==='extension') test('compact settings support, language order, shortcut edit guidance and screenshots',async()=>{
@@ -1009,6 +1337,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await command('volume-decrease');await expect(page.locator('.cgpt-ra-volume-value')).toHaveText('95%');await command('volume-increase');await expect(page.locator('.cgpt-ra-volume-value')).toHaveText('100%');
     await command('toggle-mute');await expect(page.locator('.cgpt-ra-volume-value')).toHaveText('0%');await command('toggle-mute');
     const downloading=page.waitForEvent('download');await command('download-audio');expect(await fs.readFile(await(await downloading).path())).toEqual(wav());
+    await command('stop-audio');await expect(page.locator('.cgpt-ra-current')).toHaveText('0:00');
     await command('toggle-collapse');await expect(page.locator('#cgpt-ra-floating-toggle')).toHaveAttribute('aria-expanded','false');await command('toggle-collapse');
     await command('toggle-floating-ui');await expect.poll(()=>worker.evaluate(()=>chrome.storage.sync.get('cgpt-ra-settings.floatingUiHidden').then(v=>v['cgpt-ra-settings.floatingUiHidden']))).toBe(true);await command('toggle-floating-ui');
     await layout(page,profile({preset:'top-left'}));await command('reset-layout');await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('composer');

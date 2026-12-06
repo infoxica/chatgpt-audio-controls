@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "ഓഡിയോ നിർത്തുക"
+  },
+  "command_regenerate_audio": {
+    "message": "ഈ മറുപടിയുടെ ഓഡിയോ വീണ്ടും സൃഷ്ടിക്കുക"
+  },
+  "command_toggle_dictation": {
+    "message": "ഡിക്റ്റേഷൻ തുടങ്ങുക / അവസാനിപ്പിക്കുക"
+  },
   "command_play_pause": {
     "message": "ഓഡിയോ പ്ലേ ചെയ്യുക / ഓഡിയോ താൽക്കാലികമായി നിർത്തുക"
   },

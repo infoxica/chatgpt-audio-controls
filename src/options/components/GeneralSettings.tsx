@@ -1,4 +1,4 @@
-import { LayoutSettings, DownloadNotificationSettings } from '../../shared/LayoutSettings';
+import { LayoutSettings, DownloadNotificationSettings, PlaybackAutomationSettings } from '../../shared/LayoutSettings';
 import { VisibilitySettings } from "../../shared/VisibilitySettings";
 import React from "react";
 import { platformKeys } from '../../shared/shortcuts';
@@ -25,6 +25,7 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
   return (
     <div className="settings-section">
       <VisibilitySettings surface="dashboard" settings={settings} onUpdateSettings={onUpdateSettings} />
+      <PlaybackAutomationSettings surface="dashboard" settings={settings} onUpdateSettings={onUpdateSettings} />
       <DownloadNotificationSettings surface="dashboard" settings={settings} onUpdateSettings={onUpdateSettings} />
       <LayoutSettings surface="dashboard" language={settings.language} />
       {/* Language & Localization */}

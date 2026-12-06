@@ -1,3 +1,7 @@
+import { ResponseLifecycle, observeResponses, readControl, responseForReadButton } from './response-lifecycle';
+declare const __WORD_POC__: boolean;
+import { toggleDictation } from './dictation';
+import { nextCopy } from '../shared/i18n/next';
 import { literalColor } from '../shared/accent';
 import { openStandaloneSettings } from './standalone-settings';
 import { PlayerLayout } from './player-layout';
@@ -42,6 +46,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   let activeMedia: HTMLMediaElement | null = null;
   let settingsCache: ExtensionSettings | null = null;
   let commandBindings: Record<string, string> = {};
+  window.addEventListener('message', event => {
+    if(event.source === window && event.data?.source === 'chatgpt-audio-controls-settings-bridge' && event.data.type === 'CGPT_RA_DICTATION_ERROR') showStatus(nextCopy(settingsCache?.language).dictationUnavailable,true);
+  });
   let playerLayout: PlayerLayout | null = null;
   const readyToast = new ReadyToast();
   if (standalone) { try { settingsCache = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}') }; } catch { settingsCache = { ...DEFAULT_SETTINGS }; } }
@@ -66,6 +73,93 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   let downloadButton: HTMLElement | null = null;
 
   let sliderDragging = false;
+  let retryIntent = 0;
+  let restartingReadControl = false;
+  const retryKey = 'cgpt-ra-reload-read';
+  type ReloadRead = {path: string; turn: string; message: string; expires: number};
+  let reloadRead: ReloadRead | null = null;
+  let freshSpeech: { message: string; confirmed: boolean; since: number; expires: number } | null = null;
+  function matchesFreshSpeech(url: URL, message: string) {
+    return url.origin === location.origin && url.pathname === '/backend-api/synthesize' &&
+      url.searchParams.get('message_id') === message &&
+      url.searchParams.get('conversation_id') === location.pathname.split('/').filter(Boolean).at(-1);
+  }
+  try {
+    const value = sessionStorage.getItem(retryKey);
+    if (value) {
+      sessionStorage.removeItem(retryKey);
+      const item = JSON.parse(value);
+      if (performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload') &&
+          item?.path === location.pathname && typeof item.turn === 'string' && typeof item.message === 'string' &&
+          item.expires > Date.now() && item.expires <= Date.now() + 60000) reloadRead = item;
+    }
+  } catch { /* Normal playback is independent of tab storage. */ }
+  const responseLifecycle = new ResponseLifecycle(() => {
+    if (getSavedSettings().floatingUiHidden !== true) { userForcedCollapsed = false; userForcedExpand = true; scheduleLayoutSync(); }
+  }, () => { userForcedExpand = false; userForcedCollapsed = true; scheduleLayoutSync(); });
+  const wordExperiment = typeof __WORD_POC__ !== 'undefined' && __WORD_POC__;
+  let wordResponse: HTMLElement | null = null;
+  let wordIntent: { response: HTMLElement | null; until: number } | null = null;
+  const wordPlayer = typeof __WORD_POC__ !== 'undefined' && __WORD_POC__
+    ? (require('../../poc/word-highlight/player.js') as typeof import('../../poc/word-highlight/player.js')).createWordPlayer(
+        () => ({session:playback.sessionId, root:wordResponse, media:playback.media, time:playback.time,
+          stop:playback.isStopped, ended:!!playback.media?.ended, paused:playback.paused, blob:()=>playback.blob()}),
+        message => showStatus(message), scheduleHighlight)
+    : null;
+  let highlightFrame: number | null = null;
+  function scheduleHighlight(): void {
+    if (highlightFrame !== null) return;
+    highlightFrame = requestAnimationFrame(() => {
+      highlightFrame = null;
+      wordPlayer?.update();
+    });
+  }
+  window.addEventListener('blur', () => responseLifecycle.interrupted());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) responseLifecycle.interrupted(); });
+  function syncResponses() {
+    if (wordExperiment && wordResponse && !pageAllowsPlayer()) { wordPlayer?.cancel(); wordResponse = null; }
+    const rows = observeResponses();
+    const foreground = !document.hidden && document.hasFocus() && pageAllowsPlayer();
+    responseLifecycle.scan(location.pathname, getSavedSettings().autoReadResponses === true,
+      foreground, !!activeMedia && (!playback.paused || playback.loading), rows);
+    if (reloadRead) {
+      if (reloadRead.path !== location.pathname || Date.now() > reloadRead.expires || activeMedia) { reloadRead = null; return; }
+      const row = rows.find(item => item.id === reloadRead!.turn);
+      if (foreground && row && !row.streaming && row.read && !row.read.disabled && selectionId(row.element) === reloadRead.message) {
+        freshSpeech = {message: reloadRead.message, confirmed: false, since: performance.now(), expires: Date.now() + 30000};
+        reloadRead = null;
+        responseLifecycle.manual(row.element);
+        row.read.click();
+      }
+    }
+  }
+  window.addEventListener('submit', event => { if (event.target instanceof Element && event.target.querySelector('[contenteditable], textarea')) responseLifecycle.submitted(); }, true);
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+    const editor = event.target instanceof Element && event.target.closest<HTMLElement>('[contenteditable="true"], textarea');
+    if (editor && editor.closest('form') &&
+        (editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent)?.trim()) responseLifecycle.submitted();
+  }, true);
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href]');
+    if (event.isTrusted && link?.origin === location.origin && link.pathname !== location.pathname) responseLifecycle.interrupted();
+    if (event.target.closest('[data-testid="send-button"], form button[type="submit"], form button[aria-label="Send message" i]')) responseLifecycle.submitted();
+    if (event.target.closest('[data-testid="stop-button"]')) responseLifecycle.interrupted();
+    if (!event.isTrusted) return;
+    const button = event.target.closest('button');
+    const response = button && responseForReadButton(button);
+    if (response) {
+      retryIntent++;
+      reloadRead = null; freshSpeech = null;
+      if (wordExperiment) {
+        const now = performance.now();
+        const ambiguous = wordIntent && now < wordIntent.until && wordIntent.response !== response;
+        wordIntent = { response: ambiguous ? null : response, until: now + 30000 };
+      }
+      responseLifecycle.manual(response);
+    }
+  }, true);
 
 
   // Keep only a small byte-bounded cache. A Blob is a strong reference to the
@@ -237,6 +331,13 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       const backBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-back");
       if (backBtn) backBtn.title = t.content.tooltips.back.replace("{s}", String(step));
 
+      const stopBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-stop");
+      if (stopBtn) {
+        const labels = nextCopy(settingsCache?.language);
+        stopBtn.title = labels.stop + '\nShift + click · ' + labels.regenerate;
+        stopBtn.setAttribute('aria-label', labels.stop);
+        stopBtn.setAttribute('aria-description', 'Shift + click · ' + labels.regenerate);
+      }
       const playBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-play");
       if (playBtn) { playBtn.title = platformKeys(t.content.tooltips.playPause); playBtn.dataset.defaultTitle = playBtn.title; }
 
@@ -247,7 +348,10 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       if (speedBtn) speedBtn.title = t.content.tooltips.speed;
 
       const volBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-volume-btn");
-      if (volBtn) volBtn.title = t.content.tooltips.volume;
+      if (volBtn) {
+        volBtn.title = `${t.content.tooltips.volume} · ${Math.round((activeMedia?.muted ? 0 : activeMedia?.volume ?? getSavedVolume()) * 100)}%`;
+        volBtn.setAttribute('aria-label', volBtn.title);
+      }
 
       const volSlider = rightRail.querySelector<HTMLInputElement>(".cgpt-ra-volume-slider");
       if (volSlider) volSlider.setAttribute("aria-label", t.content.tooltips.volumeSlider);
@@ -293,21 +397,23 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         `;
         const labels = commandLabels(settingsCache?.language, step);
         for (const command of COMMANDS) {
+          if (!commandBindings[command]) continue;
           const commandRow = document.createElement('div'); commandRow.className = 'cgpt-ra-shortcut-row';
           const label = document.createElement('span'); label.textContent = labels[command].replace('{s}', String(step));
           const key = document.createElement('span'); key.className = 'cgpt-ra-shortcut-key'; key.textContent = commandBindings[command] ? platformKeys(commandBindings[command]) : recoveryCopy().unassigned;
           commandRow.append(label, key); helpPopover.append(commandRow);
         }
-        const scope = document.createElement('p');
-        scope.textContent = /Android/i.test(navigator.userAgent) ? featureCopy(settingsCache?.language).desktopShortcuts : recoveryCopy().shortcutScope;
-        helpPopover.append(scope);
+        if (/Android/i.test(navigator.userAgent)) {
+          const scope = document.createElement('p'); scope.textContent = featureCopy(settingsCache?.language).desktopShortcuts; helpPopover.append(scope);
+        }
+        const links = document.createElement('div'); links.className = 'cgpt-ra-help-links'; helpPopover.append(links);
         const tourButton = document.createElement('button'); tourButton.type = 'button'; tourButton.textContent = tourCopy(settingsCache?.language).title;
         tourButton.onclick = () => {
           if (standalone) openStandaloneTour(settingsCache || DEFAULT_SETTINGS);
           else window.postMessage({ source: 'chatgpt-audio-controls-settings-bridge', type: 'CGPT_RA_OPEN_TOUR' }, '*');
         };
-        helpPopover.append(tourButton);
-        const settingsButton = document.createElement('button'); settingsButton.type = 'button'; settingsButton.textContent = t.popup.header.openOptions; settingsButton.onclick = () => dispatchAction('open-settings'); helpPopover.append(settingsButton);
+        links.append(tourButton);
+        const settingsButton = document.createElement('button'); settingsButton.type = 'button'; settingsButton.textContent = t.popup.header.openOptions; settingsButton.onclick = () => dispatchAction('open-settings'); links.append(settingsButton);
       }
 
       const collapseBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-collapse-btn");
@@ -330,6 +436,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       }
 
       settingsCache = { ...DEFAULT_SETTINGS, ...event.data.settings } as ExtensionSettings;
+      syncResponses();
       commandBindings = Object.fromEntries(COMMANDS.map(c => [c, typeof event.data.commands?.[c] === 'string' ? event.data.commands[c].slice(0, 80) : '']));
       if (!settingsCache.notifyDownloadReady) readyToast.clear();
 
@@ -455,6 +562,8 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
     const isPlaying = playback.playing;
     const current = playback.time;
+    // Keep DOM highlighting off the synchronous native play interception path.
+    if (wordExperiment) scheduleHighlight();
     const duration = playback.duration;
     const speed = activeMedia?.playbackRate || getSavedSpeed();
     const volume = activeMedia ? activeMedia.volume : getSavedVolume();
@@ -557,8 +666,17 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }, () => showStatus(recoveryCopy().playError, true), ready => {
     readyToast.clear();
     if (ready && pageAllowsPlayer() && getSavedSettings().notifyDownloadReady !== false) readyToast.show(featureCopy(settingsCache?.language).ready, getI18n().content.tooltips.download, recoveryCopy().dismiss, languageDirection(settingsCache?.language), () => void downloadCurrentAudio(), resolveLanguage(settingsCache?.language));
-  }, activity => supportPrompts.observe(activity));
-  window.addEventListener('pagehide', () => { playback.dispose(); activeMedia = null; blobURLMap.clear(); blobURLBytes = 0; streamingAudio.clearExcept(); });
+  }, activity => {
+    supportPrompts.observe(activity); responseLifecycle.activity(activity);
+    if (wordExperiment && activity.event === 'start') {
+      const response = responseLifecycle.response;
+      const manual = wordIntent?.response === response && wordIntent && performance.now() <= wordIntent.until;
+      wordResponse = responseLifecycle.isAutomatic(activity.session) || manual ? response : null;
+      wordIntent = null;
+    }
+    if (wordExperiment && activity.event === 'dispose') { wordResponse = null; wordPlayer?.cancel(); }
+  });
+  window.addEventListener('pagehide', () => { responseLifecycle.reset(); playback.dispose(); activeMedia = null; blobURLMap.clear(); blobURLBytes = 0; streamingAudio.clearExcept(); });
 
   function installObjectURLInterceptor(): void {
     try {
@@ -603,14 +721,21 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       const originalFetch = PAGE.fetch.bind(PAGE);
 
       async function wrappedFetch(...args: any[]) {
-        const inputURL = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+        const inputURL = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href || '';
         const signal = args[1]?.signal || args[0]?.signal;
         const capture = looksLikeAudio(inputURL, '') && !signal?.aborted ? streamingAudio.begin(signal) : null;
         let response: Response;
         try {
           // ChatGPT aborts its reader on Pause. Keep only the recognized audio
           // request alive for bounded retention; all other fetches are untouched.
-          response = await originalFetch(...(capture ? [args[0], { ...args[1], signal: capture.controller.signal }] : args));
+          const init = capture ? { ...args[1], signal: capture.controller.signal } : null;
+          if (init && restartingReadControl) init.cache = 'no-store';
+          const retry = freshSpeech;
+          const url = init && retry ? new URL(inputURL, location.href) : null;
+          const matches = retry && retry.expires > Date.now() && url && matchesFreshSpeech(url, retry.message);
+          if (init && matches) init.cache = 'no-store';
+          response = await originalFetch(...(init ? [args[0], init] : args));
+          if (matches && retry === freshSpeech && response.ok && /^audio\//i.test(response.headers.get('content-type') || '')) retry.confirmed = true;
         } catch (error) {
           if (capture) streamingAudio.complete(capture, Promise.reject(error));
           throw error;
@@ -757,6 +882,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const source = media.src || media.currentSrc;
     const changed = activeMedia !== media || playback.url !== source;
     playback.attach(media);
+    if (playback.media !== media) return;
     if (changed) {
       streamingAudio.clearExcept(source);
       for (const url of blobURLMap.keys()) if (url !== source) removeBlobURL(url);
@@ -822,8 +948,23 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       const originalPause = proto.pause;
 
       proto.play = function (...args: any[]) {
-        const isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
-        if (isReadAloud) attachMedia(this, "play() intercepted");
+        let isReadAloud = false;
+        try {
+          isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+          if (isReadAloud && freshSpeech) {
+            const retry = freshSpeech;
+            // Native code may have captured fetch before our hook was installed.
+            const fresh = retry.expires > Date.now() && (retry.confirmed || performance.getEntriesByType('resource')
+              .some(entry => entry.startTime >= retry.since && (entry as PerformanceResourceTiming).transferSize > 0 &&
+                matchesFreshSpeech(new URL(entry.name), retry.message)));
+            freshSpeech = null;
+            if (!fresh) {
+              showStatus(recoveryCopy().playError, true);
+              return Promise.reject(new DOMException('No fresh speech response', 'AbortError'));
+            }
+          }
+          if (isReadAloud) attachMedia(this, "play() intercepted");
+        } catch (error) { warn('Controls could not attach; native playback continues', error); }
 
         const result = originalPlay.apply(this, args);
 
@@ -833,10 +974,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
             this.playbackRate = getSavedSpeed();
             this.defaultPlaybackRate = getSavedSpeed();
             this.volume = getSavedVolume();
-          } catch (_) {}
-
-          updateControls();
-          broadcastLiveAudioState(true);
+            updateControls();
+            broadcastLiveAudioState(true);
+          } catch (error) { warn('Controls could not refresh; native playback continues', error); }
         });
 
         return result;
@@ -912,6 +1052,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
           ${getLucideSvg("play")}
         </button>
 
+        <button class="cgpt-ra-icon-btn cgpt-ra-stop cgpt-ra-media-control" disabled>${getLucideSvg("square")}</button>
         <button class="cgpt-ra-icon-btn cgpt-ra-seek10 cgpt-ra-back cgpt-ra-media-control"
                 disabled>
           ${getLucideSvg("rotate-ccw")}
@@ -1008,6 +1149,8 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
 
     playButton?.addEventListener("click", togglePlayback);
+    rightRail.querySelector<HTMLButtonElement>(".cgpt-ra-stop")?.addEventListener("click", event =>
+      dispatchAction(event.shiftKey ? 'regenerate-audio' : 'stop-audio'));
 
     installHoldSeek(rightRail.querySelector(".cgpt-ra-back") as HTMLElement, -1);
     installHoldSeek(rightRail.querySelector(".cgpt-ra-forward") as HTMLElement, 1);
@@ -1045,6 +1188,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         const delta = event.deltaY < 0 ? 0.05 : -0.05;
         const current = activeMedia ? activeMedia.volume : getSavedVolume();
         setVolume(clamp(current + delta, 0, 1));
+        showVolumeLevel();
       },
       { passive: false }
     );
@@ -1105,19 +1249,60 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       !el.closest('[id^="cgpt-ra"]') && el.getClientRects().length > 0 &&
       getComputedStyle(el).visibility !== 'hidden');
   }
-  function getComposer(): HTMLElement | null {
-    const editors = '#prompt-textarea, [data-testid="composer-text-input"], [data-composer-markdown][contenteditable="true"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]';
-    const isComposerEditor = (el: HTMLElement) => !el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]') && el.getBoundingClientRect().height > 0;
+  function getLegacyDockComposer(): HTMLElement | null {
     const candidates = document.querySelectorAll<HTMLElement>('[data-chatgpt-composer], [data-type="unified-composer"]');
-    const composer = Array.from(candidates).find(el => isComposerEditor(el) && el.querySelector(editors));
-    // Labels change with ChatGPT modes and languages. Locate the editor by its
-    // structure, then sample its actual painted surface rather than a square wrapper.
-    const editor = (composer?.querySelector<HTMLElement>(editors)) || Array.from(document.querySelectorAll<HTMLElement>(editors)).find(isComposerEditor);
+    const composer = Array.from(candidates).find(el => el.getBoundingClientRect().height > 0 && el.querySelector('[data-composer-markdown], #prompt-textarea, [data-testid="composer-text-input"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"]'));
+    // Prefer the painted composer surface over a surrounding form or embedded editor.
+    const isComposerEditor = (el: HTMLElement) => !el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]') && el.getBoundingClientRect().height > 0;
+    const editor = Array.from(document.querySelectorAll<HTMLElement>('.ProseMirror[contenteditable="true"][aria-label="Ask ChatGPT"]')).find(isComposerEditor);
     if (editor) {
       for (let parent = editor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
         const style = getComputedStyle(parent), r = parent.getBoundingClientRect();
         if (r.width > 180 && (parent.classList.contains('cgpt-ra-composer-joined') || parseFloat(style.borderTopLeftRadius) >= 12) && style.backgroundColor !== 'rgba(0, 0, 0, 0)') return parent;
       }
+    }
+    if (composer) return composer;
+    const prompt = Array.from(document.querySelectorAll<HTMLElement>('#prompt-textarea, [data-testid="composer-text-input"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]')).find(isComposerEditor);
+    return prompt?.closest('form') || prompt?.parentElement || null;
+  }
+
+  function getComposer(): HTMLElement | null {
+    if (playerLayout?.usesComposerDock) return getLegacyDockComposer();
+    const editors = '#prompt-textarea, [data-testid="composer-text-input"], [data-composer-markdown][contenteditable="true"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]';
+    const isComposerEditor = (el: HTMLElement) => {
+      if (el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], [aria-hidden="true"], [inert]')) return false;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(el).visibility !== 'visible') return false;
+      for (let parent: HTMLElement | null = el; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (parent.hidden || style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden') return false;
+      }
+      return true;
+    };
+    const candidates = document.querySelectorAll<HTMLElement>('[data-chatgpt-composer], [data-type="unified-composer"]');
+    const composer = Array.from(candidates).find(el => isComposerEditor(el) && Array.from(el.querySelectorAll<HTMLElement>(editors)).some(isComposerEditor));
+    // Labels change with ChatGPT modes and languages. Locate the editor by its
+    // structure, then sample its actual painted surface rather than a square wrapper.
+    // Writing canvases/code editors can also be ProseMirror and live outside a
+    // conversation article. A focused response editor is never a better match
+    // than the actual prompt's structural identity.
+    const rank = (el: HTMLElement) => el.matches('#prompt-textarea, [data-testid="composer-text-input"]') ? 4
+      : el.matches('[data-composer-markdown]') ? 3 : el.matches('[aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]') ? 2 : 1;
+    const editor = Array.from((composer || document).querySelectorAll<HTMLElement>(editors)).filter(isComposerEditor)
+      .sort((a,b) => rank(b) - rank(a) || Number(b === document.activeElement) - Number(a === document.activeElement))[0];
+    if (editor) {
+      let painted: HTMLElement | null = null;
+      for (let parent = editor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        const style = getComputedStyle(parent), r = parent.getBoundingClientRect();
+        if (r.width > 180 && parseFloat(style.borderTopLeftRadius) >= 12 && style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+          painted ||= parent;
+          // A styled editor inset is not the composer surface. Prefer the
+          // nearest painted shell that also owns its native action controls.
+          if (parent.querySelector('button, [role="button"]')) return parent;
+        }
+        if (parent.matches('form, [data-chatgpt-composer], [data-type="unified-composer"]')) break;
+      }
+      if (painted) return painted;
     }
     if (composer) return composer;
     return editor?.closest('form') || editor?.parentElement || null;
@@ -1317,6 +1502,24 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     broadcastLiveAudioState(true);
   }
 
+  let volumeFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
+  function showVolumeLevel(): void {
+    if (!volumeWrap) return;
+    clearTimeout(volumeFeedbackTimer);
+    const level = `${Math.round((activeMedia?.muted ? 0 : activeMedia?.volume ?? getSavedVolume()) * 100)}%`;
+    let feedback = volumeWrap.querySelector<HTMLElement>('.cgpt-ra-volume-feedback');
+    if (!feedback) {
+      feedback = document.createElement('span'); feedback.className = 'cgpt-ra-volume-feedback';
+      feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite'); volumeWrap.append(feedback);
+    }
+    feedback.textContent = level; feedback.hidden = false;
+    const trigger = volumeWrap.getBoundingClientRect(), box = feedback.getBoundingClientRect(), view = window.visualViewport;
+    const left = (view?.offsetLeft || 0) + 8, top = (view?.offsetTop || 0) + 8;
+    feedback.style.left = Math.max(left, Math.min(left + (view?.width || innerWidth) - box.width - 16, trigger.x + (trigger.width - box.width) / 2)) + 'px';
+    feedback.style.top = (trigger.top - box.height - 6 >= top ? trigger.top - box.height - 6 : Math.min(top + (view?.height || innerHeight) - box.height - 16, trigger.bottom + 6)) + 'px';
+    volumeFeedbackTimer = setTimeout(() => { if (feedback) feedback.hidden = true; }, 1500);
+  }
+
   function updateControls(): void {
     if (!leftRail || !rightRail) return;
 
@@ -1336,11 +1539,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       currentLabel.textContent = formattedCur;
     }
 
-    const durationNum = Number.isFinite(playback.duration)
-      ? playback.duration
-      : info.seekable
-      ? info.end
-      : 0;
+    const durationNum = playback.duration;
 
     const formattedDur = durationNum > 0 ? formatTime(durationNum) : "--:--";
     if (durationLabel && cache.durationStr !== formattedDur) {
@@ -1399,6 +1598,10 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       if (volumeLabel) volumeLabel.textContent = `${Math.round((isMuted ? 0 : volume) * 100)}%`;
 
       const volumeButton = rightRail.querySelector<HTMLElement>(".cgpt-ra-volume-btn");
+      if (volumeButton) {
+        volumeButton.title = `${getI18n().content.tooltips.volume} · ${Math.round((isMuted ? 0 : volume) * 100)}%`;
+        volumeButton.setAttribute('aria-label', volumeButton.title);
+      }
       if (isMuted) {
         setIcon(volumeButton, "volume-x");
       } else if (volume < 0.5) {
@@ -1511,7 +1714,54 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const expanded = !cache.isCollapsed;
     userForcedExpand = !expanded; userForcedCollapsed = expanded; scheduleLayoutSync();
   }
+  function selectionId(response: HTMLElement) {
+    return response.querySelector<HTMLElement>('[data-chatgpt-selection-message-id]')?.dataset.chatgptSelectionMessageId || response.dataset.messageId;
+  }
+  async function regenerateAudio(): Promise<void> {
+    const id = responseLifecycle.messageId, path = location.pathname;
+    const findResponse = () => observeResponses().find(row => row.id === id)?.element;
+    const target = findResponse();
+    if (!id || !target || path !== conversationPath || !pageAllowsPlayer()) {
+      showStatus(recoveryCopy().nativeHelp, true); return;
+    }
+    if (target.matches('[data-chatgpt-assistant-response]')) {
+      const message = selectionId(target);
+      if (!message || !/\/c\/[^/]+\/?$/.test(path)) { showStatus(recoveryCopy().nativeHelp, true); return; }
+      // ChatGPT caches speech in document memory. Let it issue its own authenticated
+      // request in a clean document. Preserve unsent work unless the user agrees.
+      if (!window.confirm(nextCopy(settingsCache?.language).reloadAudio)) return;
+      try { sessionStorage.setItem(retryKey, JSON.stringify({path, turn:id, message, expires:Date.now()+60000})); }
+      catch { showStatus(recoveryCopy().savedError, true); return; }
+      location.reload(); return;
+    }
+    const intent = ++retryIntent;
+    playback.dispose();
+    const generation = playback.sessionId;
+    activeMedia = null;
+    blobURLMap.clear(); blobURLBytes = 0; streamingAudio.clearExcept();
+    updateControls(); broadcastLiveAudioState(true);
+    showStatus(recoveryCopy().pending);
+    // Let native pause handlers restore Read Aloud. The turn and button may both be replaced.
+    const deadline = performance.now() + 2500;
+    do {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      if (intent !== retryIntent || path !== location.pathname || generation !== playback.sessionId) return;
+      const response = findResponse();
+      const read = response && readControl(response);
+      if (response && read && !read.disabled && read.getAttribute('aria-disabled') !== 'true' && pageAllowsPlayer()) {
+        responseLifecycle.manual(response);
+        restartingReadControl = true;
+        try { read.click(); } finally { restartingReadControl = false; }
+        window.setTimeout(() => {
+          if (intent === retryIntent && generation === playback.sessionId && path === location.pathname) showStatus(recoveryCopy().nativeHelp, true);
+        }, 15000);
+        return;
+      }
+    } while (performance.now() < deadline);
+    showStatus(recoveryCopy().nativeHelp, true);
+  }
   function dispatchAction(command: PlayerCommand): void {
+    if (command === 'toggle-dictation' && standalone) { void toggleDictation().then(result => { if (!result.ok) showStatus(nextCopy(settingsCache?.language).dictationUnavailable, true); }); return; }
     const step = getSavedSettings().tapSeekSeconds || CONFIG.tapSeekSeconds;
     if (command === 'toggle-collapse') return toggleCollapsed();
     if (command === 'reset-layout') { void playerLayout?.reset(); return; }
@@ -1522,7 +1772,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       scheduleLayoutSync(); return;
     }
     if (command === 'open-settings') { window.postMessage({ source: 'chatgpt-audio-controls-settings-bridge', type: 'CGPT_RA_OPEN_SETTINGS' }, '*'); if (standalone) openStandaloneSettings(settingsCache || DEFAULT_SETTINGS, value => { settingsCache = value; readyToast.clear(); applyI18nLabels(); scheduleLayoutSync(); }); return; }
+    if (command === 'stop-audio') { retryIntent++; playback.stop(); return; }
     if (!activeMedia) return;
+    if (command === 'regenerate-audio') { void regenerateAudio(); return; }
     if (command === 'play-pause') togglePlayback();
     if (command === 'seek-back') seekRelative(-step);
     if (command === 'seek-forward') seekRelative(step);
@@ -1588,12 +1840,14 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }
 
   function startObserver(): void {
+    syncResponses();
     // Watch replacement composers and modal visibility, but avoid noisy
     // class/style changes from hover, focus and player animation.
     const observer = new MutationObserver(() => {
       if (observerTimeout) return;
       observerTimeout = window.setTimeout(() => {
         observerTimeout = null;
+        syncResponses();
         bindThemeObservers();
         scheduleThemeSync();
         scheduleLayoutSync();
@@ -1604,22 +1858,39 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['open', 'aria-modal', 'aria-hidden'],
+      attributeFilter: ['open', 'aria-modal', 'aria-hidden', 'disabled', 'aria-disabled', 'aria-label', 'aria-pressed', 'data-message-id', 'data-is-streaming', 'data-talvt-turn-state', 'data-final-response', 'data-turn-key'],
     });
 
-    window.addEventListener('popstate', scheduleLayoutSync);
+    const resetResponse = () => {
+      responseLifecycle.reset();
+      if (wordExperiment) { wordPlayer?.cancel(); wordResponse = null; wordIntent = null; }
+      syncResponses();
+    };
+    window.addEventListener('popstate', () => {
+      if (location.pathname !== conversationPath && !responseLifecycle.adoptsConversation(location.pathname)) resetResponse();
+      else syncResponses();
+      scheduleLayoutSync();
+    });
     window.addEventListener('hashchange', scheduleLayoutSync);
     for (const method of ['pushState', 'replaceState'] as const) {
       const original = history[method];
       history[method] = function (...args: Parameters<History[typeof method]>) {
+        const previous = location.pathname;
         const result = original.apply(this, args);
+        if (previous !== location.pathname) {
+          retryIntent++;
+          if (responseLifecycle.adoptsConversation(location.pathname)) {
+            conversationPath = location.pathname;
+            syncResponses();
+          } else resetResponse();
+        }
         scheduleLayoutSync();
         return result;
       };
     }
 
     bindThemeObservers();
-    window.addEventListener('focus', scheduleThemeSync);
+    window.addEventListener('focus', () => { scheduleThemeSync(); syncResponses(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { bindThemeObservers(); scheduleThemeSync(); } });
 
     window.addEventListener("resize", scheduleLayoutSync, { passive: true });

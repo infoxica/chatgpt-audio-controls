@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Oprește sunetul"
+  },
+  "command_regenerate_audio": {
+    "message": "Generează din nou sunetul pentru acest răspuns"
+  },
+  "command_toggle_dictation": {
+    "message": "Pornește / încheie dictarea"
+  },
   "command_play_pause": {
     "message": "Redare/Pauză"
   },

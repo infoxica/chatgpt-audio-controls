@@ -4,6 +4,7 @@
  */
 
 #cgpt-ra-support-prompt,
+#cgpt-ra-dock.cgpt-ra-free-surface,
 #cgpt-ra-left,
 #cgpt-ra-right,
 #cgpt-ra-floating-toggle {
@@ -21,6 +22,8 @@
 
 html.light #cgpt-ra-support-prompt,
 [data-theme='light'] #cgpt-ra-support-prompt,
+html.light #cgpt-ra-dock.cgpt-ra-free-surface,
+[data-theme='light'] #cgpt-ra-dock.cgpt-ra-free-surface,
 html.light #cgpt-ra-left,
 html.light #cgpt-ra-right,
 html.light #cgpt-ra-floating-toggle,
@@ -571,6 +574,20 @@ html.light #cgpt-ra-floating-toggle,
     font-family: system-ui, sans-serif;
 }
 
+/* Compact help: wrap translated labels without a horizontal scroll area. */
+#cgpt-ra-right .cgpt-ra-help { width: 360px; padding: 8px 14px; white-space: normal; overflow-x: hidden; }
+#cgpt-ra-right .cgpt-ra-help .cgpt-ra-shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, auto); gap: 10px; padding: 2px 0; font-size: 12px; line-height: 1.4; }
+.cgpt-ra-help .cgpt-ra-shortcut-row > span { min-width: 0; overflow-wrap: anywhere; }
+.cgpt-ra-help .cgpt-ra-shortcut-key { white-space: normal; text-align: end; max-width: 150px; }
+.cgpt-ra-help p { font-size: 11px; line-height: 1.4; margin: 6px 0; }
+.cgpt-ra-help-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--cgpt-ra-border); }
+#cgpt-ra-right .cgpt-ra-help-links button { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 4px 0; color: var(--cgpt-ra-accent); font: inherit; font-size: 12px; line-height: 1.4; white-space: normal; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cgpt-ra-volume-feedback { position: absolute; bottom: 100%; inset-inline-start: 50%; transform: translateX(-50%); padding: 4px 7px; border: 1px solid var(--cgpt-ra-border); border-radius: 8px; background: var(--cgpt-ra-bg); color: var(--cgpt-ra-text); font-size: 12px; line-height: 1.4; pointer-events: none; direction: ltr; white-space: nowrap; }
+.cgpt-ra-volume-feedback[hidden] { display: none; }
+#cgpt-ra-floating-toggle.cgpt-ra-free-toggle { background: transparent; border-color: transparent; box-shadow: none; }
+#cgpt-ra-floating-toggle.cgpt-ra-free-toggle:is(:hover, :focus-visible) { background: var(--cgpt-ra-bg-surface-hover); }
+#cgpt-ra-dock.cgpt-ra-free-surface { border-bottom: 1px solid var(--cgpt-ra-border); }
+
 .cgpt-ra-help-title {
     margin-bottom: 8px;
     font-size: 12px;
@@ -625,6 +642,8 @@ html.light #cgpt-ra-floating-toggle,
 .cgpt-ra-extras { display: contents; }
 #cgpt-ra-right .cgpt-ra-more { display: none; }
 #cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }
+/* On very narrow composers, the seek grip still swaps both pills. */
+#cgpt-ra-right.cgpt-ra-tight-controls > .cgpt-ra-grip { display: none; }
 #cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }
 #cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }
 #cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }
@@ -743,3 +762,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
 #cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}
 
 .cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}
+
+/* Keep these overrides after the shared popover rules. */
+#cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }
+#cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }

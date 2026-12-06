@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Спиране на звука"
+  },
+  "command_regenerate_audio": {
+    "message": "Създаване на нов аудиозапис на този отговор"
+  },
+  "command_toggle_dictation": {
+    "message": "Начало / край на диктовката"
+  },
   "command_play_pause": {
     "message": "Възпроизвеждане на аудио / Пауза на аудио"
   },

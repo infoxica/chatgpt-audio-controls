@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Zastavit zvuk"
+  },
+  "command_regenerate_audio": {
+    "message": "Znovu vytvořit zvuk této odpovědi"
+  },
+  "command_toggle_dictation": {
+    "message": "Spustit / ukončit diktování"
+  },
   "command_play_pause": {
     "message": "Přehrát / Pozastavit"
   },

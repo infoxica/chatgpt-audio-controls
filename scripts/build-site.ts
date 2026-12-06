@@ -1,3 +1,4 @@
+import { playbackFaq } from '../src/shared/i18n/playback-faq';
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import statsCopy from "../site/stats-copy.json";
@@ -328,6 +329,7 @@ for (const [code, base] of Object.entries(LOCALES)) {
     });
   const faq = island("site-faq", FaqAccordion, {
     items: [
+      ...playbackFaq(code),
       [base.options.faq.q1, base.options.faq.a1],
       [base.options.faq.q2, polishCopy(code).layoutDescription],
       [base.options.faq.q3, c.sourceFormat],

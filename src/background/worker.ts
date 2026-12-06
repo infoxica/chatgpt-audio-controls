@@ -1,3 +1,5 @@
+import { installDictationRouting } from './dictation-command';
+installDictationRouting();
 import { feedbackURL } from '../shared/feedback';
 import { getSettings } from '../shared/storage';
 import { VISIBILITY_COMMAND, isPlayerCommand } from '../shared/shortcuts';
@@ -64,7 +66,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync' && (changes['cgpt-ra-settings.language'] || changes['cgpt-ra-settings.theme'] || changes['cgpt-ra-settings'])) register();
 });
 chrome.commands?.onCommand?.addListener(command => {
-  if (!isPlayerCommand(command)) return;
+  if (!isPlayerCommand(command) || command === 'toggle-dictation') return;
   void chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(async tabs => {
     if (tabs[0]?.id !== undefined) await chrome.tabs.sendMessage(tabs[0].id, { type: command }, { frameId: 0 });
   }).catch(() => { /* No ChatGPT bridge in the active tab. */ });

@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Sustabdyti garsą"
+  },
+  "command_regenerate_audio": {
+    "message": "Iš naujo sukurti šio atsakymo garso įrašą"
+  },
+  "command_toggle_dictation": {
+    "message": "Pradėti / baigti diktavimą"
+  },
   "command_play_pause": {
     "message": "Leisti garsą / pristabdyti garsą"
   },

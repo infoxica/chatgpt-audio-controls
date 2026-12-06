@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 3 November 2026
+Last updated: 6 December 2026
 
 ChatGPT Audio Controls provides local playback controls for audio you choose to play with ChatGPT’s native Read Aloud button. It does not collect conversations, audio, browsing history, installation identifiers, or automatic diagnostics. The extension contains no analytics or remote executable code.
 
@@ -8,9 +8,15 @@ ChatGPT Audio Controls provides local playback controls for audio you choose to 
 
 Audio is retained temporarily in browser memory to preserve paused sessions and support seeking and downloads. The extension may fetch the active, already-authorized ChatGPT media URL. It does not upload the audio. Replacing the session or closing the page releases retained media.
 
+If you confirm a chat reload to request fresh audio, the player briefly places the current chat path and turn and message identifiers in that tab’s session storage. It removes the entry when the page loads and accepts it only for the same chat within one minute. The entry contains no response text, audio or credentials.
+
 Speed, volume, shortcuts, language, theme and visibility preferences use browser storage. Chrome/Edge sync may synchronize these preferences when enabled. The standalone userscript uses local browser storage. Page access is limited to ChatGPT; it detects media and composer geometry without reading conversation text for feedback.
 
 The extension requests `storage` for preferences and ChatGPT site access for its player. It adds no duplicate response button.
+
+Optional automatic reading observes new assistant-response completion in the visible, focused chat and invokes ChatGPT's own Read Aloud control. It stores no conversation text or response history.
+
+Free-floating coordinates stay in device-local storage. The desktop dictation command retains only eligible tab/document identifiers in browser session storage to find the last focused chat and keep a recording attached to its original tab. It activates ChatGPT's native dictation controls; ChatGPT handles microphone permissions and transcription. The extension requests no microphone permission, captures no microphone audio and never submits the resulting text. Global shortcuts are unavailable in the standalone userscript.
 
 ## Optional reviews and contributions
 

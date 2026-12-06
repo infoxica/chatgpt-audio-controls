@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Peata heli"
+  },
+  "command_regenerate_audio": {
+    "message": "Loo selle vastuse heli uuesti"
+  },
+  "command_toggle_dictation": {
+    "message": "Alusta / lõpeta dikteerimine"
+  },
   "command_play_pause": {
     "message": "Esita heli / peata heli"
   },

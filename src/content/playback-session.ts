@@ -14,11 +14,13 @@ export class PlaybackSession {
   private wantsPlay = false;
   private savedTime = 0;
   private savedDuration = 0;
+  private payloadDuration = 0;
   private ready = false;
   private advancing = false;
   private playAnchor = 0;
   private playTimer: ReturnType<typeof setTimeout> | undefined;
   private playAttempt = 0;
+  private stopped = false;
 
   constructor(
     private retain: (source: string, signal: AbortSignal) => Promise<Blob>,
@@ -35,8 +37,14 @@ export class PlaybackSession {
 
   isOwned(media: HTMLMediaElement): boolean { return media === this.owned; }
   get url(): string { return this.source; }
-  get time(): number { return this.owned && !this.ready ? this.savedTime : this.media?.currentTime || 0; }
-  get duration(): number { return this.owned && !this.ready ? this.savedDuration : this.media?.duration || 0; }
+  get time(): number { return this.stopped ? 0 : this.owned && !this.ready ? this.savedTime : this.media?.currentTime || 0; }
+  get duration(): number {
+    const value = this.media?.duration;
+    if (Number.isFinite(value) && value! > 0) this.savedDuration = value!;
+    return this.payloadDuration || this.savedDuration;
+  }
+  get sessionId(): number { return this.generation; }
+  get isStopped(): boolean { return this.stopped; }
   get loading(): boolean { return this.wantsPlay && (!this.advancing || Boolean(this.pending)); }
   get playing(): boolean { return this.advancing && Boolean(this.media && !this.media.paused && !this.media.ended); }
   get paused(): boolean { return !this.wantsPlay; }
@@ -45,6 +53,7 @@ export class PlaybackSession {
     if (this.isOwned(media)) return;
     // currentSrc may still identify the previous response until resource selection.
     const source = media.src || media.currentSrc;
+    if (this.stopped && this.host === media && (!source || this.source === source)) { media.pause(); return; }
     if (this.host === media && this.source === source && !this.owned) return;
     this.dispose(media);
     this.host = this.media = media;
@@ -57,8 +66,41 @@ export class PlaybackSession {
     // Retention failure is surfaced when recovery/download actually needs it.
     const generation = this.generation;
     void this.payload.then(blob => {
-      if (generation === this.generation && !this.controller?.signal.aborted && blob.size > 0) this.retained(true);
+      if (generation === this.generation && !this.controller?.signal.aborted && blob.size > 0) {
+        this.retained(true);
+        if (!this.duration) this.measureDuration(blob, generation);
+      }
     }).catch(() => {});
+  }
+
+  private measureDuration(blob: Blob, generation: number): void {
+    // Read metadata from the already retained bytes without pausing, replacing
+    // or playing the host. Streaming MediaSource duration can remain Infinity.
+    const signal = this.controller!.signal;
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    const url = URL.createObjectURL(blob);
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cleanup);
+      probe.removeEventListener('loadedmetadata', loaded);
+      probe.removeEventListener('durationchange', loaded);
+      probe.removeEventListener('error', cleanup);
+      probe.removeAttribute('src'); probe.load(); URL.revokeObjectURL(url);
+    };
+    const loaded = () => {
+      if (generation !== this.generation || signal.aborted) { cleanup(); return; }
+      if (!Number.isFinite(probe.duration) || probe.duration <= 0) return;
+      this.payloadDuration = probe.duration;
+      cleanup();
+      this.changed(this.media);
+    };
+    const timer = setTimeout(cleanup, 15000);
+    signal.addEventListener('abort', cleanup, { once: true });
+    probe.addEventListener('loadedmetadata', loaded);
+    probe.addEventListener('durationchange', loaded);
+    probe.addEventListener('error', cleanup, { once: true });
+    try { probe.src = url; probe.load(); } catch { cleanup(); }
   }
 
   private watch(media: HTMLMediaElement): void {
@@ -67,7 +109,14 @@ export class PlaybackSession {
     const signal = this.controller?.signal;
     for (const name of ['play', 'playing', 'pause', 'ended', 'waiting', 'timeupdate', 'seeking', 'seeked', 'ratechange']) {
       media.addEventListener(name, () => {
-        if (!current()) return;
+        if (!current()) {
+          if (generation === this.generation && this.stopped && media === this.host && !media.paused) media.pause();
+          return;
+        }
+        if (this.stopped) {
+          if (!media.paused) media.pause();
+          return;
+        }
         this.report(name === 'timeupdate' ? 'progress' : name === 'pause' ? 'pause' : name === 'ended' ? 'ended' : name === 'seeking' ? 'seek' : 'boundary', media);
         if (['playing', 'seeking', 'seeked', 'ratechange'].includes(name)) return;
         if (name === 'play' || name === 'waiting') {
@@ -105,6 +154,8 @@ export class PlaybackSession {
 
   toggle(): void {
     if (!this.media) return;
+    if (this.stopped) this.seek(0);
+    this.stopped = false;
     const attempt = ++this.playAttempt;
     if (this.owned) {
       this.wantsPlay = !this.wantsPlay;
@@ -128,8 +179,7 @@ export class PlaybackSession {
     const host = this.media;
     this.report('pause');
     this.savedTime = host.currentTime || 0;
-    this.savedDuration = Number.isFinite(host.duration) ? host.duration : 0;
-    if (!this.savedDuration && host.buffered?.length) this.savedDuration = host.buffered.end(host.buffered.length - 1);
+    if (Number.isFinite(host.duration) && host.duration > 0) this.savedDuration = host.duration;
     const owned = new Audio();
     owned.preload = 'auto';
     owned.playbackRate = host.playbackRate;
@@ -146,6 +196,24 @@ export class PlaybackSession {
     // Retain the source and switch active media BEFORE the host's pause handler.
     host.pause();
     this.prepare();
+  }
+
+  stop(): void {
+    if (!this.media) return;
+    // Take ownership before native pause can destroy the host source.
+    if (!this.owned) {
+      this.wantsPlay = true;
+      this.toggle();
+    }
+    this.stopped = true;
+    this.playAttempt++;
+    this.wantsPlay = this.advancing = false;
+    clearTimeout(this.playTimer);
+    this.savedTime = this.playAnchor = 0;
+    this.report('stop');
+    this.media?.pause();
+    try { if (this.media && this.ready) this.media.currentTime = 0; } catch {}
+    this.changed(this.media);
   }
 
   private prepare(): void {
@@ -199,7 +267,7 @@ export class PlaybackSession {
         this.ready = true;
         if (this.wantsPlay) this.playOwned();
       } catch {
-        if (current()) { this.wantsPlay = false; this.failed(); }
+        if (current()) { this.wantsPlay = false; if (!this.stopped) this.failed(); }
       } finally {
         if (current()) { this.pending = null; this.changed(owned); }
       }
@@ -294,6 +362,7 @@ export class PlaybackSession {
     this.objectURL = this.source = '';
     this.pending = this.payload = null;
     this.ready = this.wantsPlay = this.advancing = false;
-    this.savedTime = this.savedDuration = 0;
+    this.stopped = false;
+    this.savedTime = this.savedDuration = this.payloadDuration = 0;
   }
 }

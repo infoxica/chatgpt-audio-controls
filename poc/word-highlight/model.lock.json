@@ -1,0 +1,54 @@
+{
+  "files": [
+    {
+      "size": 537,
+      "algorithm": "git-sha1",
+      "hash": "75fc4deb55c00b46a923d56a2cd34f0ab8923a10",
+      "path": "README.md"
+    },
+    {
+      "size": 2197,
+      "algorithm": "git-sha1",
+      "hash": "909d31b7c4123f177a3cb4c536a115d8ed758d4e",
+      "path": "config.json"
+    },
+    {
+      "size": 1646,
+      "algorithm": "git-sha1",
+      "hash": "c4a4cdec79d2ecbce5b0c7d0cdefd8fec293da1f",
+      "path": "generation_config.json"
+    },
+    {
+      "size": 30729881,
+      "algorithm": "sha256",
+      "hash": "f2df67fbe1cf39c9b050d05029b55e217a9467f3453ae5110e2bcc0f5ba73652",
+      "path": "onnx/decoder_model_merged_quantized.onnx"
+    },
+    {
+      "size": 10097112,
+      "algorithm": "sha256",
+      "hash": "697eaa5668bb13343965f423d6002273479b8508f592bd26970735516ed5039e",
+      "path": "onnx/encoder_model_quantized.onnx"
+    },
+    {
+      "size": 339,
+      "algorithm": "git-sha1",
+      "hash": "91876762a536a746d268353c5cba57286e76b058",
+      "path": "preprocessor_config.json"
+    },
+    {
+      "size": 2405679,
+      "algorithm": "git-sha1",
+      "hash": "b5bd266de2f9b9a68efe13fb48ac6830ca71c0bb",
+      "path": "tokenizer.json"
+    },
+    {
+      "size": 282662,
+      "algorithm": "git-sha1",
+      "hash": "220314442bbc85c24bb2ee0b4b8d682615dd79e7",
+      "path": "tokenizer_config.json"
+    }
+  ],
+  "revision": "aeaa13760958b03fac5062f457d317d3319c3168",
+  "repo": "onnx-community/whisper-tiny.en_timestamped"
+}

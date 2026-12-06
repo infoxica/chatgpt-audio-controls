@@ -8,7 +8,7 @@ import { House, SquarePen, PanelsTopLeft, Clock3, Compass, Folder, LayoutGrid, M
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const out = path.resolve('assets/demo');
+const out = path.resolve(process.env.DEMO_OUTPUT_DIR || 'assets/demo');
 await mkdir(out, { recursive: true });
 await mkdir('build/demo-recording', { recursive: true });
 const context = await chromium.launchPersistentContext('', {
@@ -50,7 +50,7 @@ async function chapter(title, detail) {
   await page.evaluate(({title,detail}) => { document.getElementById('chapter').textContent=title;document.getElementById('detail').textContent=detail; }, {title,detail});
 }
 try {
-  await chapter('Listen at your own pace', 'A silent demonstration using fictional content and the real extension.');
+  await chapter('Listen at your own pace', 'Start Read Aloud on a response.');
   await page.locator('#read').click();
   await expect(page.locator('#cgpt-ra-floating-toggle')).toHaveAttribute('aria-expanded','true');
   await page.waitForTimeout(2500);
@@ -66,7 +66,7 @@ try {
   await page.locator('#cgpt-ra-left input[type="range"]').focus();
   await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(2500);
-  await chapter('Keep your audio', 'Download the retained audio with one click.');
+  await chapter('Keep your audio', 'Download the audio when it’s ready.');
   await page.locator('.cgpt-ra-download').click();
   await page.waitForTimeout(2500);
   await chapter('Give your conversation room', 'Collapse the player, then bring it back when you need it.');
@@ -94,5 +94,5 @@ try {
   await options.waitForTimeout(1200);await options.screenshot({path:path.join(out,'settings.png')});await options.close();
   await writeFile(path.join(out,'chapters.json'),JSON.stringify(chapters,null,2)+'\n');
   await writeFile('build/demo-recording/network-audit.json',JSON.stringify(requests,null,2));
-  console.log('Created privacy-safe screenshots and silent walkthrough in assets/demo.');
+  console.log('Created demo screenshots and walkthrough in ' + out);
 } finally { await context.close(); }

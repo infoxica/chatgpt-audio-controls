@@ -106,6 +106,16 @@
     },
     "open-settings": {
       "description": "__MSG_command_open_settings__"
+    },
+    "stop-audio": {
+      "description": "__MSG_command_stop_audio__"
+    },
+    "regenerate-audio": {
+      "description": "__MSG_command_regenerate_audio__"
+    },
+    "toggle-dictation": {
+      "description": "__MSG_command_toggle_dictation__",
+      "global": true
     }
   }
 }

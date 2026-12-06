@@ -4,14 +4,32 @@ All notable changes to **ChatGPT Audio Controls & Read Aloud** are documented in
 
 ---
 
-## [1.4.2] — Unreleased
+## [1.5.0] — Unreleased
+
+Includes the unpublished 1.4.2 compatibility corrections from PR #29.
+
+- Add Stop immediately after Play/Pause and as an unassigned command. Stop resets to zero and cancels playback intent while retaining the audio for replay and download.
+- Shift-click Stop to discard the current recording and request Read Aloud again on the same reply. A separate browser shortcut can be assigned to this action.
+- Add an unassigned desktop-global native composer dictation command, with document validation, recording-tab affinity and acknowledged state changes. It never submits a prompt or records microphone audio in extension code.
+- Add a compact desktop free-floating player with one shared surface, arbitrary placement, pill swapping, keyboard movement and v3 device-local coordinates. The handle follows the player's physical left/right side. Preserve saved v2 presets and mobile composer docking.
+- Restore composer docking to the 1.4.1 selection, collision, sizing and fallback rules, retaining space for the new Stop control. Keep free-floating and split-layout features.
+- Handle extension-context invalidation after reload without uncaught bridge errors or replacing active preferences with defaults. Refresh existing ChatGPT tabs after reloading the extension.
+- Keep scrolling response/code-block toolbars out of application obstacle detection while preserving clearance for genuinely fixed controls.
+- Restore the full player after temporary placement failures without changing native composer styling.
+- Resolve an unknown streaming duration from retained audio metadata without pausing native playback or requesting the audio again.
+- Show the current volume in its tooltip and accessible label, with a brief percentage indicator when scrolling. Compact shortcut help wraps translated labels and lists assigned browser bindings without horizontal scrolling.
+- Add optional foreground autoplay for newly completed assistant responses, disabled by default. Existing history, interrupted responses and busy/background completions are skipped.
+- Autoplay follows the first submitted prompt into its new conversation and waits briefly for the reply's Read Aloud button to appear.
+- Support the signed-in ChatGPT transcript with keyed turns and a labeled Read Aloud button. When this interface caches audio in the open tab, Shift-click Stop offers a reload and checks for a new speech response for the selected reply.
+- Preserve known duration through recovery and show observed progress with an unknown total rather than treating buffering as the full duration.
+- Add website and dashboard FAQs about autoplay, requesting fresh audio with Shift-click Stop, desktop dictation, moving the player, and pronunciation. The FAQs and new controls are localized across all 67 interface languages.
 
 - Add bottom-aligned split controls alongside the existing top-aligned split, following composer growth with matching drag previews. Composer docking is now the default and layout-reset destination; saved layouts remain unchanged.
-- Match composer docking to the actual rounded input surface even when ChatGPT changes or translates its editor label. Keep the collapsed logo inset beyond the corner curve and reserve 8px around nearby native buttons, temporarily using a compact fallback when necessary without changing saved placement.
+- Preserve 1.4.1 composer surface sampling, collapsed-tab placement and native input styling. Response buttons no longer invoke the newer proximity-based undocking behavior.
 - Prevent the optional audio-retention timeout from aborting ChatGPT's native speech request. Reset the capture deadline when bytes arrive, cancel only the retained copy on inactivity, and preserve native cancellation and pause recovery.
 - Show floating controls only on chat, project/custom-GPT conversation and Codex surfaces. Hide them on other pages and behind native modal dialogs without changing saved layout or visibility preferences.
 - Restore an already-shown support reminder after a native dialog closes without consuming another reminder; navigation and intentionally hidden controls still clear it.
-- Introduce a localized five-step feature tour on fresh extension installs, with replay from popup About, getting started, dashboard navigation and player Help. Standalone userscript users can open the same tour from Help and settings.
+- Introduce a localized feature tour on fresh extension installs, with replay from popup About, getting started, dashboard navigation and player Help. Standalone userscript users can open the tour from Help and settings.
 - Preserve fresh website ratings when another store's retained rating expires by excluding expired contributors before weighted or maximum aggregation.
 
 ## [1.4.1] — 2026-11-03

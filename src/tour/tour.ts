@@ -4,6 +4,7 @@ import { getReleaseCopy } from '../shared/i18n/release-copy';
 import { featureCopy } from '../shared/i18n/features';
 import { polishCopy } from '../shared/i18n/polish';
 import { tourCopy } from '../shared/i18n/tour';
+import { nextCopy } from '../shared/i18n/next';
 import type { ExtensionSettings } from '../shared/types';
 
 export const TOUR_KEY = 'cgpt-ra-tour-v1';
@@ -12,12 +13,14 @@ export function mountTour(host: HTMLElement, settings: Pick<ExtensionSettings, '
   const t = getTranslations(settings.language), r = getReleaseCopy(settings.language);
   const c = featureCopy(settings.language), copy = tourCopy(settings.language);
   const direction = languageDirection(settings.language);
+  const next = nextCopy(settings.language);
   const steps = [
     { title:r.quickStart, body:r.nativeHelp, icons:['volume-2'], caption:t.content.tooltips.readAloud },
-    { title:t.popup.tabs.controls, body:r.stepControl, icons:['play','rotate-ccw','rotate-cw'], caption:'0:24 ━━━━━●━━━━ 1:30' },
+    { title:t.popup.tabs.controls, body:r.stepControl + ' · ' + next.stop + ' · ' + next.autoplay, icons:['play','square','rotate-ccw','rotate-cw'], caption:'0:24 ━━━━━●━━━━ 1:30' },
     { title:t.popup.quickControls.playbackSpeed, body:t.options.general.speedDesc + ' ' + t.options.general.volumeDesc, icons:['play','volume-2'], caption:'0.5×   1×   1.5×   2×   3×' },
     { title:t.content.tooltips.download, body:c.ready + '. ' + r.sourceFormat, icons:['download','check'], caption:c.ready },
-    { title:c.layout, body:polishCopy(settings.language).layoutDescription + ' ' + r.hideHint, icons:['grip-vertical','minimize-2','circle-help'], caption:c.saved },
+    { title:c.layout, body:polishCopy(settings.language).layoutDescription + ' ' + next.free + ': ' + next.move + ' ' + r.hideHint, icons:['grip-vertical','minimize-2','circle-help'], caption:c.saved },
+    ...(!standalone ? [{ title:next.dictation, body:next.dictationHelp, icons:['mic'], caption:t.options.nav.shortcuts }] : []),
   ];
   const shadow = host.attachShadow({mode:'open'});
   const style = document.createElement('style');

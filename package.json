@@ -4,6 +4,7 @@
   "description": "Audio Controls for ChatGPT — Pause, Resume, Seeker, Speed, Volume, Download, and Shortcuts.",
   "type": "module",
   "scripts": {
+    "build:poc:word-highlight": "bun poc/word-highlight/build.mjs",
     "build:site": "bun run scripts/build-site.ts",
     "dev:site": "python -B scripts/preview-site.py",
     "test:site-http": "python -B tests/site_http_test.py",

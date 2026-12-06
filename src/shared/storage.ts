@@ -4,7 +4,7 @@ import { ExtensionSettings } from "./types";
 const settingEntries = Object.entries(SETTING_STORAGE_KEYS) as [keyof ExtensionSettings, string][];
 const settingStorageKeyNames = settingEntries.map(([, storageKey]) => storageKey);
 
-function getStoredSettings(data: Record<string, unknown>): ExtensionSettings {
+export function getStoredSettings(data: Record<string, unknown>): ExtensionSettings {
   const legacySettings = data[STORAGE_KEYS.SETTINGS];
   const flatSettings = Object.fromEntries(
     settingEntries
@@ -12,11 +12,13 @@ function getStoredSettings(data: Record<string, unknown>): ExtensionSettings {
       .map(([settingName, storageKey]) => [settingName, data[storageKey]]),
   );
 
-  return {
+  const result = {
     ...DEFAULT_SETTINGS,
     ...Object.fromEntries(Object.entries(legacySettings && typeof legacySettings === "object" ? legacySettings : {}).filter(([key]) => Object.hasOwn(DEFAULT_SETTINGS, key))),
     ...flatSettings,
   } as ExtensionSettings;
+  result.autoReadResponses = result.autoReadResponses === true;
+  return result;
 }
 
 export async function getSettings(): Promise<ExtensionSettings> {
@@ -38,6 +40,7 @@ export async function getSettings(): Promise<ExtensionSettings> {
 }
 
 export async function saveSettings(settings: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  if (settings.autoReadResponses !== undefined && typeof settings.autoReadResponses !== 'boolean') throw new Error('Invalid autoplay preference');
   const current = await getSettings();
   const updated = { ...current, ...settings };
 

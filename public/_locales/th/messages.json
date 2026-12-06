@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "หยุดเสียง"
+  },
+  "command_regenerate_audio": {
+    "message": "สร้างเสียงสำหรับคำตอบนี้อีกครั้ง"
+  },
+  "command_toggle_dictation": {
+    "message": "เริ่ม / จบการเขียนตามคำบอก"
+  },
   "command_play_pause": {
     "message": "เล่น / พัก"
   },

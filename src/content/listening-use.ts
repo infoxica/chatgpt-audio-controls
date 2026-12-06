@@ -1,5 +1,5 @@
 export type ListeningActivity = {
-  session: number; event: 'start' | 'progress' | 'pause' | 'ended' | 'boundary' | 'seek' | 'dispose';
+  session: number; event: 'start' | 'progress' | 'pause' | 'ended' | 'boundary' | 'seek' | 'stop' | 'dispose';
   position: number; duration: number; rate: number; advancing: boolean; now: number;
 };
 // No source identity or content is retained. Credit only plausible forward media
@@ -17,7 +17,7 @@ export class ListeningUse {
       this.previous = a; return false;
     }
     const p = this.previous;
-    if (a.event === 'seek') this.whole = false;
+    if (a.event === 'seek' || a.event === 'stop') this.whole = false;
     if (p && ['progress', 'pause', 'ended'].includes(a.event) && p.advancing) {
       const elapsed = (a.now - p.now) / 1000, delta = a.position - p.position;
       if (elapsed > 0 && elapsed <= 2 && delta > 0 && delta <= elapsed * p.rate + .15) {

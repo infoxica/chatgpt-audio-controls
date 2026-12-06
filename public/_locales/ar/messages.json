@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "إيقاف الصوت"
+  },
+  "command_regenerate_audio": {
+    "message": "إنشاء صوت جديد لهذا الرد"
+  },
+  "command_toggle_dictation": {
+    "message": "بدء الإملاء / إنهاؤه"
+  },
   "command_play_pause": {
     "message": "تشغيل / إيقاف مؤقت"
   },

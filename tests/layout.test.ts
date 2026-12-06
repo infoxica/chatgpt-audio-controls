@@ -6,6 +6,7 @@ import { dockGeometry, intersects, magneticOffset, fits } from '../src/content/l
 import { featureCatalogs, featureCopy } from '../src/shared/i18n/features';
 import { LOCALES, languageDirection, resolveLanguage } from '../src/shared/i18n/core';
 import { COMMANDS, isPlayerCommand } from '../src/shared/shortcuts';
+import manifest from '../public/manifest.json';
 import { acceptanceComplete } from '../scripts/release-acceptance';
 
 test('MacBook CSS viewports retain split placement with full-size compact buttons', () => {
@@ -29,7 +30,7 @@ test('compact vertical and corner controls preserve a constrained preset', () =>
     const v = { x: 12, y: 12, width: 1488, height: 580 };
     const g = dockGeometry({ preset, seekFirst }, v, true)!;
     expect(g.compactControls).toBe(true);
-    expect(g.controls.height).toBe(224);
+    expect(g.controls.height).toBe(268);
     expect(g.controls.width).toBe(48);
     for (const r of [g.seek, g.controls, g.circle]) expect(fits(r, v)).toBe(true);
   }
@@ -97,7 +98,7 @@ test('magnet has one 24px hit boundary and never pulls beyond 12px', () => {
 test('versioned layout migration and validation keep mobile composer-only', () => {
   expect(isLayout(defaultLayout())).toBe(true);
   for (const input of [null, {}, { ...defaultLayout(), version: 1 }, { ...defaultLayout(), narrow: { preset: 'split-bottom', seekFirst: true } }, { ...defaultLayout(), desktop: { preset: 'constructor', seekFirst: true } }]) expect(isLayout(input)).toBe(false);
-  expect(migrateLayout({ version: 1, desktop: { mode: 'docked', anchor: 'top-right', arrangement: 'corner', seekFirst: false }, narrow: { seekFirst: false } })).toEqual({ version: 2, desktop: { preset: 'top-right', seekFirst: false }, narrow: { preset: 'composer', seekFirst: false } });
+  expect(migrateLayout({ version: 1, desktop: { mode: 'docked', anchor: 'top-right', arrangement: 'corner', seekFirst: false }, narrow: { seekFirst: false } })).toEqual({ version: 3, desktop: { preset: 'top-right', seekFirst: false }, narrow: { preset: 'composer', seekFirst: false } });
   expect(migrateLayout({ version: 1, desktop: { mode: 'docked', anchor: 'top', arrangement: 'row', seekFirst: true } }).desktop.preset).toBe('original');
   expect(layoutProfile(767)).toBe('narrow'); expect(layoutProfile(768)).toBe('desktop');
 });
@@ -143,7 +144,9 @@ test('feature catalogs cover every language and direction is locale-specific', (
   expect(resolveLanguage('he')).toBe('he');
 });
 test('all commands are allowlisted; mobile acceptance cannot inherit desktop success', () => {
-  expect(COMMANDS.length).toBe(15); expect(isPlayerCommand('constructor')).toBe(false);
+  expect([...COMMANDS].sort()).toEqual(Object.keys(manifest.commands).sort());
+  expect(isPlayerCommand('regenerate-audio')).toBe(true);
+  expect(isPlayerCommand('constructor')).toBe(false);
   const state = { version: '1.4.0', feedbackDeployment: true, chromeLive: true, edgeLive: true, websiteDeployment: true, userscriptLive: true, nativeMac: true };
   expect(acceptanceComplete(state, '1.4.0')).toBe(false);
   expect(acceptanceComplete({ ...state, edgeAndroidLive: true }, '1.4.0')).toBe(true);
@@ -162,6 +165,34 @@ test('original split puts circle next to composer and expands seek into free spa
 test('support copy covers all supported locales', () => {
   expect(Object.keys(supportCatalogs).sort()).toEqual(Object.keys(LOCALES).sort());
   for(const fields of Object.values(supportCatalogs)) { expect(fields.length).toBe(4); expect(fields.every(s=>s.trim())).toBe(true); }
+});
+
+test('free player shares a compact surface and moves its handle to the physical edge', () => {
+  const v = {x:12,y:12,width:1488,height:900};
+  for (const seekFirst of [true,false]) for (const rtl of [true,false]) for (const x of [0,.2,.49,.5,.8,1]) {
+    const g = dockGeometry({preset:'free',seekFirst,position:{x,y:.2}},v,true,undefined,rtl)!;
+    expect(g.surface!.width).toBe(408); expect(g.surface!.height).toBe(100);
+    expect(g.attachedToComposer).toBe(false); expect(g.circleVisual).toBeUndefined();
+    for (const r of [g.seek,g.controls,g.circle]) expect(fits(r,g.surface!)).toBe(true);
+    expect(intersects(g.circle,g.seek)).toBe(false);expect(intersects(g.circle,g.controls)).toBe(false);
+    expect(g.circle.x).toBe(x<.5?g.surface!.x+4:g.surface!.x+g.surface!.width-48);
+    expect(g.seek.y<g.controls.y).toBe(seekFirst);
+  }
+});
+
+test('composer dock restores 1.4.1 desktop breakpoints and single-row geometry', () => {
+  const v={x:12,y:12,width:1488,height:900};
+  for(const width of [232,280,320,390,460,490,600,620,760]) for(const seekFirst of [true,false]) for(const rtl of [true,false]) {
+    const c={x:400,y:650,width,height:100};
+    const g=dockGeometry({preset:'composer',seekFirst},v,true,c,rtl,false)!;
+    if (width < 430) { expect(g).toBeNull(); continue; }
+    expect(g).not.toBeNull();expect(g.attachedToComposer).toBe(true);
+    expect(g.surface!.y+g.surface!.height).toBe(c.y);
+    expect(g.surface!.height).toBe(52);
+    expect(g.seek.width).toBe(width - (width < 600 ? 268 : 400) - 62);
+    for(const r of [g.seek,g.controls,g.circle]) expect(fits(r,g.surface!)).toBe(true);
+    expect(intersects(g.seek,g.controls)).toBe(false);expect(intersects(g.circle,g.seek)).toBe(false);
+  }
 });
 
 test('bottom L horizontal seek fills only the span beside the composer', () => {
