@@ -876,13 +876,14 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     );
   }
 
-  function attachMedia(media: HTMLMediaElement, reason = "detected"): void {
+  function attachMedia(media: HTMLMediaElement, reason = "detected", explicitNativePlay = false): void {
     if (!media || playback.isOwned(media) || typeof media.play !== "function" || !isReadAloudMedia(media)) return;
 
     const source = media.src || media.currentSrc;
     const changed = activeMedia !== media || playback.url !== source;
-    playback.attach(media);
+    playback.attach(media, explicitNativePlay);
     if (playback.media !== media) return;
+    if (explicitNativePlay) responseLifecycle.nativeReplay();
     if (changed) {
       streamingAudio.clearExcept(source);
       for (const url of blobURLMap.keys()) if (url !== source) removeBlobURL(url);
@@ -963,7 +964,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
               return Promise.reject(new DOMException('No fresh speech response', 'AbortError'));
             }
           }
-          if (isReadAloud) attachMedia(this, "play() intercepted");
+          if (isReadAloud) attachMedia(this, "play() intercepted", responseLifecycle.manualRequested);
         } catch (error) { warn('Controls could not attach; native playback continues', error); }
 
         const result = originalPlay.apply(this, args);

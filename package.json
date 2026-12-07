@@ -55,6 +55,7 @@
     "tailwind-merge": "^3.0.1"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@playwright/test": "^1.63.0",
     "@types/chrome": "^0.0.308",
     "@types/node": "^22.13.4",

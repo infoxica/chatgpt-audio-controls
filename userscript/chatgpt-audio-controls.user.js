@@ -10156,6 +10156,15 @@
     get messageId() {
       return this.sessionMessageId;
     }
+    get manualRequested() {
+      return !!this.response && performance.now() < this.manualUntil;
+    }
+    nativeReplay() {
+      if (!this.manualRequested)
+        return;
+      this.sessionMessageId = responseKey(this.current);
+      this.manualUntil = 0;
+    }
     isAutomatic(session) {
       return this.automaticSession === session;
     }
@@ -10171,7 +10180,8 @@
       this.pending = null;
       this.automaticSession = null;
       this.current = element;
-      this.sessionMessageId = null;
+      if (this.sessionMessageId !== responseKey(element))
+        this.sessionMessageId = null;
       this.manualUntil = performance.now() + 30000;
     }
     interrupted() {
@@ -10230,6 +10240,8 @@
       }
     }
     activity(a) {
+      if (a.event === "stop")
+        this.manualUntil = 0;
       if (a.event === "dispose")
         this.sessionMessageId = null;
       if (a.event === "start") {
@@ -22744,15 +22756,18 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     get paused() {
       return !this.wantsPlay;
     }
-    attach(media) {
+    attach(media, explicitNativePlay = false) {
       if (this.isOwned(media))
         return;
       const source = media.src || media.currentSrc;
       if (this.stopped && this.host === media && (!source || this.source === source)) {
-        media.pause();
-        return;
+        if (!explicitNativePlay || !source) {
+          media.pause();
+          return;
+        }
+        media.currentTime = 0;
       }
-      if (this.host === media && this.source === source && !this.owned)
+      if (this.host === media && this.source === source && !this.owned && !this.stopped)
         return;
       this.dispose(media);
       this.host = this.media = media;
@@ -24139,14 +24154,16 @@ Shift + click · ` + labels.regenerate;
       const source = media.src || media.currentSrc || "";
       return blobURLMap.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
     }
-    function attachMedia(media, reason = "detected") {
+    function attachMedia(media, reason = "detected", explicitNativePlay = false) {
       if (!media || playback.isOwned(media) || typeof media.play !== "function" || !isReadAloudMedia(media))
         return;
       const source = media.src || media.currentSrc;
       const changed = activeMedia !== media || playback.url !== source;
-      playback.attach(media);
+      playback.attach(media, explicitNativePlay);
       if (playback.media !== media)
         return;
+      if (explicitNativePlay)
+        responseLifecycle.nativeReplay();
       if (changed) {
         streamingAudio.clearExcept(source);
         for (const url of blobURLMap.keys())
@@ -24220,7 +24237,7 @@ Shift + click · ` + labels.regenerate;
               }
             }
             if (isReadAloud)
-              attachMedia(this, "play() intercepted");
+              attachMedia(this, "play() intercepted", responseLifecycle.manualRequested);
           } catch (error) {
             warn("Controls could not attach; native playback continues", error);
           }

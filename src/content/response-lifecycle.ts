@@ -40,6 +40,12 @@ export class ResponseLifecycle {
   constructor(private expand: () => void, private collapse: () => void) {}
   get response() { return this.current?.isConnected ? this.current : null; }
   get messageId() { return this.sessionMessageId; }
+  get manualRequested() { return !!this.response && performance.now() < this.manualUntil; }
+  nativeReplay() {
+    if (!this.manualRequested) return;
+    this.sessionMessageId = responseKey(this.current);
+    this.manualUntil = 0;
+  }
   isAutomatic(session: number) { return this.automaticSession === session; }
   submitted() { this.candidates.clear(); this.armedUntil = performance.now() + 60000; }
   adoptsConversation(path: string) {
@@ -48,7 +54,13 @@ export class ResponseLifecycle {
       && (home === '' || /^\/g\/[^/]+$/.test(home))
       && /\/c\/[^/]+\/?$/.test(path) && path.replace(/\/c\/[^/]+\/?$/, '') === home;
   }
-  manual(element: HTMLElement) { this.pending = null; this.automaticSession = null; this.current = element; this.sessionMessageId = null; this.manualUntil = performance.now() + 30000; }
+  manual(element: HTMLElement) {
+    this.pending = null;
+    this.automaticSession = null;
+    this.current = element;
+    if (this.sessionMessageId !== responseKey(element)) this.sessionMessageId = null;
+    this.manualUntil = performance.now() + 30000;
+  }
   interrupted() { this.candidates.clear(); this.armedUntil = 0; this.pending = null; }
   reset() { this.seen.clear(); this.interrupted(); this.current = null; this.manualUntil = 0; this.sessionMessageId = null; this.automaticSession = null; this.initialized = false; }
   scan(path: string, enabled: boolean, foreground: boolean, busy: boolean, responses: ResponseObservation[], now = performance.now()): void {
@@ -79,6 +91,7 @@ export class ResponseLifecycle {
     }
   }
   activity(a: ListeningActivity): void {
+    if (a.event === 'stop') this.manualUntil = 0;
     if (a.event === 'dispose') this.sessionMessageId = null;
     if (a.event === 'start') {
       this.automaticSession = this.pending && performance.now() <= this.pending.deadline ? a.session : null;

@@ -38,7 +38,7 @@
     },
     "acceptedTerms": {
       "type": "boolean",
-      "const": true
+      "enum": [true]
     },
     "screenResolution": {
       "type": "string",

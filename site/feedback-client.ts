@@ -17,7 +17,25 @@ function followUp() {
 form.addEventListener('change',e=>{if((e.target as HTMLInputElement).name==='reason')followUp()});
 followUp();
 
-// Preserve the feedback source and product details when choosing another language.
+// Carry only the form fields across this tab's language navigation. A fresh
+// page still obtains its own Turnstile token and submission ID.
+const draftKey = 'feedback:language-draft:v1';
+try {
+  const raw = sessionStorage.getItem(draftKey);
+  if (raw) {
+    sessionStorage.removeItem(draftKey);
+    const draft = JSON.parse(raw);
+    if (draft.destination === location.pathname + location.search) {
+      const selected = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="reason"]')).find(input => input.value === draft.reason);
+      if (selected) selected.checked = true;
+      followUp();
+      if (!el('follow-up').hidden && Array.from(area.options).some(o => !o.disabled && o.value === draft.area)) area.value = draft.area;
+      if (typeof draft.note === 'string') note.value = draft.note.slice(0, note.maxLength);
+      el<HTMLInputElement>('agreement').checked = draft.agreement === true;
+    }
+  }
+} catch { /* A fresh form also works with tab storage disabled. */ }
+
 document.addEventListener('click',e=>{
   const link=(e.target as Element)?.closest<HTMLAnchorElement>('a[href^="/feedback?lang="]');
   if (!link) return;
@@ -25,6 +43,15 @@ document.addEventListener('click',e=>{
   for (const key of ['source','version','browser','os'] as const) url.searchParams.set(key,state[key]);
   if(reason()) url.searchParams.set('intent',reason()!);
   link.href=url.href;
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target === '_blank') return;
+  if (busy) { e.preventDefault(); return; }
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({destination:url.pathname+url.search,
+      reason:reason(), area:area.value, note:note.value, agreement:el<HTMLInputElement>('agreement').checked}));
+  } catch {
+    // Keep an unfinished draft visible if the browser blocks the handoff.
+    if (reason() || note.value || el<HTMLInputElement>('agreement').checked) { e.preventDefault(); error.textContent=state.error; }
+  }
 },true);
 function renderChallenge(){
   if(!widget)return;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Partner Center Search Terms Helper — ChatGPT Audio Controls
 // @namespace    https://infoxica.com/chatgpt-audio-controls/
-// @version      1.6.8
+// @version      1.6.9
 // @description  Slowly updates localized Edge Add-ons search terms and resumes the batch after Partner Center reloads.
 // @match        https://partner.microsoft.com/*/dashboard/microsoftedge/71ac656c-8949-434b-be83-9d205e33c8d7/listings*
 // @run-at       document-idle
@@ -14,7 +14,7 @@
   const PARTNER_CENTER_PRODUCT_ID = '71ac656c-8949-434b-be83-9d205e33c8d7';
   if (!location.pathname.toLowerCase().includes(`/microsoftedge/${PARTNER_CENTER_PRODUCT_ID}/listings`)) return;
 
-  const VERSION = '1.6.8';
+  const VERSION = '1.6.9';
   const INPUT_TIMING = { character: 110, focus: 200, settle: 500, enabledStable: 300, betweenTerms: 300 };
 
   const BASE_TERMS = [
@@ -80,7 +80,7 @@
     th: ['ChatGPT อ่านออกเสียง', 'ควบคุมเสียง', 'ความเร็วเสียง', 'เครื่องเล่นเสียง', 'ค้นหาเสียง', 'ดาวน์โหลดเสียง', 'หยุดเสียง'],
     tr: ['ChatGPT sesli okuma', 'ses kontrolleri', 'oynatma hızı', 'ses oynatıcı', 'seste ara', 'ses indir', 'sesi duraklat'],
     uk: ['ChatGPT читання вголос', 'керування аудіо', 'швидкість відтворення', 'аудіопрогравач', 'пошук в аудіо', 'завантажити аудіо', 'пауза аудіо'],
-    vi: ['ChatGPT đọc thành tiếng', 'điều khiển âm thanh', 'tốc độ phát', 'trình phát âm thanh', 'tua âm thanh', 'tải âm thanh', 'tạm dừng âm thanh'],
+    vi: ['ChatGPT đọc thành tiếng', 'điều khiển phát', 'tốc độ đọc', 'trình phát', 'tua lại', 'tải âm thanh', 'tạm dừng'],
     'zh-CN': ['ChatGPT 朗读', '音频控制', '播放速度', '音频播放器', '音频搜索', '下载音频', '暂停音频'],
     'zh-TW': ['ChatGPT 朗讀', '音訊控制', '播放速度', '音訊播放器', '音訊搜尋', '下載音訊', '暫停音訊'],
   };
@@ -221,13 +221,16 @@
     return terms;
   }
 
+  function termsMatch(terms) {
+    const chips = committedTerms();
+    return chips.length === terms.length && chips.every((term, i) => term === terms[i]) && !termInput()?.value.trim();
+  }
+
   async function replaceTerms(language) {
     const terms = validateTerms(language);
     await scrollPage('bottom');
-    await waitFor(() => termInput() && visible(termInput()), `the Search terms field for ${language}`, 30000);
-    const existing = committedTerms();
-    if (existing.length === terms.length && existing.every((term, i) => term === terms[i]) && !termInput().value.trim()) return false;
-    await focusControl(termInput());
+    if (termsMatch(terms)) return false;
+    if (termInput()) await focusControl(termInput());
 
     // Delete existing chips one at a time so the live form model stays in sync.
     while (termDeleteButtons().length) {
@@ -323,36 +326,21 @@
     run.currentIndex = index;
     storeRun(run);
 
-    let navigatingAway = false;
-    const handleUnload = () => {
-      navigatingAway = true;
-      const pending = storedRun();
-      if (pending?.phase === 'saving' && pending.currentIndex === index) {
-        pending.index = index + 1;
-        pending.lastCompleted = language;
-        pending.phase = 'running';
-        storeRun(pending);
-      }
-    };
-    window.addEventListener('beforeunload', handleUnload, { once: true });
     await focusControl(button);
     button.click();
     const started = Date.now();
     while (Date.now() - started < 45000) {
-      if (navigatingAway) return 'navigating';
-      if (!detailsHeading()) return 'saved';
+      if (!detailsHeading() && getTableRows().length) return;
       const failure = saveFailureText();
       if (/could not be saved|failed to save|error saving|save failed|fields require your attention/.test(failure)) {
         throw new Error(`Partner Center reported a save error for ${language}: ${failure.slice(0, 180)}`);
       }
       const confirmation = saveConfirmationText();
       if (/draft saved|changes saved|saved successfully|successfully saved/.test(confirmation)) {
-        window.removeEventListener('beforeunload', handleUnload);
-        return 'saved';
+        return;
       }
       await sleep(300);
     }
-    window.removeEventListener('beforeunload', handleUnload);
     throw new Error(`No save confirmation arrived for ${language} within 45 seconds. Stopped here; check this draft before resuming.`);
   }
 
@@ -369,10 +357,23 @@
     await waitFor(() => !detailsHeading() && getTableRows().length > 0, 'returning to the populated language list', 45000);
   }
 
+  async function openLanguage(languageLabel) {
+    const findRow = () => getTableRows().find(item => item.label === languageLabel && item.edit.isConnected);
+    await waitFor(findRow, `the ${languageLabel} row to load`, 45000);
+    await focusControl(findRow().edit);
+    const row = findRow();
+    if (!row) throw new Error(`The ${languageLabel} row changed while loading. Resume to retry.`);
+    row.edit.click();
+    await waitFor(() => normalize(detailsHeading()) === normalize(`Details for ${languageLabel}`) &&
+      (termInput()?.isConnected || committedTerms().length === 7), `opening search terms for ${languageLabel}`, 45000);
+  }
+
   async function updateAllListings(status, run) {
     if (batchRunning) return;
     batchRunning = true;
     try {
+      for (const language of Object.keys(TERMS)) validateTerms(language);
+      for (const label of run.labels) validateTerms(languageCode(label));
       if (detailsHeading()) await closeDetails();
       await waitFor(() => !!document.querySelector('#extensionListTable') && getTableRows().length > 0, 'the Store Listings language table');
 
@@ -386,22 +387,14 @@
         status.textContent = `Opening ${languageLabel} (${index + 1}/${run.labels.length})…`;
         status.dataset.kind = '';
 
-        await waitFor(() => getTableRows().some(item => item.label === languageLabel && item.edit.isConnected),
-          `the ${languageLabel} row to load`, 45000);
-        const currentRow = getTableRows().find(item => item.label === languageLabel);
-        await focusControl(currentRow.edit);
-        // Angular can replace rows during the scroll/focus delay.
-        const readyRow = getTableRows().find(item => item.label === languageLabel);
-        if (!readyRow?.edit.isConnected) throw new Error(`The ${languageLabel} row changed while loading. Resume to retry.`);
-        readyRow.edit.click();
-        await waitFor(() => normalize(detailsHeading()) === normalize(`Details for ${languageLabel}`) && termInput()?.isConnected,
-          `opening ${languageLabel}; expected its heading and Search terms input`, 45000);
-
+        await openLanguage(languageLabel);
         const changed = await replaceTerms(language);
         if (changed) {
           status.textContent = `Saving ${languageLabel} (${index + 1}/${run.labels.length})…`;
-          const outcome = await saveCurrentDraft(languageLabel, run, index);
-          if (outcome === 'navigating') return; // The next page load resumes from the stored checkpoint.
+          await saveCurrentDraft(languageLabel, run, index);
+          await closeDetails();
+          await openLanguage(languageLabel);
+          if (!termsMatch(TERMS[language])) throw new Error(`Saved terms for ${languageLabel} could not be verified. Resume to retry this language.`);
         }
         run.index = index + 1;
         run.lastCompleted = languageLabel;
@@ -466,9 +459,6 @@
       } catch (error) {
         const activeRun = storedRun();
         if (activeRun) {
-          if (Number.isInteger(activeRun.currentIndex) && activeRun.index > activeRun.currentIndex) {
-            activeRun.index = activeRun.currentIndex;
-          }
           activeRun.status = 'paused';
           activeRun.phase = 'paused';
           storeRun(activeRun);
@@ -500,9 +490,6 @@
       updateAllListings(status, pending).catch(error => {
         const activeRun = storedRun();
         if (activeRun) {
-          if (Number.isInteger(activeRun.currentIndex) && activeRun.index > activeRun.currentIndex) {
-            activeRun.index = activeRun.currentIndex;
-          }
           activeRun.status = 'paused';
           activeRun.phase = 'paused';
           storeRun(activeRun);

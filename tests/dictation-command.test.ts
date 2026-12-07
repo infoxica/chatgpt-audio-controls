@@ -34,3 +34,24 @@ test('closed documents fail explicitly without clicking another tab; focus error
 test('disabled shortcuts never focus or invoke native dictation',async()=>{
   const f=fixture();await f.focus(1);f.disable();f.handlers.command('toggle-dictation');await f.settle();expect(f.calls).toEqual([]);
 });
+
+test('late startup and an unavailable probe keep the shortcut pinned to the recording document',async()=>{
+  const f=fixture(), toggles:number[]=[];
+  const key='cgpt-ra-dictation-targets';
+  let state='idle';
+  f.chrome.tabs.sendMessage=async(id,m)=>{
+    if(m.type==='dictation-probe')return {eligible:state!=='unavailable',state};
+    toggles.push(id);
+    expect(f.data[key].recording).toEqual({tab:id,document:'doc'+id});
+    if(toggles.length===1)return {ok:false,state:'busy'};
+    return {ok:true,state:'idle'};
+  };
+  const shortcut=async()=>{f.handlers.command('toggle-dictation');await f.settle();};
+  await f.focus(1);await shortcut();await f.focus(2);
+  state='unavailable';await shortcut();
+  expect(toggles).toEqual([1]);
+  state='recording';await shortcut();
+  expect(toggles).toEqual([1,1]);
+  state='idle';await shortcut();
+  expect(toggles).toEqual([1,1,2]);
+});

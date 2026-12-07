@@ -1,4 +1,5 @@
 import { playbackFaq } from '../src/shared/i18n/playback-faq';
+import SwaggerParser from '@apidevtools/swagger-parser';
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import statsCopy from "../site/stats-copy.json";
@@ -169,6 +170,8 @@ writeFileSync("site-dist/assets/contact-api.openapi.json", JSON.stringify({
     responses: { "200": { description: "Email accepted by the Worker email binding" } },
   } } },
 }, null, 2) + "\n");
+
+await SwaggerParser.validate("site-dist/assets/contact-api.openapi.json", { resolve: { external: false } });
 
 copyFileSync(
   "assets/HRs9MPufa1J1h5glNhut.png",

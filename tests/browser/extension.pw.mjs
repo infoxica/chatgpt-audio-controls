@@ -322,6 +322,18 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await page.goto(url);await setting(page,{language:'en',autoReadResponses:true,notifyDownloadReady:false});await layout(page);
     await page.getByRole('button',{name:'Send',exact:true}).click();
     await expect.poll(()=>calls).toBe(1);await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    const read = page.getByRole('button',{name:'Read aloud',exact:true});
+    await page.locator('audio').evaluate(media=>media.pause());
+    await read.click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('.cgpt-ra-stop').click();
+    await expect.poll(()=>time(page)).toBe(0);
+    await read.click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    await page.locator('audio').evaluate(media=>media.pause());
+    await read.click();
+    await expect.poll(()=>time(page)).toBeGreaterThan(0);
+    expect(calls).toBe(1);
     page.once('dialog',dialog=>dialog.dismiss());
     await page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});expect(calls).toBe(1);
     page.once('dialog',dialog=>dialog.accept());

@@ -9,7 +9,8 @@ let queue = Promise.resolve();
 function serialize(work: () => Promise<void>) { queue = queue.then(work).catch(() => {}); }
 export function installDictationRouting(): void {
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.id === undefined || !sender.documentId) return;
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.id === undefined || !sender.documentId ||
+      (sender.documentLifecycle && sender.documentLifecycle !== 'active')) return;
     let eligible = false;
     try { const url = new URL(sender.url || ''); eligible = url.origin === 'https://chatgpt.com' && isPlayerPage(url); } catch {}
     if (!eligible || message?.type !== 'dictation-focus') return;
@@ -20,6 +21,9 @@ export function installDictationRouting(): void {
         const window = await chrome.windows.get(tab.windowId);
         if (tab.active && window.focused) {
           const saved: Targets = (await chrome.storage.session.get(key))[key] || {};
+          if (saved.recording?.tab === target.tab && saved.recording.document !== target.document) {
+            delete saved.recording;
+          }
           await chrome.storage.session.set({ [key]: { ...saved, last: target } });
         }
         reply({ ok: true });
@@ -39,33 +43,42 @@ export function installDictationRouting(): void {
         const saved: Targets = (await chrome.storage.session.get(key))[key] || {};
         let target = saved.recording || saved.last;
         if (!target) throw new Error('No target');
-        let tab: chrome.tabs.Tab;
-        try {
-          tab = await chrome.tabs.get(target.tab);
-          const probe = await chrome.tabs.sendMessage(target.tab, { type: 'dictation-probe' }, { documentId: target.document });
-          if (!probe?.eligible) throw new Error('Unavailable');
-          if (saved.recording && probe.state === 'idle') {
-            delete saved.recording;
-            if (saved.last && saved.last.tab !== target.tab) {
-              target = saved.last;
-              tab = await chrome.tabs.get(target.tab);
-              const latest = await chrome.tabs.sendMessage(target.tab, { type: 'dictation-probe' }, { documentId: target.document });
-              if (!latest?.eligible) throw new Error('Unavailable');
+        const probe = async (t: Target) => {
+          try {
+            return await chrome.tabs.sendMessage(t.tab, { type: 'dictation-probe' }, { documentId: t.document });
+          } catch (error) {
+            // A missing listener can be temporary. Only forget the target when
+            // Chromium explicitly reports that the document or tab is gone.
+            if (/no (?:tab|document) with id/i.test(String(error))) {
+              if (saved.recording?.document === t.document) delete saved.recording;
+              if (saved.last?.document === t.document) delete saved.last;
+              await chrome.storage.session.set({ [key]: saved });
             }
+            throw error;
           }
-        } catch {
-          if (saved.recording?.tab === target.tab) delete saved.recording;
-          if (saved.last?.tab === target.tab) delete saved.last;
+        };
+        const observed = await probe(target);
+        if (!observed?.eligible) throw new Error('Unavailable');
+        if (saved.recording && observed.state === 'idle') {
+          delete saved.recording;
           await chrome.storage.session.set({ [key]: saved });
-          throw new Error('Unavailable');
+          if (saved.last && saved.last.tab !== target.tab) {
+            target = saved.last;
+            if (!(await probe(target))?.eligible) throw new Error('Unavailable');
+          }
         }
+        const tab = await chrome.tabs.get(target.tab);
         await chrome.windows.update(tab.windowId, { focused: true });
         await chrome.tabs.update(target.tab, { active: true });
-        const result = await chrome.tabs.sendMessage(target.tab, { type: 'dictation-toggle' }, { documentId: target.document });
-        // A timeout or processing state must not transfer an active recording to another tab.
-        if (result?.state === 'recording') saved.recording = target;
-        else if (result?.ok && result.state === 'idle') delete saved.recording;
+        // The browser may start recording after the content script times out.
+        // Persist affinity before dispatch, including across worker restarts.
+        saved.recording = target;
         await chrome.storage.session.set({ [key]: saved });
+        const result = await chrome.tabs.sendMessage(target.tab, { type: 'dictation-toggle' }, { documentId: target.document });
+        if (result?.ok && result.state === 'idle') {
+          delete saved.recording;
+          await chrome.storage.session.set({ [key]: saved });
+        }
         if (!result?.ok) throw new Error('Native transition unavailable');
         await chrome.action.setBadgeText({ text: '' });
         await chrome.action.setTitle({ title: chrome.runtime.getManifest().name });

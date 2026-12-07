@@ -49,12 +49,15 @@ export class PlaybackSession {
   get playing(): boolean { return this.advancing && Boolean(this.media && !this.media.paused && !this.media.ended); }
   get paused(): boolean { return !this.wantsPlay; }
 
-  attach(media: HTMLMediaElement): void {
+  attach(media: HTMLMediaElement, explicitNativePlay = false): void {
     if (this.isOwned(media)) return;
     // currentSrc may still identify the previous response until resource selection.
     const source = media.src || media.currentSrc;
-    if (this.stopped && this.host === media && (!source || this.source === source)) { media.pause(); return; }
-    if (this.host === media && this.source === source && !this.owned) return;
+    if (this.stopped && this.host === media && (!source || this.source === source)) {
+      if (!explicitNativePlay || !source) { media.pause(); return; }
+      media.currentTime = 0;
+    }
+    if (this.host === media && this.source === source && !this.owned && !this.stopped) return;
     this.dispose(media);
     this.host = this.media = media;
     this.source = source;

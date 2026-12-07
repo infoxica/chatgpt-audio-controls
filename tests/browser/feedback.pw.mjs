@@ -23,6 +23,27 @@ async function open(page, source = 'installed', firstToken = 'valid') {
 }
 const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM feedback').first()).n;
 
+for (const [source, reason] of [['installed','bug'], ['uninstall','broken']]) {
+  test(`changing language preserves the ${source} draft without submitting it`, async ({page}) => {
+    await open(page, source);
+    const before = await count();
+    await page.locator(`input[value="${reason}"]`).check();
+    await page.locator('#area').selectOption('stops-early');
+    await page.locator('#note').fill('Private draft');
+    await page.locator('#agreement').check();
+    await page.locator('#locale').click();
+    await page.locator('a[lang="de"]:visible').click();
+    await expect(page.locator('html')).toHaveAttribute('lang','de');
+    await expect(page.locator(`input[value="${reason}"]`)).toBeChecked();
+    await expect(page.locator('#area')).toHaveValue('stops-early');
+    await expect(page.locator('#note')).toHaveValue('Private draft');
+    await expect(page.locator('#agreement')).toBeChecked();
+    expect(decodeURIComponent(page.url())).not.toContain('Private');
+    expect(await page.evaluate(()=>sessionStorage.getItem('feedback:language-draft:v1'))).toBeNull();
+    expect(await count()).toBe(before);
+  });
+}
+
 test('localized feedback shares site navigation and keeps the note and privacy link visible', async ({page,request})=>{
   await open(page);
   for(const locale of Object.keys(JSON.parse(await fs.readFile('site/navigation-copy.json','utf8')))){
