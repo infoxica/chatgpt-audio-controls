@@ -3,6 +3,7 @@ import { featureCopy } from '../shared/i18n/features';
 import { languageDirection, getTranslations } from '../shared/i18n/core';
 import { dockGeometry, intersects, fits, distanceToRect, magneticOffset, PlayerGeometry, Rect } from './layout-geometry';
 import { getLucideSvg, setIcon } from './icons';
+import { nextCopy } from '../shared/i18n/next';
 
 declare const __USERSCRIPT__: boolean;
 declare const __PLAYER_CSS__: string;
@@ -39,6 +40,7 @@ export class PlayerLayout {
   private overlay: HTMLElement | null = null;
   private cancelDrag: (() => void) | null = null;
   private dragging = false;
+  private keyboardDraft: LayoutProfile | null = null;
   private motion = 220;
   private previous = '';
   private lastExpanded = false;
@@ -68,10 +70,29 @@ export class PlayerLayout {
       try { this.preferences = migrateLayout(JSON.parse(event.newValue || 'null')); this.changed(); } catch {}
     });
     this.installDrag(circle);
+    circle.addEventListener('keydown', event => {
+      if (layoutProfile(innerWidth) !== 'desktop' || this.preferences.desktop.preset !== 'free') return;
+      if (event.key === 'Escape' && this.keyboardDraft) { event.preventDefault(); this.keyboardDraft = null; this.changed(); return; }
+      if (event.key === 'Enter' && this.keyboardDraft) { event.preventDefault(); const profile = this.keyboardDraft; this.keyboardDraft = null; void this.save({ ...this.preferences, desktop: profile }); return; }
+      const delta: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (!delta[event.key]) return;
+      event.preventDefault();
+      const profile = this.keyboardDraft || this.preferences.desktop, g = this.geometry(profile, true);
+      if (!g) return;
+      const [dx, dy] = delta[event.key], step = event.shiftKey ? 10 : 1;
+      const next = this.freeAt(g.circle.x + 22 + dx * step, g.circle.y + 22 + dy * step, profile.seekFirst, g);
+      if (next) { this.keyboardDraft = next; this.changed(); }
+    });
+    circle.addEventListener('blur', () => { if (this.keyboardDraft) { this.keyboardDraft = null; this.changed(); } });
     for (const pill of [seek, controls]) {
       const grip = document.createElement('button'); grip.type = 'button'; grip.className = 'cgpt-ra-grip';
       grip.innerHTML = getLucideSvg('grip-vertical');
       pill.prepend(grip); this.installDrag(grip, pill);
+      grip.addEventListener('click', event => {
+        if (event.detail !== 0) return;
+        const key = layoutProfile(innerWidth), current = this.preferences[key];
+        void this.save({ ...this.preferences, [key]: { ...current, seekFirst: !current.seekFirst } });
+      });
     }
     this.extras.className = 'cgpt-ra-extras';
     this.extras.id = 'cgpt-ra-extras';
@@ -99,6 +120,7 @@ export class PlayerLayout {
     window.postMessage({ source, type: 'CGPT_RA_LAYOUT_REQUEST' }, '*');
   }
   async reset(): Promise<void> { this.cancelDrag?.(); this.motion = 280; await this.save(defaultLayout()); }
+  get usesComposerDock(): boolean { return this.preferences[layoutProfile(innerWidth)].preset === 'composer'; }
   setPageVisible(visible: boolean): void {
     this.layer.hidden = !visible;
     if (!visible) {
@@ -128,29 +150,18 @@ export class PlayerLayout {
   }
   private obstacles(): Rect[] {
     return Array.from(document.querySelectorAll<HTMLElement>('header, [role="banner"], nav[aria-label], [data-testid="page-header"], [data-testid="app-shell-sidebar"], #app-shell-sidebar'))
-      .filter(e => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]')).map(visibleBounds)
+      .filter(e => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], pre, code')).map(visibleBounds)
       .filter((r): r is Rect => !!r && r.width <= innerWidth && (r.height < innerHeight * .7 || r.width < innerWidth * .45));
   }
-  private nativeActions(nearComposer = false): Rect[] {
-    // General layout obstacles are application chrome, not entire response or
-    // email headers. Docking additionally checks nearby interactive controls.
+  private nativeActions(): Rect[] {
+    // 1.4.1: only application chrome outside conversations/composers. Response
+    // toolbars and email editors must not displace the saved dock.
     const actions = Array.from(document.querySelectorAll<HTMLElement>('header button, [role="banner"] button, [data-testid="page-header"] button, [data-testid="conversation-header"] button, #conversation-header-actions button, [data-testid="share-chat-button"], [data-testid="conversation-options-button"]'))
       .filter(e => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], form, [contenteditable]'))
       .map(visibleBounds).filter((r): r is Rect => !!r);
-    if (nearComposer && this.composer) {
-      const c = bounds(this.composer);
-      // Reserve breathing room for actual interactive controls near the join,
-      // not an entire response/email header. Never restyle native buttons.
-      const vicinity = { x: c.x - 8, y: c.y - 112, width: c.width + 16, height: 120 };
-      for (const el of document.querySelectorAll<HTMLElement>('button, [role="button"]')) {
-        if (el.closest('[id^="cgpt-ra"], [role="menu"], [role="dialog"], dialog, [contenteditable]')) continue;
-        const r = visibleBounds(el);
-        if (r && intersects(r, vicinity)) actions.push(r);
-      }
-    }
     return actions;
   }
-  private geometry(p: LayoutProfile, expanded: boolean): PlayerGeometry | null {
+  private geometry(p: LayoutProfile, expanded: boolean, unchecked = false): PlayerGeometry | null {
     const viewport = this.viewport(), obstacles = this.obstacles(), area = { ...viewport };
     for (const o of obstacles) {
       if (o.width > viewport.width * .45 && o.y < area.y + 90 && o.y + o.height < area.y + area.height / 2) {
@@ -163,25 +174,40 @@ export class PlayerLayout {
     const c = this.composer ? bounds(this.composer) : undefined;
     const native = this.composer && getComputedStyle(this.composer);
     const radius = (value: string | undefined) => value?.endsWith('%') ? (parseFloat(value) || 0) * (c?.width || 0) / 100 : parseFloat(value || '') || 0;
-    const environment = { actions: this.nativeActions(p.preset === 'composer'), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
+    const environment = { actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
     let result = dockGeometry(p, area, expanded, c, languageDirection(this.language()) === 'rtl', layoutProfile(innerWidth) === 'narrow', environment);
     // A corner that intersects the composer can move upward, keeping its shape.
     if (c && expanded && p.preset.startsWith('bottom') && (!result || [result.seek, result.controls, result.circle].some(r => intersects(r, c)))) {
       result = dockGeometry(p, { ...area, height: c.y - area.y - 8 }, expanded, c, false, false, environment);
     }
     if (!result) return null;
-    const parts = expanded ? [result.seek, result.controls, result.circle] : [result.circle];
+    if (unchecked) return result;
+    const parts = expanded ? [result.seek, result.controls, result.circle, ...(p.preset === 'free' && result.surface ? [result.surface] : [])] : [result.circle];
     if (parts.some(r => !fits(r, viewport) || obstacles.some(o => intersects(r, o)) || c && intersects(r, c))) return null;
     return result;
   }
+  private freeAt(x: number, y: number, seekFirst: boolean, previous?: PlayerGeometry): LayoutProfile | null {
+    const viewport = this.viewport();
+    if (x < viewport.x || y < viewport.y || x > viewport.x + viewport.width || y > viewport.y + viewport.height) return null;
+    const start = this.geometry({ preset: 'free', seekFirst, position: { x: 0, y: 0 } }, true, true);
+    const end = this.geometry({ preset: 'free', seekFirst, position: { x: 1, y: 1 } }, true, true);
+    if (!start?.surface || !end?.surface) return null;
+    const clamp = (n: number) => Math.max(0, Math.min(1, n));
+    const offsetX = previous?.surface ? previous.circle.x - previous.surface.x : x < viewport.x + viewport.width / 2 ? 4 : start.surface.width - 48;
+    const offsetY = seekFirst ? 4 : 52;
+    const profile: LayoutProfile = { preset: 'free', seekFirst, position: {
+      x: clamp((x - offsetX - 22 - start.surface.x) / Math.max(1, end.surface.x - start.surface.x)),
+      y: clamp((y - offsetY - 22 - start.surface.y) / Math.max(1, end.surface.y - start.surface.y)),
+    } };
+    return this.geometry(profile, true) ? profile : null;
+  }
   private compactGeometry(profile: LayoutProfile, expanded: boolean): PlayerGeometry | null {
     const v = this.viewport(), obstacles = this.obstacles(), c = this.composer && bounds(this.composer);
-    const actions = this.nativeActions(profile.preset === 'composer');
     // A temporary floating surface keeps an absent/off-screen composer from
     // turning the expand button into a dead end. It is never persisted.
     const bottoms = [c ? c.y - 8 : v.y + v.height, v.y + v.height, v.y + 100];
     for (const bottom of bottoms) {
-      const g = dockGeometry({ ...profile, preset: 'composer' }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === 'rtl', true, { actions });
+      const g = dockGeometry({ ...profile, preset: 'composer' }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === 'rtl', true);
       if (!g) continue;
       const parts = expanded ? [g.surface!, g.circle] : [g.circle];
       if (parts.every(r => !obstacles.some(o => intersects(r, o)) && (!c || !intersects(r, c)))) return { ...g, attachedToComposer: false };
@@ -198,7 +224,7 @@ export class PlayerLayout {
       this.previous = '';
     }
     if (this.dragging) return;
-    const key = layoutProfile(innerWidth), profile = this.preferences[key];
+    const key = layoutProfile(innerWidth), profile = key === 'desktop' && this.keyboardDraft || this.preferences[key];
     const geometry = this.geometry(profile, expanded) || this.compactGeometry(profile, expanded);
     const composerStyle = composer && getComputedStyle(composer);
     const nativeShadow = composerStyle?.boxShadow;
@@ -213,6 +239,9 @@ export class PlayerLayout {
     const before = elements.map(bounds);
     for (const el of elements) { el.getAnimations().forEach(a => a.cancel()); el.style.transform = ''; }
     if (!geometry) {
+      // The fallback mutates classes/visibility. Do not reuse the earlier
+      // geometry signature when that exact dock becomes available again.
+      this.previous = '';
       this.seek.classList.add('cgpt-ra-fit-hidden'); this.controls.classList.add('cgpt-ra-fit-hidden'); this.surface.hidden = true;
       this.join.hidden = true;
       const v = this.viewport();
@@ -227,7 +256,7 @@ export class PlayerLayout {
     const changed = this.previous !== signature, animate = !!this.previous && changed && !this.reducedMotion();
     const duration = expanded !== this.lastExpanded ? 200 : this.motion;
     this.previous = signature; this.motion = 220;
-    const docked = !!geometry.surface;
+    const docked = !!geometry.surface, free = profile.preset === 'free' && !geometry.circleVisual;
     for (const el of [this.seek, this.controls]) {
       el.classList.remove('cgpt-ra-fit-hidden');
       el.classList.toggle('cgpt-ra-in-dock', docked);
@@ -236,12 +265,15 @@ export class PlayerLayout {
     this.seek.classList.toggle('cgpt-ra-vertical', geometry.verticalSeek);
     this.controls.classList.toggle('cgpt-ra-vertical', geometry.verticalControls);
     this.controls.classList.toggle('cgpt-ra-compact-controls', !!geometry.compactControls);
+    this.controls.classList.toggle('cgpt-ra-tight-controls', !geometry.verticalControls && geometry.controls.width < 268);
     this.more.title = getTranslations(this.language()).popup.tabs.controls;
     this.more.setAttribute('aria-label', this.more.title);
     this.circle.dataset.preset = profile.preset;
-    this.circle.classList.toggle('cgpt-ra-dock-toggle', docked);
+    this.circle.classList.toggle('cgpt-ra-dock-toggle', docked && !free);
+    this.circle.classList.toggle('cgpt-ra-free-toggle', free && expanded);
+    this.surface.classList.toggle('cgpt-ra-free-surface', free);
     this.circle.classList.toggle('cgpt-ra-logo', !expanded);
-    setIcon(this.circle, expanded ? (docked ? 'chevron-down' : 'minimize-2') : 'chatgpt-audio');
+    setIcon(this.circle, expanded ? (docked && !free ? 'chevron-down' : 'minimize-2') : 'chatgpt-audio');
     if (geometry.circleVisual) {
       this.circle.style.setProperty('--toggle-top', (geometry.circleVisual.y - geometry.circle.y) + 'px');
     }
@@ -250,7 +282,7 @@ export class PlayerLayout {
     this.join.hidden = this.surface.hidden || !expanded || !geometry.attachedToComposer;
     if (geometry.surface) {
       this.place(this.surface, geometry.surface);
-      const style = composerStyle;
+      const style = free ? null : composerStyle;
       this.surface.style.background = style && style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? style.backgroundColor : getComputedStyle(this.controls).getPropertyValue('--cgpt-ra-bg');
       if (geometry.attachedToComposer) this.paintJoin(this.join, geometry.surface, this.surface.style.background);
       this.surface.style.borderColor = style?.borderLeftColor || '';
@@ -258,16 +290,16 @@ export class PlayerLayout {
       this.surface.style.borderStyle = style?.borderLeftStyle || '';
       this.surface.style.borderBottomWidth = geometry.attachedToComposer ? '0' : (style?.borderLeftWidth || '');
       // Copy the complete native ring/shadow rather than fabricating a 1px ring.
-      this.surface.style.boxShadow = nativeShadow || 'none';
+      this.surface.style.boxShadow = free ? '0 2px 12px #0002' : nativeShadow || 'none';
       this.surface.style.clipPath = geometry.attachedToComposer ? 'inset(-8px -8px 0)' : 'none';
       this.circle.style.setProperty('--dock-border', style?.borderLeftColor || 'var(--cgpt-ra-border)');
       this.circle.style.setProperty('--dock-border-width', style?.borderLeftWidth || '1px');
       this.circle.style.setProperty('--dock-border-style', style?.borderLeftStyle || 'solid');
       this.circle.style.setProperty('--dock-shadow', nativeShadow || 'none');
       this.circle.style.setProperty('--dock-background', this.surface.style.background);
-      this.surface.style.borderTopLeftRadius = corners?.[0] || '28px';
-      this.surface.style.borderTopRightRadius = corners?.[1] || '28px';
-      this.surface.style.borderBottomLeftRadius = this.surface.style.borderBottomRightRadius = geometry.attachedToComposer ? '0' : '24px';
+      this.surface.style.borderTopLeftRadius = free ? '20px' : corners?.[0] || '28px';
+      this.surface.style.borderTopRightRadius = free ? '20px' : corners?.[1] || '28px';
+      this.surface.style.borderBottomLeftRadius = this.surface.style.borderBottomRightRadius = geometry.attachedToComposer ? '0' : free ? '20px' : '24px';
     }
     this.surface.classList.toggle('cgpt-ra-dock-closed', !expanded);
     if (animate) {
@@ -275,7 +307,7 @@ export class PlayerLayout {
         const after = bounds(el), old = before[i];
         if (el.hidden || !after.width || !old.width) return;
         let from = { transform: 'translate(' + (old.x - after.x) + 'px,' + (old.y - after.y) + 'px) scale(' + old.width / after.width + ',' + old.height / after.height + ')', transformOrigin: '0 0' };
-        if (docked && expanded !== this.lastExpanded && el !== this.circle) {
+        if (docked && !free && expanded !== this.lastExpanded && el !== this.circle) {
           const travel = geometry.surface!.height;
           el.animate(expanded
             ? [{ transform: 'translateY(' + travel + 'px)', clipPath: 'inset(0 0 100% 0)' }, { transform: 'translateY(0)', clipPath: 'inset(0)' }]
@@ -290,11 +322,20 @@ export class PlayerLayout {
     const copy = featureCopy(this.language());
     for (const grip of [this.seek, this.controls].map(e => e.querySelector<HTMLElement>('.cgpt-ra-grip')!)) { grip.title = copy.drag; grip.setAttribute('aria-label', copy.drag); }
     this.circle.title = this.circle.getAttribute('aria-label') + ' · ' + copy.drag;
+    if (profile.preset === 'free') this.circle.title += ' · ' + nextCopy(this.language()).move;
+    this.circle.setAttribute('aria-description', profile.preset === 'free' ? nextCopy(this.language()).move : copy.drag);
     this.positionPopovers();
   }
   private reducedMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
   private place(el: HTMLElement, r: Rect) { for (const [key, value] of Object.entries({ left: r.x, top: r.y, width: r.width, height: r.height })) if (el.style.getPropertyValue(key) !== value + 'px') el.style.setProperty(key, value + 'px'); }
   positionPopovers(): void {
+    // A transform makes fixed descendants relative to the animated rail. Once
+    // a menu opens, finish that rail's travel before measuring/placing menus in
+    // viewport coordinates (especially during resize and direction changes).
+    if (this.controls.querySelector('.cgpt-open')) {
+      this.controls.getAnimations().forEach(animation => animation.cancel());
+      this.controls.style.transform = '';
+    }
     const v = this.viewport();
     this.more.setAttribute('aria-expanded', String(this.extras.classList.contains('cgpt-open')));
     for (const pop of this.controls.querySelectorAll<HTMLElement>('.cgpt-ra-extras, .cgpt-ra-popover, .cgpt-ra-volume-popover')) {
@@ -302,6 +343,14 @@ export class PlayerLayout {
       const above = Math.max(44, trigger.top - v.y - 8), below = Math.max(44, v.y + v.height - trigger.bottom - 8), placeAbove = above >= below;
       pop.style.maxWidth = v.width + 'px'; pop.style.maxHeight = Math.min(v.height, placeAbove ? above : below) + 'px';
       const w = pop.offsetWidth || 180, h = pop.offsetHeight || 200;
+      if (pop === this.extras && !this.controls.classList.contains('cgpt-ra-vertical')) {
+        const parts = [bounds(this.seek), bounds(this.controls), bounds(this.circle)];
+        const x = Math.max(v.x, Math.min(v.x + v.width - w, trigger.left));
+        const top = {x, y: Math.min(...parts.map(r => r.y)) - h - 8, width: w, height: h};
+        const bottom = {...top, y: Math.max(...parts.map(r => r.y + r.height)) + 8};
+        const target = [top, bottom].find(r => fits(r, v) && (!this.composer || !intersects(r, bounds(this.composer))));
+        if (target) { pop.style.left = target.x + 'px'; pop.style.top = target.y + 'px'; continue; }
+      }
       if (pop === this.extras && this.controls.classList.contains('cgpt-ra-vertical')) {
         const rail = bounds(this.controls);
         const y = Math.max(v.y, Math.min(v.y + v.height - h, trigger.top));
@@ -358,6 +407,7 @@ export class PlayerLayout {
     handle.addEventListener('pointerdown', event => {
       if (event.button !== 0 || !event.isPrimary) return;
       this.cancelDrag?.(); suppressClick = false;
+      this.keyboardDraft = null;
       const key = layoutProfile(innerWidth), current = this.preferences[key];
       // Mobile has one fixed destination; the circle still expands/collapses.
       if (!pill && key === 'narrow') return;
@@ -410,7 +460,7 @@ export class PlayerLayout {
             this.overlay.append(preview);
             liftPending = !this.reducedMotion();
           }
-          const profiles: LayoutProfile[] = pill ? [{ ...current, seekFirst: !current.seekFirst }] : PRESETS.map(preset => ({ preset, seekFirst: current.seekFirst }));
+          const profiles: LayoutProfile[] = pill ? [{ ...current, seekFirst: !current.seekFirst }] : PRESETS.filter(preset => preset !== 'free').map(preset => ({ preset, seekFirst: current.seekFirst }));
           for (const profile of profiles) {
             const geometry = this.geometry(profile, true); if (!geometry) continue;
             const element = document.createElement('div'); element.className = 'cgpt-ra-drop-target';
@@ -427,7 +477,7 @@ export class PlayerLayout {
               if (!pill) outline.classList.add('cgpt-ra-target-detail');
               this.place(outline, r);
               const native = this.composer && getComputedStyle(this.composer);
-              outline.style.borderRadius = kind === 'surface' ? (native?.borderTopLeftRadius || '28px') + ' ' + (native?.borderTopRightRadius || '28px') + ' 0 0' : '24px';
+              outline.style.borderRadius = kind === 'surface' ? geometry.attachedToComposer ? (native?.borderTopLeftRadius || '28px') + ' ' + (native?.borderTopRightRadius || '28px') + ' 0 0' : '20px' : '24px';
               element.append(outline);
             }
             const hit = pill ? pill === this.seek ? geometry.seek : geometry.controls : geometry.circle;
@@ -443,6 +493,19 @@ export class PlayerLayout {
         e.preventDefault();
         const nearest = targets.map(target => ({ target, distance: distanceToRect(e.clientX, e.clientY, target.hit) })).filter(t => t.distance <= 24).sort((a, b) => a.distance - b.distance)[0]?.target;
         selected = nearest?.profile || null;
+        this.overlay?.querySelector('.cgpt-ra-free-target')?.remove();
+        if (!pill && !nearest) {
+          selected = this.freeAt(e.clientX, e.clientY, current.seekFirst);
+          const g = selected && this.geometry(selected, true);
+          if (g && this.overlay) {
+            const outline = document.createElement('div'); outline.className = 'cgpt-ra-free-target';
+            for (const r of [g.surface!, g.circle]) {
+              const part = document.createElement('div'); part.className = 'cgpt-ra-drop-shape'; this.place(part, r);
+              part.style.borderRadius = r === g.surface ? '20px' : '24px'; outline.append(part);
+            }
+            this.overlay.append(outline);
+          }
+        }
         for (const target of targets) target.element.classList.toggle('cgpt-ra-drop-active', target === nearest);
         const pull = nearest && !this.reducedMotion() ? magneticOffset(e.clientX, e.clientY, nearest.hit) : null;
         const px = e.clientX + (pull?.x || 0), py = e.clientY + (pull?.y || 0);

@@ -1,3 +1,5 @@
+import { nextCopy } from '../shared/i18n/next';
+import { toggleDictation } from './dictation';
 import { DEFAULT_SETTINGS, STORAGE_KEYS, SUPPORTED_LANGUAGES } from '../shared/constants';
 import { ExtensionSettings } from '../shared/types';
 import { PRESETS, defaultLayout, LayoutProfile, readLayout, writeLayout } from '../shared/layout';
@@ -46,6 +48,13 @@ export async function openStandaloneSettings(settings: ExtensionSettings, change
   };
   fields(r.language, SUPPORTED_LANGUAGES.map(l => [l.code, l.code === 'auto' ? getTranslations(settings.language).options.general.languageAuto : l.nativeName]), settings.language, v => { settings = { ...settings, language: v as ExtensionSettings['language'] }; });
   const notify = document.createElement('label'), checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = settings.notifyDownloadReady; checkbox.onchange = () => { settings = { ...settings, notifyDownloadReady: checkbox.checked }; }; notify.textContent = c.notify; notify.append(checkbox); dialog.append(notify);
+  const auto = document.createElement('label'), toggle = document.createElement('input');
+  toggle.type = 'checkbox'; toggle.checked = settings.autoReadResponses === true;
+  toggle.onchange = () => { settings = { ...settings, autoReadResponses: toggle.checked }; };
+  auto.textContent = nextCopy(settings.language).autoplay; auto.append(toggle); dialog.append(auto);
+  const mic = document.createElement('button'); mic.type = 'button'; mic.textContent = nextCopy(settings.language).dictation;
+  mic.onclick = () => { dialog.close(); void toggleDictation(); }; dialog.append(mic);
+  for (const text of [nextCopy(settings.language).voiceQuestion, nextCopy(settings.language).voiceAnswer]) { const p = document.createElement('p'); p.textContent = text; dialog.append(p); }
   for (const profile of ['desktop', 'narrow'] as const) {
     const h = document.createElement('h3'); h.textContent = c[profile]; dialog.append(h);
     const update = (patch: Partial<LayoutProfile>) => { layout = { ...layout, [profile]: { ...layout[profile], ...patch } }; };

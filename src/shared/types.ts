@@ -22,6 +22,7 @@ export type SupportedLanguage = AdditionalLanguage
   | "tr";
 
 export interface ExtensionSettings {
+  autoReadResponses: boolean;
   notifyDownloadReady: boolean;
   floatingUiHidden: boolean;
   floatingUiHideMode: "idle-only" | "all";

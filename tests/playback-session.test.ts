@@ -55,15 +55,71 @@ test('pause while retention is pending cancels playback intent without losing se
   session.toggle(); (session.media as unknown as Media).advance(1); expect(session.playing).toBe(true);
 });
 
-test('streaming pause preserves buffered duration while the complete payload loads', async () => {
+test('Stop silences destructive native playback, resets to zero and retains exact bytes', async () => {
+  let resolve!: (blob: Blob) => void;
+  const { session, host } = setup(() => new Promise(r => { resolve = r; }));
+  const identity = session.sessionId;
+  session.stop(); session.stop();
+  void host.play(); // a previously queued native completion must also stay silent
+  expect(host.paused).toBe(true); expect(session.sessionId).toBe(identity);
+  expect(host.paused).toBe(true); expect(session.paused).toBe(true); expect(session.time).toBe(0);
+  const owned = session.media as unknown as Media;
+  void owned.play(); // stale native/media play event cannot undo Stop
+  expect(owned.paused).toBe(true);
+  resolve(new Blob(['retained'])); await flush();
+  expect(session.loading).toBe(false); expect(session.time).toBe(0); expect(owned.paused).toBe(true);
+  expect(await (await session.blob()).text()).toBe('retained');
+  session.toggle(); owned.advance(1);
+  expect(session.playing).toBe(true); expect(session.time).toBe(1);
+});
+
+test('unknown streaming duration does not conceal advancing time or invent an end', () => {
+  globalThis.Audio = Media as unknown as typeof Audio;
+  const session = new PlaybackSession(async () => new Blob(['audio']), () => {}, () => {}); sessions.push(session);
+  const host = new Media(); host.src = 'stream'; host.duration = Infinity; host.paused = false;
+  Object.assign(host, { buffered: { length: 1, end: () => 90 } });
+  session.attach(host as unknown as HTMLMediaElement); host.advance(65);
+  expect(session.time).toBe(65); expect(session.duration).toBe(0); expect(session.playing).toBe(true);
+  host.duration = 180; expect(session.duration).toBe(180);
+  host.duration = NaN; expect(session.duration).toBe(180);
+});
+
+test('streaming pause preserves known duration without treating buffered length as the total', async () => {
   let resolve!: (blob: Blob) => void;
   const { session, host } = setup(() => new Promise(r => { resolve = r; }));
   host.duration = Infinity;
   Object.assign(host, { buffered: { length: 1, end: () => 70 } });
   session.toggle();
-  expect(session.time).toBe(42); expect(session.duration).toBe(70);
+  expect(session.time).toBe(42); expect(session.duration).toBe(3600);
   resolve(new Blob(['audio'])); await flush();
   expect(session.paused).toBe(true);
+});
+
+test('retained metadata updates unknown total without replacing or pausing native media', async () => {
+  globalThis.Audio = Media as unknown as typeof Audio;
+  let changes=0;
+  const session=new PlaybackSession(async()=>new Blob(['audio']),()=>changes++,()=>{});sessions.push(session);
+  const host=new Media();host.src='stream';host.duration=Infinity;host.paused=false;
+  session.attach(host as unknown as HTMLMediaElement);host.advance(10);await flush();
+  expect(session.duration).toBe(3600);expect(session.time).toBe(10);
+  expect(session.media).toBe(host as unknown as HTMLMediaElement);expect(host.paused).toBe(false);
+  const probe=Media.instances.at(-1)!;expect(probe.preload).toBe('metadata');expect(probe.paused).toBe(true);expect(probe.src).toBe('');
+  expect(changes).toBeGreaterThan(1);
+});
+
+test('failed or replaced metadata probes cannot fail playback or leak a stale duration', async () => {
+  class Probe extends Media { override load() {} }
+  globalThis.Audio=Probe as unknown as typeof Audio;
+  let failures=0;
+  const session=new PlaybackSession(async()=>new Blob(['audio']),()=>{},()=>failures++);sessions.push(session);
+  const host=new Media();host.src='first-stream';host.duration=Infinity;host.paused=false;
+  session.attach(host as unknown as HTMLMediaElement);await flush();
+  const failed=Media.instances.at(-1)!;failed.dispatchEvent(new Event('error'));
+  expect(failed.src).toBe('');expect(session.duration).toBe(0);expect(host.paused).toBe(false);
+  const second=new Media();second.src='second-stream';second.duration=Infinity;second.paused=false;
+  session.attach(second as unknown as HTMLMediaElement);await flush();const pending=Media.instances.at(-1)!;
+  session.dispose();pending.duration=999;pending.dispatchEvent(new Event('loadedmetadata'));
+  expect(pending.src).toBe('');expect(session.duration).toBe(0);expect(failures).toBe(0);
 });
 
 test('replacement ignores stale payload and aborts its retention', async () => {
@@ -96,7 +152,7 @@ test('an older rejected play promise cannot cancel a newer resume', async () => 
 
 // Exercise the generated standalone distribution directly.
 const userscript = readFileSync(new URL('../userscript/chatgpt-audio-controls.user.js', import.meta.url), 'utf8');
-const userscriptSession = new Function(`${userscript.slice(userscript.indexOf('class PlaybackSession {'), userscript.indexOf('function floatingVisibility('))}; return PlaybackSession;`)() as typeof PlaybackSession;
+const userscriptSession = new Function(`${userscript.slice(userscript.indexOf('class PlaybackSession {'), userscript.indexOf('\n  // src/', userscript.indexOf('class PlaybackSession {')))}; return PlaybackSession;`)() as typeof PlaybackSession;
 for (const [distribution, Session] of [['extension', PlaybackSession], ['userscript', userscriptSession]] as const) {
   test(`${distribution}: seeking during resume measures progress from the new position`, async () => {
     const { session, host, failures } = setup(undefined, Session);

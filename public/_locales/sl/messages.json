@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Ustavi zvok"
+  },
+  "command_regenerate_audio": {
+    "message": "Znova ustvari zvok tega odgovora"
+  },
+  "command_toggle_dictation": {
+    "message": "Začni / končaj narekovanje"
+  },
   "command_play_pause": {
     "message": "Predvajaj zvok / Zaustavi zvok"
   },

@@ -1,0 +1,605 @@
+{
+  "am": {
+    "freeMove": "ክቡን አዝራር ወደ ክፍት ቦታ ይጎትቱ። የሁለቱን ረድፎች ቦታ ለመቀያየር አንዱን መያዣ ይጎትቱ።",
+    "autoplayQuestion": "አዳዲስ መልሶችን በራስ ሰር እንዴት ልስማ?",
+    "autoplayAnswer": "በቅንብሮች ውስጥ ራስ-ሰር ንባብን ያብሩ። መልሱ እስኪጠናቀቅ ድረስ የውይይቱን ትር ክፍትና ንቁ ያድርጉ። የቆዩ መልእክቶችና ሌላ ድምፅ እየተጫወተ የተጠናቀቁ መልሶች ይታለፋሉ።",
+    "stopQuestion": "ድምፁ ሁልጊዜ አንድ ቦታ ላይ ቢቋረጥስ?",
+    "stopAnswer": "ማቆም ድምፁን ወደ መጀመሪያው ይመልሰዋል፤ መልሰው ለማዳመጥ ወይም ለማውረድ ይችላሉ። ለዚያው መልስ አዲስ ድምፅ ለመጠየቅ Shiftን ተጭነው ማቆሚያውን ይጫኑ። አሳሹ ውይይቱን ዳግም ለመጫን ከጠየቀ በቅድሚያ ማርትዕና ፋይል መላክዎን ያጠናቅቁ። ከሰረዙ ገጹ ክፍት ሆኖ ይቆያል።",
+    "dictationQuestion": "ከሌላ መተግበሪያ በድምፅ እንዴት ልጻፍ?",
+    "freeQuestion": "ማጫወቻውን ወደፈለግሁበት ቦታ እንዴት ላንቀሳቅስ?"
+  },
+  "ar": {
+    "freeMove": "اسحب الزر الدائري إلى مساحة فارغة. اسحب أحد المقبضين لتبديل موضعي الصفين.",
+    "autoplayQuestion": "كيف أستمع إلى الردود الجديدة تلقائيًا؟",
+    "autoplayAnswer": "فعّل القراءة التلقائية في الإعدادات وأبقِ تبويب المحادثة نشطًا حتى يكتمل الرد. يتجاوز المشغّل الرسائل السابقة والردود التي تكتمل أثناء تشغيل صوت آخر.",
+    "stopQuestion": "ماذا أفعل إذا انقطع الصوت دائمًا عند الموضع نفسه؟",
+    "stopAnswer": "يعيد زر الإيقاف الصوت إلى البداية ويحتفظ به لإعادة تشغيله أو تنزيله. لطلب صوت جديد للرد نفسه، اضغط باستمرار على Shift وانقر على إيقاف. إذا طلب المتصفح إعادة تحميل المحادثة، فأنهِ التعديلات أو رفع الملفات أولًا. يُبقي الإلغاء الصفحة مفتوحة.",
+    "dictationQuestion": "كيف أبدأ الإملاء من تطبيق آخر؟",
+    "freeQuestion": "كيف أحرّك المشغّل بحرية؟"
+  },
+  "bg": {
+    "freeMove": "Плъзнете кръглия бутон на свободно място. Плъзнете една от ръкохватките, за да размените двата реда.",
+    "autoplayQuestion": "Как да включа автоматичното четене на нови отговори?",
+    "autoplayAnswer": "Включете автоматичното четене в настройките и оставете раздела на чата активен до края на отговора. Старите съобщения и отговорите, завършени по време на друго възпроизвеждане, се пропускат.",
+    "stopQuestion": "Какво да направя, ако звукът спира на едно и също място?",
+    "stopAnswer": "Спирането връща записа в началото и го запазва за слушане или изтегляне. За нов звук на същия отговор задръжте Shift и натиснете Стоп. Ако браузърът предложи презареждане, първо завършете редакциите и качването на файлове. При отказ страницата остава отворена.",
+    "dictationQuestion": "Как да диктувам от друго приложение?",
+    "freeQuestion": "Как да местя свободно плейъра?"
+  },
+  "bn": {
+    "freeMove": "গোল বোতামটি ফাঁকা জায়গায় টেনে নিন। দুই সারির জায়গা বদলাতে যেকোনো একটির হাতল টানুন।",
+    "autoplayQuestion": "নতুন উত্তর নিজে থেকে শুনব কীভাবে?",
+    "autoplayAnswer": "সেটিংসে স্বয়ংক্রিয় পাঠ চালু করুন আর উত্তর শেষ হওয়া পর্যন্ত চ্যাটের ট্যাবটি সামনে রাখুন। পুরোনো বার্তা আর অন্য অডিও চলার সময় শেষ হওয়া উত্তর বাদ যায়।",
+    "stopQuestion": "প্রতিবার একই জায়গায় অডিও থেমে গেলে কী করব?",
+    "stopAnswer": "স্টপ চাপলে অডিও শুরুতে ফেরে, আবার শোনা বা ডাউনলোড করার জন্য থেকে যায়। একই উত্তরের নতুন অডিও চাইতে Shift চেপে স্টপে ক্লিক করুন। ব্রাউজার চ্যাট রিলোড করতে চাইলে আগে সম্পাদনা বা আপলোড শেষ করুন। বাতিল করলে পেজটি খোলা থাকবে।",
+    "dictationQuestion": "অন্য অ্যাপ থেকে মুখে বলে লিখব কীভাবে?",
+    "freeQuestion": "প্লেয়ারটি ইচ্ছেমতো সরাব কীভাবে?"
+  },
+  "bs": {
+    "freeMove": "Povucite okruglo dugme na slobodno mjesto. Povucite jednu od ručica da zamijenite redoslijed redova.",
+    "autoplayQuestion": "Kako uključiti automatsko čitanje novih odgovora?",
+    "autoplayAnswer": "U postavkama uključite automatsko čitanje i ostavite karticu razgovora aktivnom do kraja odgovora. Starije poruke i odgovori završeni tokom druge reprodukcije se preskaču.",
+    "stopQuestion": "Šta ako se zvuk uvijek prekine na istom mjestu?",
+    "stopAnswer": "Zaustavljanje vraća snimak na početak i čuva ga za slušanje ili preuzimanje. Za novi zvuk istog odgovora držite Shift i kliknite Zaustavi. Ako preglednik zatraži ponovno učitavanje razgovora, prvo završite uređivanje i slanje datoteka. Otkazivanjem stranica ostaje otvorena.",
+    "dictationQuestion": "Kako diktirati iz druge aplikacije?",
+    "freeQuestion": "Kako slobodno pomjerati plejer?"
+  },
+  "ca": {
+    "freeMove": "Arrossega el botó rodó a un espai lliure. Arrossega una de les nanses per intercanviar les dues files.",
+    "autoplayQuestion": "Com puc escoltar automàticament les respostes noves?",
+    "autoplayAnswer": "Activa la lectura automàtica a la configuració i mantén activa la pestanya del xat fins que acabi la resposta. Se salten els missatges anteriors i les respostes acabades durant una altra reproducció.",
+    "stopQuestion": "Què faig si l’àudio sempre es talla al mateix punt?",
+    "stopAnswer": "Atura torna al principi i conserva l’àudio per escoltar-lo o baixar-lo. Per demanar un àudio nou de la mateixa resposta, mantén premuda Maj i fes clic a Atura. Si el navegador et demana de tornar a carregar el xat, acaba primer les edicions o les pujades. Cancel·la per mantenir la pàgina oberta.",
+    "dictationQuestion": "Com puc dictar des d’una altra aplicació?",
+    "freeQuestion": "Com puc moure lliurement el reproductor?"
+  },
+  "cs": {
+    "freeMove": "Přetáhněte kulaté tlačítko na volné místo. Pořadí řádků změníte tažením za jeden z úchytů.",
+    "autoplayQuestion": "Jak si nechat automaticky předčítat nové odpovědi?",
+    "autoplayAnswer": "Zapněte automatické čtení v nastavení a nechte kartu chatu aktivní až do dokončení odpovědi. Staré zprávy a odpovědi dokončené během jiného přehrávání se přeskočí.",
+    "stopQuestion": "Co když se zvuk vždy zastaví na stejném místě?",
+    "stopAnswer": "Zastavení vrátí zvuk na začátek a ponechá jej k poslechu či stažení. Podržte Shift a klikněte na Zastavit pro nový zvuk téže odpovědi. Pokud prohlížeč nabídne obnovení chatu, nejprve dokončete úpravy a nahrávání souborů. Zrušením zůstane stránka otevřená.",
+    "dictationQuestion": "Jak diktovat z jiné aplikace?",
+    "freeQuestion": "Jak volně přesouvat přehrávač?"
+  },
+  "da": {
+    "freeMove": "Træk den runde knap til en ledig plads. Træk i et af grebene for at bytte om på rækkerne.",
+    "autoplayQuestion": "Hvordan får jeg nye svar læst op automatisk?",
+    "autoplayAnswer": "Slå automatisk oplæsning til i indstillingerne, og hold chatfanen aktiv, indtil svaret er færdigt. Tidligere beskeder og svar, der bliver færdige under anden afspilning, springes over.",
+    "stopQuestion": "Hvad gør jeg, hvis lyden altid stopper samme sted?",
+    "stopAnswer": "Stop går tilbage til starten og beholder lyden til afspilning eller download. Hold Skift nede, og klik på Stop for at hente ny lyd til samme svar. Beder browseren om at genindlæse chatten, så afslut først redigeringer og uploads. Annuller lader siden stå åben.",
+    "dictationQuestion": "Hvordan dikterer jeg fra en anden app?",
+    "freeQuestion": "Hvordan flytter jeg afspilleren frit?"
+  },
+  "de": {
+    "freeMove": "Ziehe den runden Knopf an eine freie Stelle. Ziehe an einem der Griffe, um die beiden Reihen zu tauschen.",
+    "autoplayQuestion": "Wie lasse ich neue Antworten automatisch vorlesen?",
+    "autoplayAnswer": "Aktiviere die automatische Wiedergabe in den Einstellungen. Lass den Chat im Vordergrund, bis die Antwort fertig ist. Ältere Nachrichten und Antworten, die während einer Wiedergabe fertig werden, werden übersprungen.",
+    "stopQuestion": "Was hilft, wenn die Wiedergabe immer an derselben Stelle abbricht?",
+    "stopAnswer": "Stopp springt zum Anfang und behält das Audio zum Anhören oder Herunterladen. Halte die Umschalttaste gedrückt und klicke auf Stopp, um das Audio dieser Antwort neu anzufordern. Fragt der Browser nach dem Neuladen, schließe zuerst Änderungen oder Uploads ab. Mit Abbrechen bleibt die Seite geöffnet.",
+    "dictationQuestion": "Wie diktiere ich aus einer anderen Anwendung?",
+    "freeQuestion": "Wie verschiebe ich den Player frei?"
+  },
+  "el": {
+    "freeMove": "Σύρετε το στρογγυλό κουμπί σε ελεύθερο χώρο. Σύρετε μία από τις λαβές για να αλλάξετε τη σειρά των δύο γραμμών.",
+    "autoplayQuestion": "Πώς ακούω αυτόματα τις νέες απαντήσεις;",
+    "autoplayAnswer": "Ενεργοποιήστε την αυτόματη ανάγνωση στις ρυθμίσεις και κρατήστε ενεργή την καρτέλα μέχρι να ολοκληρωθεί η απάντηση. Παλιά μηνύματα και απαντήσεις που ολοκληρώνονται κατά την αναπαραγωγή άλλου ήχου παραλείπονται.",
+    "stopQuestion": "Τι κάνω αν ο ήχος κόβεται πάντα στο ίδιο σημείο;",
+    "stopAnswer": "Η διακοπή επιστρέφει στην αρχή και διατηρεί τον ήχο για ακρόαση ή λήψη. Για νέο ήχο της ίδιας απάντησης κρατήστε πατημένο το Shift και πατήστε Διακοπή. Αν ζητηθεί επαναφόρτωση, ολοκληρώστε πρώτα τυχόν αλλαγές ή μεταφορτώσεις. Η ακύρωση αφήνει τη σελίδα ανοιχτή.",
+    "dictationQuestion": "Πώς υπαγορεύω από άλλη εφαρμογή;",
+    "freeQuestion": "Πώς μετακινώ ελεύθερα το πρόγραμμα αναπαραγωγής;"
+  },
+  "en": {
+    "freeMove": "Drag the round handle to an open spot. Drag either grip to swap the two rows.",
+    "autoplayQuestion": "How do I get new replies to read aloud automatically?",
+    "autoplayAnswer": "Turn on “Automatically read new responses” in the player settings. Keep the chat tab active while ChatGPT finishes its reply. This works for the first reply and later ones. Earlier messages and replies that finish while audio is playing are skipped. After an automatically read reply finishes playing, the player collapses.",
+    "stopQuestion": "What if the audio cuts off at the same spot every time?",
+    "stopAnswer": "Use Stop to return to the beginning. You can still replay or download the same audio. If it keeps cutting off, hold Shift and click Stop to request fresh audio for that reply. ChatGPT can keep the old recording in the open tab, so the player may ask to reload the chat. Finish edits and uploads before confirming. Cancel keeps the current page open.",
+    "dictationQuestion": "How do I dictate from another desktop app?",
+    "freeQuestion": "How can I move the player freely?"
+  },
+  "es": {
+    "freeMove": "Arrastra el botón redondo a un espacio libre. Arrastra un tirador para cambiar el orden de las filas.",
+    "autoplayQuestion": "¿Cómo hago que se lean solas las respuestas nuevas?",
+    "autoplayAnswer": "Activa la lectura automática en los ajustes y mantén el chat en primer plano hasta que ChatGPT termine de responder. Se omiten los mensajes anteriores y las respuestas que terminan mientras se reproduce otro audio.",
+    "stopQuestion": "¿Qué hago si el audio siempre se corta en el mismo punto?",
+    "stopAnswer": "Detener vuelve al inicio y conserva el audio para escucharlo o descargarlo. Para pedir audio nuevo de la misma respuesta, mantén pulsada Mayús y haz clic en Detener. Si el navegador pide recargar el chat, acaba primero las ediciones o subidas. Puedes cancelar y seguir en la página.",
+    "dictationQuestion": "¿Cómo dicto desde otra aplicación?",
+    "freeQuestion": "¿Cómo muevo el reproductor libremente?"
+  },
+  "es-419": {
+    "freeMove": "Arrastra el botón redondo a un espacio libre. Arrastra un tirador para cambiar el orden de las filas.",
+    "autoplayQuestion": "¿Cómo hago que se lean solas las respuestas nuevas?",
+    "autoplayAnswer": "Activa la lectura automática en los ajustes y mantén el chat en primer plano hasta que ChatGPT termine de responder. Se omiten los mensajes anteriores y las respuestas que terminan mientras se reproduce otro audio.",
+    "stopQuestion": "¿Qué hago si el audio siempre se corta en el mismo punto?",
+    "stopAnswer": "Detener vuelve al inicio y conserva el audio para escucharlo o descargarlo. Para pedir audio nuevo de la misma respuesta, mantén pulsada Shift y haz clic en Detener. Si el navegador pide recargar el chat, acaba primero las ediciones o subidas. Puedes cancelar y seguir en la página.",
+    "dictationQuestion": "¿Cómo dicto desde otra aplicación?",
+    "freeQuestion": "¿Cómo muevo el reproductor libremente?"
+  },
+  "et": {
+    "freeMove": "Lohista ümmargune nupp vabasse kohta. Ridade vahetamiseks lohista üht pidemetest.",
+    "autoplayQuestion": "Kuidas lasta uusi vastuseid automaatselt ette lugeda?",
+    "autoplayAnswer": "Lülita seadetes sisse automaatne ettelugemine ja hoia vestluse vahekaart aktiivsena vastuse valmimiseni. Vanad sõnumid ja teise heli esitamise ajal valminud vastused jäetakse vahele.",
+    "stopQuestion": "Mida teha, kui heli katkeb alati samas kohas?",
+    "stopAnswer": "Peatamine viib heli algusse ja jätab selle uuesti kuulamiseks või allalaadimiseks alles. Sama vastuse uue heli küsimiseks hoia all Shifti ja klõpsa peatamisnupul. Kui brauser küsib luba vestlus uuesti laadida, lõpeta esmalt muutmine või üleslaadimine. Loobumisel jääb leht avatuks.",
+    "dictationQuestion": "Kuidas dikteerida teisest rakendusest?",
+    "freeQuestion": "Kuidas pleierit vabalt liigutada?"
+  },
+  "fa": {
+    "freeMove": "دکمهٔ گرد را به جای خالی بکشید. برای جابه‌جا کردن دو ردیف، یکی از دستگیره‌ها را بکشید.",
+    "autoplayQuestion": "چطور پاسخ‌های جدید خودکار خوانده شوند؟",
+    "autoplayAnswer": "خواندن خودکار را در تنظیمات روشن کنید و تا پایان پاسخ، زبانهٔ گفت‌وگو را فعال نگه دارید. پیام‌های قدیمی و پاسخ‌هایی که هنگام پخش صدای دیگری کامل می‌شوند رد خواهند شد.",
+    "stopQuestion": "اگر صدا همیشه در یک نقطه قطع شود چه کنم؟",
+    "stopAnswer": "توقف، صدا را به ابتدا برمی‌گرداند و برای پخش دوباره یا دانلود نگه می‌دارد. برای درخواست صدای تازه برای همان پاسخ، Shift را نگه دارید و روی توقف بزنید. اگر مرورگر برای بارگیری مجدد گفت‌وگو اجازه خواست، اول ویرایش یا بارگذاری فایل‌ها را تمام کنید. با لغو، صفحه باز می‌ماند.",
+    "dictationQuestion": "چطور از برنامه‌ای دیگر دیکته کنم؟",
+    "freeQuestion": "چطور پخش‌کننده را آزادانه جابه‌جا کنم؟"
+  },
+  "fi": {
+    "freeMove": "Vedä pyöreä painike vapaaseen kohtaan. Vaihda rivien järjestystä vetämällä jommastakummasta kahvasta.",
+    "autoplayQuestion": "Miten saan uudet vastaukset luettaviksi automaattisesti?",
+    "autoplayAnswer": "Ota automaattinen ääneenluku käyttöön asetuksissa ja pidä keskusteluvälilehti aktiivisena vastauksen valmistumiseen asti. Aiemmat viestit ja muun toiston aikana valmistuvat vastaukset ohitetaan.",
+    "stopQuestion": "Mitä teen, jos ääni katkeaa aina samassa kohdassa?",
+    "stopAnswer": "Pysäytys palaa alkuun ja säilyttää äänen uutta kuuntelua tai latausta varten. Pyydä samalle vastaukselle uusi ääni pitämällä vaihtonäppäintä painettuna ja napsauttamalla pysäytyspainiketta. Jos selain ehdottaa sivun lataamista uudelleen, viimeistele ensin muokkaukset ja tiedostojen lähetykset. Peruuttaminen pitää sivun auki.",
+    "dictationQuestion": "Miten sanelen toisesta sovelluksesta?",
+    "freeQuestion": "Miten siirrän soitinta vapaasti?"
+  },
+  "fil": {
+    "freeMove": "I-drag ang bilog na button sa bakanteng espasyo. I-drag ang alinmang hawakan para magpalit ng puwesto ang dalawang hanay.",
+    "autoplayQuestion": "Paano awtomatikong mapapakinggan ang mga bagong sagot?",
+    "autoplayAnswer": "I-on ang awtomatikong pagbasa sa mga setting at panatilihing aktibo ang tab ng chat hanggang matapos ang sagot. Nilalaktawan ang mga lumang mensahe at ang mga sagot na natatapos habang may ibang audio na tumutugtog.",
+    "stopQuestion": "Paano kung laging napuputol ang audio sa parehong bahagi?",
+    "stopAnswer": "Ibinabalik ng Stop ang audio sa simula at pinapanatili ito para mapakinggan muli o ma-download. Hawakan ang Shift at i-click ang Stop para humiling ng bagong audio para sa parehong sagot. Kung magtanong ang browser kung ire-reload ang chat, tapusin muna ang mga edit o upload. Piliin ang Cancel para manatili sa pahina.",
+    "dictationQuestion": "Paano ako magdidikta mula sa ibang app?",
+    "freeQuestion": "Paano ko malayang maililipat ang player?"
+  },
+  "fr": {
+    "freeMove": "Faites glisser le bouton rond vers un espace libre. Faites glisser une poignée pour inverser les deux rangées.",
+    "autoplayQuestion": "Comment écouter automatiquement les nouvelles réponses ?",
+    "autoplayAnswer": "Activez la lecture automatique dans les réglages et gardez l’onglet du chat au premier plan jusqu’à la fin de la réponse. Les anciens messages et les réponses terminées pendant une autre lecture sont ignorés.",
+    "stopQuestion": "Que faire si la lecture s’arrête toujours au même endroit ?",
+    "stopAnswer": "Arrêter revient au début et conserve l’audio pour le réécouter ou le télécharger. Pour demander un nouvel audio de cette réponse, maintenez Maj et cliquez sur Arrêter. Si le navigateur propose de recharger le chat, terminez d’abord vos modifications ou envois de fichiers. Annuler garde la page ouverte.",
+    "dictationQuestion": "Comment dicter depuis une autre application ?",
+    "freeQuestion": "Comment déplacer librement le lecteur ?"
+  },
+  "fr-CA": {
+    "freeMove": "Faites glisser le bouton rond vers un espace libre. Faites glisser une poignée pour inverser les deux rangées.",
+    "autoplayQuestion": "Comment écouter automatiquement les nouvelles réponses ?",
+    "autoplayAnswer": "Activez la lecture automatique dans les réglages et gardez l’onglet du chat au premier plan jusqu’à la fin de la réponse. Les anciens messages et les réponses terminées pendant une autre lecture sont ignorés.",
+    "stopQuestion": "Que faire si la lecture s’arrête toujours au même endroit ?",
+    "stopAnswer": "Arrêter revient au début et conserve l’audio pour le réécouter ou le télécharger. Pour demander un nouvel audio de cette réponse, maintenez Maj et cliquez sur Arrêter. Si le navigateur propose de recharger le chat, terminez d’abord vos modifications ou envois de fichiers. Annuler garde la page ouverte.",
+    "dictationQuestion": "Comment dicter depuis une autre application ?",
+    "freeQuestion": "Comment déplacer librement le lecteur ?"
+  },
+  "gu": {
+    "freeMove": "ગોળ બટનને ખાલી જગ્યાએ ખેંચો. બંને હરોળનો ક્રમ બદલવા કોઈ એક હૅન્ડલ ખેંચો.",
+    "autoplayQuestion": "નવા જવાબો આપમેળે કેવી રીતે સાંભળું?",
+    "autoplayAnswer": "સેટિંગ્સમાં આપમેળે વાંચવાનું ચાલુ કરો અને જવાબ પૂરો થાય ત્યાં સુધી ચેટ ટૅબ સામે રાખો. જૂના સંદેશા અને અન્ય ઑડિયો ચાલતો હોય ત્યારે પૂરા થતા જવાબો છોડી દેવાય છે.",
+    "stopQuestion": "ઑડિયો દર વખતે એક જ જગ્યાએ અટકે તો શું કરું?",
+    "stopAnswer": "સ્ટૉપ દબાવવાથી ઑડિયો શરૂઆતમાં પાછો જાય છે અને ફરી સાંભળવા કે ડાઉનલોડ કરવા માટે રહે છે. એ જ જવાબનો નવો ઑડિયો મેળવવા Shift દબાવીને સ્ટૉપ પર ક્લિક કરો. બ્રાઉઝર ચેટ ફરી લોડ કરવા પૂછે તો પહેલાં ફેરફાર કે અપલોડ પૂરા કરો. રદ કરવાથી પેજ ખુલ્લું રહેશે.",
+    "dictationQuestion": "બીજી ઍપમાંથી બોલીને કેવી રીતે લખું?",
+    "freeQuestion": "પ્લેયરને મનગમતી જગ્યાએ કેવી રીતે ખસેડું?"
+  },
+  "he": {
+    "freeMove": "גוררים את הכפתור העגול למקום פנוי. גרירה של אחת הידיות מחליפה בין שתי השורות.",
+    "autoplayQuestion": "איך משמיעים תשובות חדשות באופן אוטומטי?",
+    "autoplayAnswer": "מפעילים הקראה אוטומטית בהגדרות ומשאירים את לשונית השיחה פעילה עד לסיום התשובה. הודעות קודמות ותשובות שהושלמו בזמן השמעת שמע אחר יידלגו.",
+    "stopQuestion": "מה עושים אם השמע נקטע תמיד באותה נקודה?",
+    "stopAnswer": "עצירה מחזירה להתחלה ושומרת את השמע להאזנה חוזרת או להורדה. כדי לבקש שמע חדש לאותה תשובה, מחזיקים את Shift ולוחצים על עצירה. אם הדפדפן מבקש לטעון מחדש את השיחה, מסיימים קודם עריכות או העלאות. ביטול משאיר את הדף פתוח.",
+    "dictationQuestion": "איך מכתיבים מיישום אחר?",
+    "freeQuestion": "איך מזיזים את הנגן בחופשיות?"
+  },
+  "hi": {
+    "freeMove": "गोल बटन को किसी खाली जगह पर खींचें। दोनों पंक्तियों का क्रम बदलने के लिए किसी एक पंक्ति का हैंडल खींचें।",
+    "autoplayQuestion": "नए जवाब अपने आप कैसे सुनूँ?",
+    "autoplayAnswer": "सेटिंग में अपने आप पढ़ने का विकल्प चालू करें और जवाब पूरा होने तक चैट टैब सामने रखें। पुराने संदेश और दूसरे ऑडियो के चलते पूरे हुए जवाब छोड़ दिए जाते हैं।",
+    "stopQuestion": "आवाज़ हर बार एक ही जगह रुक जाए तो क्या करूँ?",
+    "stopAnswer": "स्टॉप दबाने पर ऑडियो शुरुआत में लौटता है और दोबारा सुनने या डाउनलोड करने के लिए बना रहता है। उसी जवाब का नया ऑडियो माँगने के लिए Shift दबाकर स्टॉप पर क्लिक करें। अगर ब्राउज़र चैट रीलोड करने को कहे तो पहले संपादन या अपलोड पूरे कर लें। रद्द करने पर पेज खुला रहेगा।",
+    "dictationQuestion": "दूसरे ऐप से बोलकर कैसे लिखूँ?",
+    "freeQuestion": "प्लेयर को अपनी पसंद की जगह कैसे ले जाऊँ?"
+  },
+  "hi-Latn": {
+    "freeMove": "Gol button ko kisi khaali jagah par drag karein. Dono rows ka kram badalne ke liye kisi ek ka handle kheenchein.",
+    "autoplayQuestion": "Naye jawaab apne aap kaise sunoon?",
+    "autoplayAnswer": "Settings mein automatic reading on karein aur jawaab poora hone tak chat tab saamne rakhein. Puraane messages aur doosre audio ke dauraan poore hue jawaab skip hote hain.",
+    "stopQuestion": "Agar audio har baar ek hi jagah ruk jaaye to kya karoon?",
+    "stopAnswer": "Stop dabaane se audio shuru mein laut jaata hai aur replay ya download ke liye rehta hai. Usi jawaab ka naya audio maangne ke liye Shift dabaakar Stop par click karein. Browser chat reload karne ko kahe to pehle edits ya uploads poore karein. Cancel se page khula rahega.",
+    "dictationQuestion": "Doosre app se bolkar kaise likhoon?",
+    "freeQuestion": "Player ko apni pasand ki jagah kaise le jaaoon?"
+  },
+  "hr": {
+    "freeMove": "Povucite okrugli gumb na slobodno mjesto. Povucite jednu od ručica da zamijenite redoslijed redaka.",
+    "autoplayQuestion": "Kako uključiti automatsko čitanje novih odgovora?",
+    "autoplayAnswer": "U postavkama uključite automatsko čitanje i ostavite karticu razgovora aktivnom dok odgovor ne završi. Starije poruke i odgovori dovršeni tijekom druge reprodukcije preskaču se.",
+    "stopQuestion": "Što ako se zvuk uvijek prekine na istom mjestu?",
+    "stopAnswer": "Zaustavljanje vraća snimku na početak i čuva je za slušanje ili preuzimanje. Za novi zvuk istog odgovora držite Shift i kliknite Zaustavi. Ako preglednik zatraži ponovno učitavanje razgovora, prvo dovršite uređivanje i prijenos datoteka. Odustajanjem stranica ostaje otvorena.",
+    "dictationQuestion": "Kako diktirati iz druge aplikacije?",
+    "freeQuestion": "Kako slobodno pomicati reproduktor?"
+  },
+  "hu": {
+    "freeMove": "Húzd a kerek gombot egy szabad helyre. A két sor sorrendjét az egyik fogantyú húzásával cserélheted fel.",
+    "autoplayQuestion": "Hogyan olvastathatom fel automatikusan az új válaszokat?",
+    "autoplayAnswer": "Kapcsold be az automatikus felolvasást a beállításokban, és tartsd aktívan a csevegés lapját a válasz elkészültéig. A korábbi üzenetek és a másik lejátszás alatt elkészült válaszok kimaradnak.",
+    "stopQuestion": "Mi a teendő, ha mindig ugyanott szakad meg a hang?",
+    "stopAnswer": "A leállítás az elejére ugrik, és megőrzi a hangot újrahallgatáshoz vagy letöltéshez. Ugyanahhoz a válaszhoz a Shift nyomva tartásával kattints a Leállításra új hangért. Ha a böngésző újratöltést kér, előbb fejezd be a szerkesztést vagy feltöltést. A Mégse nyitva hagyja az oldalt.",
+    "dictationQuestion": "Hogyan diktálhatok másik alkalmazásból?",
+    "freeQuestion": "Hogyan mozgathatom szabadon a lejátszót?"
+  },
+  "hy": {
+    "freeMove": "Կլոր կոճակը քաշեք դեպի ազատ տեղ։ Երկու տողերը տեղերով փոխելու համար քաշեք բռնակներից մեկը։",
+    "autoplayQuestion": "Ինչպե՞ս ինքնաշխատ լսել նոր պատասխանները։",
+    "autoplayAnswer": "Կարգավորումներում միացրեք ինքնաշխատ ընթերցումը և զրույցի ներդիրը պահեք ակտիվ մինչև պատասխանի ավարտը։ Նախորդ հաղորդագրությունները և այլ ձայնի նվագարկման ընթացքում ավարտված պատասխանները բաց են թողնվում։",
+    "stopQuestion": "Ի՞նչ անել, եթե ձայնը միշտ նույն տեղում է ընդհատվում։",
+    "stopAnswer": "Կանգնեցնելը վերադարձնում է սկիզբ և պահում ձայնը կրկին լսելու կամ ներբեռնելու համար։ Նույն պատասխանի ձայնը նորից ստանալու համար սեղմած պահեք Shift-ը և սեղմեք «Կանգնեցնել»։ Եթե դիտարկիչն առաջարկի վերաբեռնել զրույցը, նախ ավարտեք խմբագրումը կամ ֆայլերի վերբեռնումը։ Չեղարկելու դեպքում էջը կմնա բաց։",
+    "dictationQuestion": "Ինչպե՞ս թելադրել այլ հավելվածից։",
+    "freeQuestion": "Ինչպե՞ս ազատ տեղաշարժել նվագարկիչը։"
+  },
+  "id": {
+    "freeMove": "Seret tombol bulat ke tempat kosong. Seret salah satu pegangan untuk menukar posisi kedua baris.",
+    "autoplayQuestion": "Bagaimana cara mendengarkan balasan baru secara otomatis?",
+    "autoplayAnswer": "Aktifkan baca otomatis di pengaturan dan biarkan tab chat aktif sampai balasan selesai. Pesan lama dan balasan yang selesai saat audio lain diputar akan dilewati.",
+    "stopQuestion": "Bagaimana jika audio selalu terputus di bagian yang sama?",
+    "stopAnswer": "Berhenti mengembalikan audio ke awal dan menyimpannya untuk diputar ulang atau diunduh. Tahan Shift dan klik Berhenti untuk meminta audio baru bagi balasan yang sama. Jika browser meminta untuk memuat ulang chat, selesaikan pengeditan atau unggahan dulu. Batal membuat halaman tetap terbuka.",
+    "dictationQuestion": "Bagaimana cara mendikte dari aplikasi lain?",
+    "freeQuestion": "Bagaimana cara memindahkan pemutar dengan bebas?"
+  },
+  "is": {
+    "freeMove": "Dragðu hringlaga hnappinn á auðan stað. Dragðu annað handfangið til að víxla röðunum.",
+    "autoplayQuestion": "Hvernig fæ ég ný svör lesin upp sjálfkrafa?",
+    "autoplayAnswer": "Kveiktu á sjálfvirkum upplestri í stillingum og hafðu spjallflipann virkan þar til svarið er tilbúið. Eldri skilaboðum og svörum sem klárast á meðan annað hljóð er í spilun er sleppt.",
+    "stopQuestion": "Hvað ef hljóðið rofnar alltaf á sama stað?",
+    "stopAnswer": "Stöðvun færir spilunina í byrjun og heldur hljóðinu til endurspilunar eða niðurhals. Haltu Shift niðri og smelltu á stöðvunarhnappinn til að fá nýtt hljóð fyrir sama svar. Ef vafrinn biður um að endurhlaða spjallið skaltu fyrst ljúka breytingum eða upphleðslu. Hætta við heldur síðunni opinni.",
+    "dictationQuestion": "Hvernig les ég inn texta úr öðru forriti?",
+    "freeQuestion": "Hvernig færi ég spilarann að vild?"
+  },
+  "it": {
+    "freeMove": "Trascina il pulsante rotondo in uno spazio libero. Trascina una delle maniglie per invertire le due righe.",
+    "autoplayQuestion": "Come faccio a sentire automaticamente le nuove risposte?",
+    "autoplayAnswer": "Attiva la lettura automatica nelle impostazioni e tieni la chat in primo piano fino al termine della risposta. I messaggi precedenti e le risposte completate durante un’altra riproduzione vengono saltati.",
+    "stopQuestion": "Cosa faccio se l’audio si interrompe sempre allo stesso punto?",
+    "stopAnswer": "Stop riporta all’inizio e conserva l’audio per il riascolto o il download. Per richiedere un nuovo audio della stessa risposta, tieni premuto Maiusc e fai clic su Stop. Se il browser chiede di ricaricare la chat, termina prima modifiche o caricamenti. Annulla lascia aperta la pagina.",
+    "dictationQuestion": "Come posso dettare da un’altra applicazione?",
+    "freeQuestion": "Come sposto liberamente il lettore?"
+  },
+  "ja": {
+    "freeMove": "丸いボタンを空いている場所にドラッグします。どちらかの行のつまみをドラッグすると、上下を入れ替えられます。",
+    "autoplayQuestion": "新しい回答を自動で読み上げるには？",
+    "autoplayAnswer": "設定で自動読み上げをオンにし、回答が完成するまでチャットのタブを開いたままにします。過去のメッセージや、別の音声の再生中に完成した回答はスキップされます。",
+    "stopQuestion": "いつも同じ箇所で音声が途切れるときは？",
+    "stopAnswer": "停止すると先頭に戻り、音声は再生やダウンロード用に残ります。同じ回答の音声を取得し直すには、Shift キーを押しながら停止をクリックします。チャットの再読み込みを求められたら、先に編集やアップロードを終えてください。キャンセルするとページはそのままです。",
+    "dictationQuestion": "別のアプリから音声入力するには？",
+    "freeQuestion": "プレーヤーを好きな位置に動かすには？"
+  },
+  "ka": {
+    "freeMove": "მრგვალი ღილაკი თავისუფალ ადგილზე გადაიტანეთ. ორი რიგის ადგილების შესაცვლელად ერთ-ერთი სახელური გადაათრიეთ.",
+    "autoplayQuestion": "როგორ მოვისმინო ახალი პასუხები ავტომატურად?",
+    "autoplayAnswer": "პარამეტრებში ჩართეთ ავტომატური წაკითხვა და პასუხის დასრულებამდე ჩატის ჩანართი აქტიური დატოვეთ. ძველი შეტყობინებები და სხვა აუდიოს დაკვრისას დასრულებული პასუხები გამოტოვებული იქნება.",
+    "stopQuestion": "რა ვქნა, თუ ხმა ყოველთვის ერთსა და იმავე ადგილას წყდება?",
+    "stopAnswer": "გაჩერება ჩანაწერს დასაწყისში აბრუნებს და ხელახლა მოსასმენად ან ჩამოსატვირთად ინახავს. იმავე პასუხის ახალი აუდიოს მისაღებად გეჭიროთ Shift და დააწკაპუნეთ გაჩერებაზე. თუ ბრაუზერი ჩატის გადატვირთვას შემოგთავაზებთ, ჯერ დაასრულეთ რედაქტირება ან ფაილების ატვირთვა. გაუქმებისას გვერდი ღია დარჩება.",
+    "dictationQuestion": "როგორ ვუკარნახო სხვა აპიდან?",
+    "freeQuestion": "როგორ გადავაადგილო დამკვრელი თავისუფლად?"
+  },
+  "kk": {
+    "freeMove": "Дөңгелек батырманы бос орынға сүйреңіз. Екі жолдың орнын ауыстыру үшін тұтқалардың бірін сүйреңіз.",
+    "autoplayQuestion": "Жаңа жауаптарды автоматты түрде қалай тыңдаймын?",
+    "autoplayAnswer": "Баптауларда автоматты оқуды қосып, жауап дайын болғанша чат қойындысын белсенді ұстаңыз. Бұрынғы хабарлар мен басқа дыбыс ойнатылып жатқанда аяқталған жауаптар өткізіледі.",
+    "stopQuestion": "Дыбыс үнемі бір жерде үзіліп қалса не істеймін?",
+    "stopAnswer": "Тоқтату дыбысты басына қайтарады және қайта тыңдау не жүктеу үшін сақтайды. Сол жауаптың дыбысын қайта сұрату үшін Shift пернесін басып тұрып, Тоқтату батырмасын басыңыз. Браузер чатты қайта жүктеуді сұраса, алдымен өңдеу мен файл жіберуді аяқтаңыз. Бас тартсаңыз, бет ашық қалады.",
+    "dictationQuestion": "Басқа қолданбадан дауыспен қалай теремін?",
+    "freeQuestion": "Ойнатқышты еркін қалай жылжытамын?"
+  },
+  "kn": {
+    "freeMove": "ದುಂಡಗಿನ ಬಟನ್ ಅನ್ನು ಖಾಲಿ ಜಾಗಕ್ಕೆ ಎಳೆಯಿರಿ. ಎರಡು ಸಾಲುಗಳ ಸ್ಥಾನಗಳನ್ನು ಬದಲಾಯಿಸಲು ಯಾವುದಾದರೂ ಒಂದು ಹಿಡಿಕೆಯನ್ನು ಎಳೆಯಿರಿ.",
+    "autoplayQuestion": "ಹೊಸ ಉತ್ತರಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕೇಳುವುದು ಹೇಗೆ?",
+    "autoplayAnswer": "ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸ್ವಯಂ ಓದುವಿಕೆಯನ್ನು ಆನ್ ಮಾಡಿ ಮತ್ತು ಉತ್ತರ ಮುಗಿಯುವವರೆಗೆ ಚಾಟ್ ಟ್ಯಾಬ್ ಅನ್ನು ಮುಂಭಾಗದಲ್ಲಿ ಇರಿಸಿ. ಹಳೆಯ ಸಂದೇಶಗಳು ಮತ್ತು ಬೇರೆ ಆಡಿಯೊ ಪ್ಲೇ ಆಗುವಾಗ ಮುಗಿಯುವ ಉತ್ತರಗಳನ್ನು ಬಿಟ್ಟುಬಿಡಲಾಗುತ್ತದೆ.",
+    "stopQuestion": "ಆಡಿಯೊ ಯಾವಾಗಲೂ ಒಂದೇ ಜಾಗದಲ್ಲಿ ನಿಂತರೆ ಏನು ಮಾಡಲಿ?",
+    "stopAnswer": "ನಿಲ್ಲಿಸು ಒತ್ತಿದಾಗ ಆಡಿಯೊ ಆರಂಭಕ್ಕೆ ಮರಳುತ್ತದೆ ಮತ್ತು ಮತ್ತೆ ಕೇಳಲು ಅಥವಾ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಉಳಿಯುತ್ತದೆ. ಅದೇ ಉತ್ತರಕ್ಕೆ ಹೊಸ ಆಡಿಯೊ ಕೇಳಲು Shift ಒತ್ತಿ ಹಿಡಿದು ನಿಲ್ಲಿಸು ಕ್ಲಿಕ್ ಮಾಡಿ. ಚಾಟ್ ಮರುಲೋಡ್ ಮಾಡಲು ಬ್ರೌಸರ್ ಕೇಳಿದರೆ ಮೊದಲು ಸಂಪಾದನೆ ಅಥವಾ ಅಪ್‌ಲೋಡ್ ಮುಗಿಸಿ. ರದ್ದು ಮಾಡಿದರೆ ಪುಟ ತೆರೆದೇ ಇರುತ್ತದೆ.",
+    "dictationQuestion": "ಬೇರೊಂದು ಆ್ಯಪ್‌ನಿಂದ ಮಾತಿನ ಮೂಲಕ ಟೈಪ್ ಮಾಡುವುದು ಹೇಗೆ?",
+    "freeQuestion": "ಪ್ಲೇಯರ್ ಅನ್ನು ಬೇಕಾದ ಕಡೆಗೆ ಸರಿಸುವುದು ಹೇಗೆ?"
+  },
+  "ko": {
+    "freeMove": "둥근 버튼을 빈 곳으로 끌어 놓으세요. 한쪽 손잡이를 끌면 두 줄의 순서가 바뀝니다.",
+    "autoplayQuestion": "새 답변을 자동으로 들으려면 어떻게 하나요?",
+    "autoplayAnswer": "설정에서 자동 읽기를 켜고 답변이 끝날 때까지 채팅 탭을 활성 상태로 두세요. 이전 메시지와 다른 오디오를 재생하는 동안 완성된 답변은 건너뜁니다.",
+    "stopQuestion": "오디오가 늘 같은 곳에서 끊기면 어떻게 하나요?",
+    "stopAnswer": "정지하면 처음으로 돌아가고 다시 듣거나 내려받을 수 있도록 오디오가 남습니다. 같은 답변의 오디오를 새로 요청하려면 Shift를 누른 채 정지를 클릭하세요. 브라우저가 채팅을 새로고침할지 물으면 먼저 편집이나 업로드를 마치세요. 취소하면 페이지가 그대로 유지됩니다.",
+    "dictationQuestion": "다른 앱에서 받아쓰기를 시작하려면 어떻게 하나요?",
+    "freeQuestion": "플레이어를 원하는 위치로 옮기려면 어떻게 하나요?"
+  },
+  "lt": {
+    "freeMove": "Nuvilkite apvalų mygtuką į laisvą vietą. Tempkite vieną iš rankenėlių, kad sukeistumėte eilutes.",
+    "autoplayQuestion": "Kaip automatiškai klausytis naujų atsakymų?",
+    "autoplayAnswer": "Nustatymuose įjunkite automatinį skaitymą ir laikykite pokalbio kortelę aktyvią, kol atsakymas bus baigtas. Ankstesni pranešimai ir atsakymai, baigti grojant kitam įrašui, praleidžiami.",
+    "stopQuestion": "Ką daryti, jei garsas vis nutrūksta toje pačioje vietoje?",
+    "stopAnswer": "Sustabdymas grąžina į pradžią ir išsaugo garsą pakartotinei perklausai ar atsisiuntimui. Norėdami gauti naują to paties atsakymo garsą, laikykite Shift ir spustelėkite stabdymo mygtuką. Jei naršyklė paprašys įkelti pokalbį iš naujo, pirmiausia baikite redaguoti ar siųsti failus. Atšaukus puslapis lieka atvertas.",
+    "dictationQuestion": "Kaip diktuoti iš kitos programos?",
+    "freeQuestion": "Kaip laisvai perkelti leistuvą?"
+  },
+  "lv": {
+    "freeMove": "Velciet apaļo pogu uz brīvu vietu. Pavelciet vienu no rokturiem, lai samainītu rindas vietām.",
+    "autoplayQuestion": "Kā automātiski klausīties jaunās atbildes?",
+    "autoplayAnswer": "Ieslēdziet automātisko lasīšanu iestatījumos un turiet sarunas cilni aktīvu, līdz atbilde ir gatava. Iepriekšējās ziņas un atbildes, kas pabeigtas cita ieraksta atskaņošanas laikā, tiek izlaistas.",
+    "stopQuestion": "Ko darīt, ja skaņa vienmēr pārtrūkst vienā vietā?",
+    "stopAnswer": "Apturēšana atgriež ierakstu sākumā un saglabā to atkārtotai atskaņošanai vai lejupielādei. Lai pieprasītu jaunu tās pašas atbildes audio, turiet Shift un noklikšķiniet uz apturēšanas pogas. Ja pārlūks piedāvā pārlādēt sarunu, vispirms pabeidziet labojumus vai augšupielādi. Atceļot lapa paliek atvērta.",
+    "dictationQuestion": "Kā diktēt no citas lietotnes?",
+    "freeQuestion": "Kā brīvi pārvietot atskaņotāju?"
+  },
+  "mk": {
+    "freeMove": "Повлечете го тркалезното копче на слободно место. Повлечете една од рачките за да ги замените двата реда.",
+    "autoplayQuestion": "Како автоматски да ги слушам новите одговори?",
+    "autoplayAnswer": "Вклучете автоматско читање во поставките и задржете го јазичето на разговорот активно до крајот на одговорот. Старите пораки и одговорите завршени за време на друга репродукција се прескокнуваат.",
+    "stopQuestion": "Што ако звукот секогаш запира на истото место?",
+    "stopAnswer": "Запирањето ја враќа снимката на почеток и ја зачувува за слушање или преземање. За нов звук на истиот одговор држете Shift и притиснете Стоп. Ако прелистувачот побара повторно вчитување, прво завршете со уредување и прикачување. Со откажување страницата останува отворена.",
+    "dictationQuestion": "Како да диктирам од друга апликација?",
+    "freeQuestion": "Како слободно да го поместам плеерот?"
+  },
+  "ml": {
+    "freeMove": "വട്ടത്തിലുള്ള ബട്ടൺ ഒഴിഞ്ഞ സ്ഥലത്തേക്ക് വലിക്കുക. രണ്ട് വരികളുടെ സ്ഥാനം മാറ്റാൻ ഏതെങ്കിലും ഒരു പിടി വലിക്കുക.",
+    "autoplayQuestion": "പുതിയ മറുപടികൾ സ്വയം വായിച്ചു കേൾക്കാൻ എന്തു ചെയ്യണം?",
+    "autoplayAnswer": "ക്രമീകരണങ്ങളിൽ സ്വയമേവ വായിക്കൽ ഓണാക്കി മറുപടി പൂർത്തിയാകുന്നതുവരെ ചാറ്റ് ടാബ് മുന്നിൽ വയ്ക്കുക. പഴയ സന്ദേശങ്ങളും മറ്റൊരു ഓഡിയോ പ്ലേ ചെയ്യുമ്പോൾ പൂർത്തിയാകുന്ന മറുപടികളും ഒഴിവാക്കും.",
+    "stopQuestion": "ഓഡിയോ എല്ലായ്‌പ്പോഴും ഒരേ സ്ഥലത്ത് നിന്നാൽ എന്തു ചെയ്യണം?",
+    "stopAnswer": "സ്റ്റോപ്പ് അമർത്തിയാൽ ഓഡിയോ തുടക്കത്തിലേക്കു മടങ്ങും. വീണ്ടും കേൾക്കാനോ ഡൗൺലോഡ് ചെയ്യാനോ അത് ലഭ്യമായിരിക്കും. അതേ മറുപടിക്ക് പുതിയ ഓഡിയോ ആവശ്യപ്പെടാൻ Shift അമർത്തിപ്പിടിച്ച് സ്റ്റോപ്പിൽ ക്ലിക്ക് ചെയ്യുക. ചാറ്റ് വീണ്ടും ലോഡ് ചെയ്യണോ എന്ന് ബ്രൗസർ ചോദിച്ചാൽ ആദ്യം തിരുത്തലോ അപ്‌ലോഡോ പൂർത്തിയാക്കുക. റദ്ദാക്കിയാൽ പേജ് തുറന്നുതന്നെ ഇരിക്കും.",
+    "dictationQuestion": "മറ്റൊരു ആപ്പിൽ നിന്ന് ശബ്ദം ഉപയോഗിച്ച് ടൈപ്പ് ചെയ്യുന്നത് എങ്ങനെ?",
+    "freeQuestion": "പ്ലെയർ ഇഷ്ടമുള്ളിടത്തേക്ക് നീക്കുന്നത് എങ്ങനെ?"
+  },
+  "mn": {
+    "freeMove": "Дугуй товчийг сул зай руу чирнэ үү. Хоёр мөрийн байрыг солихын тулд аль нэг бариулыг чирээрэй.",
+    "autoplayQuestion": "Шинэ хариуг хэрхэн автоматаар уншуулах вэ?",
+    "autoplayAnswer": "Тохиргооноос автомат уншлагыг асааж, хариу бэлэн болтол чатын табыг идэвхтэй байлгаарай. Хуучин зурвас болон өөр дуу тоглож байхад дууссан хариуг алгасана.",
+    "stopQuestion": "Дуу үргэлж нэг хэсэгт тасарвал яах вэ?",
+    "stopAnswer": "Зогсоох товч эхлэл рүү буцааж, дууг дахин сонсох эсвэл татахаар хадгална. Ижил хариуны дууг шинээр авахын тулд Shift дарж байгаад Зогсоох товчийг дарна уу. Хөтөч чатыг дахин ачаалахыг асуувал эхлээд засварлах, файл илгээх ажлаа дуусгана уу. Цуцалбал хуудас нээлттэй үлдэнэ.",
+    "dictationQuestion": "Өөр апп дотроос хэрхэн дуугаар бичих вэ?",
+    "freeQuestion": "Тоглуулагчийг хэрхэн чөлөөтэй зөөх вэ?"
+  },
+  "mr": {
+    "freeMove": "गोल बटण रिकाम्या जागी ओढा. दोन्ही ओळींचा क्रम बदलण्यासाठी कोणत्याही एका ओळीचे हँडल ओढा.",
+    "autoplayQuestion": "नवीन उत्तरे आपोआप कशी ऐकू?",
+    "autoplayAnswer": "सेटिंग्जमध्ये आपोआप वाचन सुरू करा आणि उत्तर पूर्ण होईपर्यंत चॅटचा टॅब समोर ठेवा. जुने संदेश आणि इतर ऑडिओ सुरू असताना पूर्ण झालेली उत्तरे वगळली जातात.",
+    "stopQuestion": "ऑडिओ नेहमी त्याच ठिकाणी थांबत असेल तर काय करावे?",
+    "stopAnswer": "स्टॉप दाबल्यावर ऑडिओ सुरुवातीला जातो आणि पुन्हा ऐकण्यासाठी किंवा डाउनलोड करण्यासाठी राहतो. त्याच उत्तराचा नवीन ऑडिओ मागवण्यासाठी Shift दाबून स्टॉपवर क्लिक करा. ब्राउझरने चॅट पुन्हा लोड करायचे का असे विचारल्यास आधी संपादन किंवा अपलोड पूर्ण करा. रद्द केल्यास पेज उघडे राहते.",
+    "dictationQuestion": "दुसऱ्या ॲपमधून बोलून कसे लिहू?",
+    "freeQuestion": "प्लेयर हवा तिथे कसा हलवू?"
+  },
+  "ms": {
+    "freeMove": "Seret butang bulat ke ruang kosong. Seret salah satu pemegang untuk menukar kedudukan kedua-dua baris.",
+    "autoplayQuestion": "Bagaimana saya boleh mendengar jawapan baharu secara automatik?",
+    "autoplayAnswer": "Hidupkan bacaan automatik dalam tetapan dan biarkan tab sembang aktif sehingga jawapan selesai. Mesej lama dan jawapan yang selesai ketika audio lain dimainkan akan dilangkau.",
+    "stopQuestion": "Bagaimana jika audio selalu terputus di tempat yang sama?",
+    "stopAnswer": "Henti mengembalikan audio ke permulaan dan menyimpannya untuk dimainkan semula atau dimuat turun. Tahan Shift dan klik Henti untuk meminta audio baharu bagi jawapan yang sama. Jika pelayar meminta untuk memuatkan semula sembang, selesaikan suntingan atau muat naik dahulu. Batal membiarkan halaman terbuka.",
+    "dictationQuestion": "Bagaimana saya boleh mengimlak dari aplikasi lain?",
+    "freeQuestion": "Bagaimana saya mengalihkan pemain dengan bebas?"
+  },
+  "my": {
+    "freeMove": "အဝိုင်းခလုတ်ကို နေရာလွတ်ဆီ ဆွဲရွှေ့ပါ။ အတန်းနှစ်တန်း နေရာလဲဖို့ လက်ကိုင်တစ်ခုခုကို ဆွဲပါ။",
+    "autoplayQuestion": "အဖြေအသစ်တွေကို အလိုအလျောက် ဘယ်လိုနားထောင်ရမလဲ။",
+    "autoplayAnswer": "ဆက်တင်မှာ အလိုအလျောက် ဖတ်ပြခြင်းကို ဖွင့်ပြီး အဖြေရေးပြီးတဲ့အထိ ချတ်တက်ဘ်ကို ရှေ့မှာထားပါ။ အရင်စာတွေနဲ့ တခြားအသံ ဖွင့်ထားစဉ် ပြီးသွားတဲ့ အဖြေတွေကို ကျော်သွားပါမယ်။",
+    "stopQuestion": "အသံက နေရာတစ်နေရာတည်းမှာ အမြဲပြတ်သွားရင် ဘာလုပ်ရမလဲ။",
+    "stopAnswer": "ရပ်ရန်ကို နှိပ်ရင် အစကိုပြန်သွားပြီး ပြန်နားထောင်ဖို့၊ ဒေါင်းလုဒ်လုပ်ဖို့ အသံကို သိမ်းထားပါတယ်။ အဲဒီအဖြေအတွက် အသံအသစ်တောင်းဖို့ Shift ကိုဖိပြီး ရပ်ရန်ကို နှိပ်ပါ။ ချတ်ကို ပြန်ဖွင့်မလားလို့ ဘရောက်ဇာက မေးရင် အရင်ဆုံး ပြင်ဆင်နေတာ၊ ဖိုင်တင်နေတာတွေကို အပြီးသတ်ပါ။ ပယ်ဖျက်ရင် လက်ရှိစာမျက်နှာမှာပဲ ရှိနေပါမယ်။",
+    "dictationQuestion": "တခြားအက်ပ်ကနေ အသံနဲ့ ဘယ်လိုစာရိုက်ရမလဲ။",
+    "freeQuestion": "ပလေယာကို စိတ်ကြိုက်နေရာဆီ ဘယ်လိုရွှေ့ရမလဲ။"
+  },
+  "nb": {
+    "freeMove": "Dra den runde knappen til et ledig sted. Dra i et av håndtakene for å bytte om radene.",
+    "autoplayQuestion": "Hvordan får jeg nye svar lest opp automatisk?",
+    "autoplayAnswer": "Slå på automatisk opplesing i innstillingene og hold chattefanen aktiv til svaret er ferdig. Eldre meldinger og svar som blir ferdige under annen avspilling, hoppes over.",
+    "stopQuestion": "Hva om lyden alltid stopper på samme sted?",
+    "stopAnswer": "Stopp går tilbake til starten og beholder lyden for avspilling eller nedlasting. Hold inne Shift og klikk på Stopp for å be om ny lyd for samme svar. Ber nettleseren om å laste inn chatten på nytt, fullfør redigeringer og opplastinger først. Avbryt holder siden åpen.",
+    "dictationQuestion": "Hvordan dikterer jeg fra en annen app?",
+    "freeQuestion": "Hvordan flytter jeg spilleren fritt?"
+  },
+  "nl": {
+    "freeMove": "Sleep de ronde knop naar een vrije plek. Sleep een van de grepen om de rijen om te wisselen.",
+    "autoplayQuestion": "Hoe laat ik nieuwe antwoorden automatisch voorlezen?",
+    "autoplayAnswer": "Zet automatisch voorlezen aan in de instellingen. Houd het chattabblad actief tot het antwoord klaar is. Eerdere berichten en antwoorden die tijdens een andere weergave klaar zijn, worden overgeslagen.",
+    "stopQuestion": "Wat als de audio steeds op dezelfde plek stopt?",
+    "stopAnswer": "Stop gaat naar het begin en bewaart de audio om opnieuw te luisteren of te downloaden. Houd Shift ingedrukt en klik op Stop om nieuwe audio voor hetzelfde antwoord op te vragen. Vraagt de browser de chat opnieuw te laden? Rond eerst bewerkingen en uploads af. Met Annuleren blijft de pagina open.",
+    "dictationQuestion": "Hoe dicteer ik vanuit een andere app?",
+    "freeQuestion": "Hoe verplaats ik de speler vrij?"
+  },
+  "pa": {
+    "freeMove": "ਗੋਲ ਬਟਨ ਨੂੰ ਕਿਸੇ ਖਾਲੀ ਥਾਂ ਵੱਲ ਖਿੱਚੋ। ਦੋਵੇਂ ਕਤਾਰਾਂ ਦੀ ਥਾਂ ਬਦਲਣ ਲਈ ਕੋਈ ਇੱਕ ਹੈਂਡਲ ਖਿੱਚੋ।",
+    "autoplayQuestion": "ਨਵੇਂ ਜਵਾਬ ਆਪਣੇ ਆਪ ਕਿਵੇਂ ਸੁਣਾਂ?",
+    "autoplayAnswer": "ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਆਪਣੇ ਆਪ ਪੜ੍ਹਨ ਦਾ ਵਿਕਲਪ ਚਾਲੂ ਕਰੋ ਅਤੇ ਜਵਾਬ ਪੂਰਾ ਹੋਣ ਤੱਕ ਚੈਟ ਟੈਬ ਸਾਹਮਣੇ ਰੱਖੋ। ਪੁਰਾਣੇ ਸੁਨੇਹੇ ਅਤੇ ਹੋਰ ਆਡੀਓ ਚੱਲਣ ਵੇਲੇ ਪੂਰੇ ਹੋਏ ਜਵਾਬ ਛੱਡ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ।",
+    "stopQuestion": "ਜੇ ਆਡੀਓ ਹਰ ਵਾਰ ਇੱਕੋ ਥਾਂ ਰੁਕ ਜਾਵੇ ਤਾਂ ਕੀ ਕਰਾਂ?",
+    "stopAnswer": "ਸਟਾਪ ਦਬਾਉਣ ਨਾਲ ਆਡੀਓ ਸ਼ੁਰੂ ਵਿੱਚ ਮੁੜਦਾ ਹੈ ਅਤੇ ਦੁਬਾਰਾ ਸੁਣਨ ਜਾਂ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਰਹਿੰਦਾ ਹੈ। ਉਸੇ ਜਵਾਬ ਦਾ ਨਵਾਂ ਆਡੀਓ ਮੰਗਣ ਲਈ Shift ਦਬਾ ਕੇ ਸਟਾਪ 'ਤੇ ਕਲਿੱਕ ਕਰੋ। ਜੇ ਬ੍ਰਾਊਜ਼ਰ ਚੈਟ ਮੁੜ ਲੋਡ ਕਰਨ ਲਈ ਪੁੱਛੇ ਤਾਂ ਪਹਿਲਾਂ ਸੋਧਾਂ ਜਾਂ ਅੱਪਲੋਡ ਪੂਰੇ ਕਰੋ। ਰੱਦ ਕਰਨ ਨਾਲ ਪੰਨਾ ਖੁੱਲ੍ਹਾ ਰਹੇਗਾ।",
+    "dictationQuestion": "ਦੂਜੀ ਐਪ ਤੋਂ ਬੋਲ ਕੇ ਕਿਵੇਂ ਲਿਖਾਂ?",
+    "freeQuestion": "ਪਲੇਅਰ ਨੂੰ ਮਨਚਾਹੀ ਥਾਂ ਕਿਵੇਂ ਲਿਜਾਵਾਂ?"
+  },
+  "pl": {
+    "freeMove": "Przeciągnij okrągły przycisk w wolne miejsce. Przeciągnij jeden z uchwytów, aby zamienić wiersze miejscami.",
+    "autoplayQuestion": "Jak włączyć automatyczne czytanie nowych odpowiedzi?",
+    "autoplayAnswer": "Włącz automatyczne czytanie w ustawieniach i pozostaw kartę rozmowy aktywną do końca odpowiedzi. Wcześniejsze wiadomości oraz odpowiedzi ukończone podczas innego odtwarzania są pomijane.",
+    "stopQuestion": "Co zrobić, jeśli dźwięk zawsze urywa się w tym samym miejscu?",
+    "stopAnswer": "Stop wraca do początku i zachowuje nagranie do odsłuchania lub pobrania. Aby poprosić o nowy dźwięk tej samej odpowiedzi, przytrzymaj Shift i kliknij Stop. Jeśli przeglądarka zapyta o ponowne wczytanie rozmowy, najpierw zakończ edycję i przesyłanie plików. Anuluj pozostawia stronę otwartą.",
+    "dictationQuestion": "Jak dyktować z innej aplikacji?",
+    "freeQuestion": "Jak swobodnie przesuwać odtwarzacz?"
+  },
+  "pt-BR": {
+    "freeMove": "Arraste o botão redondo até um espaço livre. Arraste uma das alças para trocar a ordem das duas linhas.",
+    "autoplayQuestion": "Como ouvir as novas respostas automaticamente?",
+    "autoplayAnswer": "Ative a leitura automática nas configurações e mantenha a conversa em primeiro plano até o fim da resposta. Mensagens antigas e respostas concluídas durante outra reprodução são ignoradas.",
+    "stopQuestion": "E se o áudio sempre parar no mesmo ponto?",
+    "stopAnswer": "Parar volta ao início e mantém o áudio para ouvir de novo ou baixar. Para solicitar um novo áudio da mesma resposta, segure Shift e clique em Parar. Se o navegador pedir para recarregar a conversa, termine suas edições ou envios primeiro. Cancelar mantém a página aberta.",
+    "dictationQuestion": "Como ditar de outro aplicativo?",
+    "freeQuestion": "Como mover o player livremente?"
+  },
+  "pt-PT": {
+    "freeMove": "Arraste o botão redondo até um espaço livre. Arraste uma das pegas para trocar a ordem das duas linhas.",
+    "autoplayQuestion": "Como posso ouvir automaticamente as novas respostas?",
+    "autoplayAnswer": "Ative a leitura automática nas definições e mantenha o separador da conversa ativo até a resposta terminar. As mensagens antigas e as respostas concluídas durante outra reprodução são ignoradas.",
+    "stopQuestion": "E se o áudio parar sempre no mesmo ponto?",
+    "stopAnswer": "Parar volta ao início e guarda o áudio para o voltar a ouvir ou transferir. Para pedir um novo áudio da mesma resposta, prima Shift e clique em Parar. Se o navegador pedir para recarregar a conversa, conclua primeiro as edições ou os envios. Cancelar mantém a página aberta.",
+    "dictationQuestion": "Como posso ditar a partir de outra aplicação?",
+    "freeQuestion": "Como posso mover o leitor livremente?"
+  },
+  "ro": {
+    "freeMove": "Trage butonul rotund într-un loc liber. Trage unul dintre mânere pentru a inversa cele două rânduri.",
+    "autoplayQuestion": "Cum ascult automat răspunsurile noi?",
+    "autoplayAnswer": "Activează citirea automată în setări și ține fila conversației activă până la finalul răspunsului. Mesajele vechi și răspunsurile finalizate în timpul altei redări sunt omise.",
+    "stopQuestion": "Ce fac dacă sunetul se întrerupe mereu în același loc?",
+    "stopAnswer": "Oprirea revine la început și păstrează sunetul pentru reluare sau descărcare. Pentru un fișier audio nou al aceluiași răspuns, ține apăsat Shift și apasă pe Oprire. Dacă browserul cere reîncărcarea conversației, termină mai întâi editările sau încărcările. Anularea păstrează pagina deschisă.",
+    "dictationQuestion": "Cum dictez din altă aplicație?",
+    "freeQuestion": "Cum mut liber playerul?"
+  },
+  "ru": {
+    "freeMove": "Перетащите круглую кнопку на свободное место. Потяните за ручку любого ряда, чтобы поменять их местами.",
+    "autoplayQuestion": "Как включить автоматическое чтение новых ответов?",
+    "autoplayAnswer": "Включите авточтение в настройках и оставьте вкладку чата активной, пока ответ не будет готов. Старые сообщения и ответы, завершённые во время другого воспроизведения, пропускаются.",
+    "stopQuestion": "Что делать, если звук обрывается на одном и том же месте?",
+    "stopAnswer": "Кнопка «Стоп» возвращает к началу и сохраняет звук для повтора или скачивания. Чтобы заново запросить звук для того же ответа, удерживайте Shift и нажмите «Стоп». Если браузер предложит перезагрузить чат, сначала завершите правки и загрузку файлов. Отмена оставит страницу открытой.",
+    "dictationQuestion": "Как надиктовать текст из другого приложения?",
+    "freeQuestion": "Как свободно перемещать плеер?"
+  },
+  "sk": {
+    "freeMove": "Potiahnite okrúhle tlačidlo na voľné miesto. Poradie riadkov zmeníte potiahnutím jedného z úchytov.",
+    "autoplayQuestion": "Ako zapnem automatické čítanie nových odpovedí?",
+    "autoplayAnswer": "Zapnite automatické čítanie v nastaveniach a nechajte kartu chatu aktívnu až do dokončenia odpovede. Staršie správy a odpovede dokončené počas iného prehrávania sa preskočia.",
+    "stopQuestion": "Čo ak zvuk vždy skončí na rovnakom mieste?",
+    "stopAnswer": "Zastavenie vráti zvuk na začiatok a ponechá ho na počúvanie či stiahnutie. Podržte Shift a kliknite na Zastaviť, aby ste získali nový zvuk tej istej odpovede. Ak prehliadač ponúkne obnovenie chatu, najskôr dokončite úpravy a nahrávanie súborov. Zrušením ostane stránka otvorená.",
+    "dictationQuestion": "Ako diktovať z inej aplikácie?",
+    "freeQuestion": "Ako voľne presúvať prehrávač?"
+  },
+  "sl": {
+    "freeMove": "Povlecite okrogli gumb na prosto mesto. Povlecite enega od ročajev, da zamenjate vrstici.",
+    "autoplayQuestion": "Kako vključim samodejno branje novih odgovorov?",
+    "autoplayAnswer": "V nastavitvah vključite samodejno branje in pustite zavihek klepeta aktiven do konca odgovora. Stara sporočila in odgovori, dokončani med drugim predvajanjem, se preskočijo.",
+    "stopQuestion": "Kaj če se zvok vedno prekine na istem mestu?",
+    "stopAnswer": "Ustavitev vrne posnetek na začetek in ga ohrani za poslušanje ali prenos. Za nov zvok istega odgovora držite Shift in kliknite Ustavi. Če brskalnik vpraša za ponovno nalaganje klepeta, prej dokončajte urejanje in nalaganje datotek. S preklicem ostane stran odprta.",
+    "dictationQuestion": "Kako narekujem iz druge aplikacije?",
+    "freeQuestion": "Kako prosto premikam predvajalnik?"
+  },
+  "so": {
+    "freeMove": "Badhanka wareegsan u jiid meel bannaan. Jiid mid ka mid ah gacan-qabsiyada si aad labada saf isugu beddesho.",
+    "autoplayQuestion": "Sideen si toos ah u dhegeystaa jawaabaha cusub?",
+    "autoplayAnswer": "Daar akhriska tooska ah ee dejimaha, kuna hay tabka wada sheekaysiga xagga hore ilaa jawaabtu dhammaato. Farriimihii hore iyo jawaabaha dhammaada inta cod kale socdo waa laga boodaa.",
+    "stopQuestion": "Maxaan sameeyaa haddii codku mar walba isku meel ku go’o?",
+    "stopAnswer": "Joojintu codka waxay ku celisaa bilowga waxayna u haysaa dib u dhegeysi ama soo dejin. Qabo Shift oo guji Jooji si aad cod cusub ugu codsato isla jawaabta. Haddii biraawsarku ku weydiiyo inuu bogga dib u raro, marka hore dhammaystir tafatirka ama fayl dirista. Haddii aad ka noqoto boggu wuu furnaanayaa.",
+    "dictationQuestion": "Sideen cod uga qoraa anigoo ku jira ab kale?",
+    "freeQuestion": "Sideen u dhaqaajiyaa ciyaariyaha?"
+  },
+  "sq": {
+    "freeMove": "Tërhiq butonin e rrumbullakët në një vend të lirë. Tërhiq njërën nga dorezat për të ndërruar vendet e rreshtave.",
+    "autoplayQuestion": "Si t’i dëgjoj automatikisht përgjigjet e reja?",
+    "autoplayAnswer": "Aktivizo leximin automatik te cilësimet dhe mbaje skedën e bisedës aktive derisa të përfundojë përgjigjja. Mesazhet e vjetra dhe përgjigjet që përfundojnë gjatë një riprodhimi tjetër anashkalohen.",
+    "stopQuestion": "Çfarë të bëj nëse zëri ndërpritet gjithmonë në të njëjtin vend?",
+    "stopAnswer": "Ndalimi të kthen në fillim dhe e ruan audion për ridëgjim ose shkarkim. Mbaj shtypur Shift dhe kliko te Ndal për të kërkuar audio të re për të njëjtën përgjigje. Nëse shfletuesi kërkon të ringarkosh bisedën, përfundo më parë ndryshimet ose ngarkimet. Anulimi e mban faqen hapur.",
+    "dictationQuestion": "Si të diktoj nga një aplikacion tjetër?",
+    "freeQuestion": "Si ta zhvendos lirshëm luajtësin?"
+  },
+  "sr": {
+    "freeMove": "Превуците округло дугме на слободно место. Повуците једну од ручица да замените редослед редова.",
+    "autoplayQuestion": "Како да укључим аутоматско читање нових одговора?",
+    "autoplayAnswer": "Укључите аутоматско читање у подешавањима и оставите картицу разговора активном до краја одговора. Старије поруке и одговори завршени током друге репродукције се прескачу.",
+    "stopQuestion": "Шта ако се звук увек прекида на истом месту?",
+    "stopAnswer": "Заустављање враћа снимак на почетак и чува га за слушање или преузимање. За нови звук истог одговора држите Shift и кликните на Заустави. Ако прегледач затражи поновно учитавање разговора, прво завршите измене и отпремање датотека. Отказивањем страница остаје отворена.",
+    "dictationQuestion": "Како да диктирам из друге апликације?",
+    "freeQuestion": "Како да слободно померам плејер?"
+  },
+  "sv": {
+    "freeMove": "Dra den runda knappen till en ledig plats. Dra i ett av greppen för att byta plats på raderna.",
+    "autoplayQuestion": "Hur får jag nya svar upplästa automatiskt?",
+    "autoplayAnswer": "Slå på automatisk uppläsning i inställningarna och håll chattfliken aktiv tills svaret är klart. Äldre meddelanden och svar som blir klara under uppspelning hoppas över.",
+    "stopQuestion": "Vad gör jag om ljudet alltid stannar på samma ställe?",
+    "stopAnswer": "Stopp går till början och behåller ljudet för uppspelning eller nedladdning. Håll ned Skift och klicka på Stopp för att begära nytt ljud för samma svar. Om webbläsaren vill ladda om chatten, avsluta redigeringar och uppladdningar först. Avbryt behåller sidan öppen.",
+    "dictationQuestion": "Hur dikterar jag från en annan app?",
+    "freeQuestion": "Hur flyttar jag spelaren fritt?"
+  },
+  "sw": {
+    "freeMove": "Buruta kitufe cha mviringo hadi sehemu wazi. Buruta kishikio kimoja ili kubadilisha mpangilio wa safu hizo mbili.",
+    "autoplayQuestion": "Ninawezaje kusikiliza majibu mapya kiotomatiki?",
+    "autoplayAnswer": "Washa usomaji wa kiotomatiki kwenye mipangilio na uache kichupo cha gumzo kikiwa mbele hadi jibu likamilike. Ujumbe wa zamani na majibu yanayokamilika wakati sauti nyingine inacheza hurukwa.",
+    "stopQuestion": "Nifanye nini ikiwa sauti hukatika mahali pale kila mara?",
+    "stopAnswer": "Kusimamisha hurudisha sauti mwanzo na kuihifadhi ili uisikilize tena au uipakue. Shikilia Shift na ubofye Simamisha ili kuomba sauti mpya ya jibu hilohilo. Kivinjari kikiomba kupakia gumzo upya, maliza kuhariri au kupakia faili kwanza. Ukighairi ukurasa unabaki wazi.",
+    "dictationQuestion": "Ninawezaje kuandika kwa sauti kutoka programu nyingine?",
+    "freeQuestion": "Ninawezaje kuhamisha kichezaji nitakapo?"
+  },
+  "ta": {
+    "freeMove": "வட்டப் பொத்தானை காலியான இடத்திற்கு இழுக்கவும். இரண்டு வரிகளின் இடத்தை மாற்ற ஏதேனும் ஒரு பிடியை இழுக்கவும்.",
+    "autoplayQuestion": "புதிய பதில்களைத் தானாகக் கேட்பது எப்படி?",
+    "autoplayAnswer": "அமைப்புகளில் தானியங்கி வாசிப்பை இயக்கி, பதில் முடியும் வரை அரட்டைத் தாவலை முன்னிலையில் வைத்திருங்கள். பழைய செய்திகளும் வேறு ஒலி இயங்கும்போது முடியும் பதில்களும் தவிர்க்கப்படும்.",
+    "stopQuestion": "ஒலி எப்போதும் ஒரே இடத்தில் நின்றால் என்ன செய்வது?",
+    "stopAnswer": "நிறுத்தினால் ஒலி தொடக்கத்திற்குத் திரும்பும்; மீண்டும் கேட்கவோ பதிவிறக்கவோ முடியும். அதே பதிலுக்குப் புதிய ஒலியைக் கோர Shift விசையை அழுத்தியபடி நிறுத்து பொத்தானைக் கிளிக் செய்யுங்கள். அரட்டையை மீளேற்ற உலாவி கேட்டால் முதலில் திருத்தங்களையும் பதிவேற்றங்களையும் முடியுங்கள். ரத்து செய்தால் பக்கம் திறந்தே இருக்கும்.",
+    "dictationQuestion": "வேறொரு செயலியிலிருந்து குரல் மூலம் தட்டச்சு செய்வது எப்படி?",
+    "freeQuestion": "இயக்கியை விரும்பிய இடத்திற்கு நகர்த்துவது எப்படி?"
+  },
+  "te": {
+    "freeMove": "గుండ్రని బటన్‌ను ఖాళీ చోటికి లాగండి. రెండు వరుసల క్రమాన్ని మార్చడానికి ఏదైనా ఒక హ్యాండిల్‌ను లాగండి.",
+    "autoplayQuestion": "కొత్త జవాబులను స్వయంచాలకంగా ఎలా వినాలి?",
+    "autoplayAnswer": "సెట్టింగ్‌లలో స్వయంచాలక పఠనాన్ని ఆన్ చేసి, జవాబు పూర్తయ్యే వరకు చాట్ ట్యాబ్‌ను ముందుంచండి. పాత సందేశాలు, వేరే ఆడియో ప్లే అవుతుండగా పూర్తయ్యే జవాబులు దాటవేయబడతాయి.",
+    "stopQuestion": "ఆడియో ప్రతిసారీ ఒకే చోట ఆగితే ఏం చేయాలి?",
+    "stopAnswer": "స్టాప్ నొక్కితే ఆడియో మొదటికి వస్తుంది. మళ్లీ వినడానికి లేదా డౌన్‌లోడ్ చేసుకోవడానికి అది అలాగే ఉంటుంది. అదే జవాబుకు కొత్త ఆడియో కోరడానికి Shift నొక్కి ఉంచి స్టాప్ క్లిక్ చేయండి. చాట్‌ను రీలోడ్ చేయాలా అని బ్రౌజర్ అడిగితే ముందుగా సవరణలు లేదా అప్‌లోడ్‌లు పూర్తి చేయండి. రద్దు చేస్తే పేజీ తెరిచే ఉంటుంది.",
+    "dictationQuestion": "మరో యాప్ నుంచి మాట్లాడి ఎలా టైప్ చేయాలి?",
+    "freeQuestion": "ప్లేయర్‌ను నచ్చిన చోటికి ఎలా తరలించాలి?"
+  },
+  "th": {
+    "freeMove": "ลากปุ่มกลมไปยังที่ว่าง ลากที่จับของแถวใดแถวหนึ่งเพื่อสลับตำแหน่งทั้งสองแถว",
+    "autoplayQuestion": "จะให้ระบบอ่านคำตอบใหม่โดยอัตโนมัติได้อย่างไร?",
+    "autoplayAnswer": "เปิดการอ่านอัตโนมัติในการตั้งค่า แล้วเปิดแท็บแชตค้างไว้ด้านหน้าจนตอบเสร็จ ระบบจะข้ามข้อความเก่าและคำตอบที่เสร็จระหว่างเล่นเสียงอื่น",
+    "stopQuestion": "ถ้าเสียงขาดที่จุดเดิมทุกครั้งต้องทำอย่างไร?",
+    "stopAnswer": "กดหยุดเพื่อกลับไปที่ต้นเสียง โดยยังฟังซ้ำหรือดาวน์โหลดได้ หากต้องการขอเสียงใหม่สำหรับคำตอบเดิม ให้กด Shift ค้างไว้แล้วคลิกหยุด หากเบราว์เซอร์ถามว่าจะโหลดแชตใหม่ไหม ให้แก้ไขหรืออัปโหลดให้เสร็จก่อน กดยกเลิกเพื่ออยู่หน้าเดิม",
+    "dictationQuestion": "จะป้อนข้อความด้วยเสียงจากแอปอื่นได้อย่างไร?",
+    "freeQuestion": "จะย้ายเครื่องเล่นไปตำแหน่งที่ต้องการได้อย่างไร?"
+  },
+  "tr": {
+    "freeMove": "Yuvarlak düğmeyi boş bir yere sürükleyin. İki satırın yerini değiştirmek için tutamaçlardan birini sürükleyin.",
+    "autoplayQuestion": "Yeni yanıtları otomatik olarak nasıl dinlerim?",
+    "autoplayAnswer": "Ayarlarda otomatik okumayı açın ve yanıt tamamlanana kadar sohbet sekmesini etkin tutun. Eski mesajlar ve başka bir ses çalarken tamamlanan yanıtlar atlanır.",
+    "stopQuestion": "Ses hep aynı yerde kesilirse ne yapmalıyım?",
+    "stopAnswer": "Durdur, başa döner ve sesi tekrar dinlemek veya indirmek için saklar. Aynı yanıt için yeni ses istemek üzere Shift tuşunu basılı tutup Durdur’a tıklayın. Tarayıcı sohbeti yenilemeyi sorarsa önce düzenlemeleri ve yüklemeleri bitirin. İptal ederseniz sayfa açık kalır.",
+    "dictationQuestion": "Başka bir uygulamadan nasıl dikte ederim?",
+    "freeQuestion": "Oynatıcıyı nasıl serbestçe taşırım?"
+  },
+  "uk": {
+    "freeMove": "Перетягніть круглу кнопку на вільне місце. Потягніть за ручку одного з рядів, щоб поміняти їх місцями.",
+    "autoplayQuestion": "Як автоматично слухати нові відповіді?",
+    "autoplayAnswer": "Увімкніть автоматичне озвучення в налаштуваннях і тримайте вкладку чату активною, доки відповідь не буде готова. Старі повідомлення й відповіді, завершені під час іншого відтворення, пропускаються.",
+    "stopQuestion": "Що робити, якщо звук завжди обривається в одному місці?",
+    "stopAnswer": "«Стоп» повертає на початок і зберігає звук для повтору чи завантаження. Щоб знову запитати аудіо тієї самої відповіді, утримуйте Shift і натисніть «Стоп». Якщо браузер запропонує перезавантажити чат, спершу завершіть редагування й передавання файлів. Скасування залишить сторінку відкритою.",
+    "dictationQuestion": "Як диктувати з іншої програми?",
+    "freeQuestion": "Як вільно переміщати програвач?"
+  },
+  "ur": {
+    "freeMove": "گول بٹن کو کسی خالی جگہ پر گھسیٹیں۔ دونوں قطاروں کی ترتیب بدلنے کے لیے کسی ایک کا ہینڈل گھسیٹیں۔",
+    "autoplayQuestion": "نئے جواب خود بخود کیسے سنوں؟",
+    "autoplayAnswer": "ترتیبات میں خودکار پڑھائی آن کریں اور جواب مکمل ہونے تک چیٹ کا ٹیب سامنے رکھیں۔ پرانے پیغامات اور دوسرے آڈیو کے دوران مکمل ہونے والے جواب چھوڑ دیے جاتے ہیں۔",
+    "stopQuestion": "اگر آواز ہر بار ایک ہی جگہ رک جائے تو کیا کروں؟",
+    "stopAnswer": "اسٹاپ دبانے سے آڈیو شروع پر واپس آتا ہے اور دوبارہ سننے یا ڈاؤن لوڈ کرنے کے لیے محفوظ رہتا ہے۔ اسی جواب کا نیا آڈیو مانگنے کے لیے Shift دبا کر اسٹاپ پر کلک کریں۔ اگر براؤزر چیٹ دوبارہ لوڈ کرنے کی اجازت مانگے تو پہلے ترمیم یا اپ لوڈ مکمل کریں۔ منسوخ کرنے پر صفحہ کھلا رہے گا۔",
+    "dictationQuestion": "دوسری ایپ سے بول کر کیسے لکھوں؟",
+    "freeQuestion": "پلیئر کو اپنی پسند کی جگہ کیسے لے جاؤں؟"
+  },
+  "vi": {
+    "freeMove": "Kéo nút tròn đến chỗ trống. Kéo một trong hai tay nắm để đổi vị trí hai hàng.",
+    "autoplayQuestion": "Làm sao để tự động nghe câu trả lời mới?",
+    "autoplayAnswer": "Bật tính năng tự động đọc trong cài đặt và giữ thẻ trò chuyện ở phía trước cho đến khi câu trả lời hoàn tất. Tin nhắn cũ và câu trả lời hoàn tất khi âm thanh khác đang phát sẽ được bỏ qua.",
+    "stopQuestion": "Nếu âm thanh luôn ngắt ở cùng một chỗ thì sao?",
+    "stopAnswer": "Nút Dừng đưa âm thanh về đầu và giữ lại để nghe lại hoặc tải xuống. Để yêu cầu âm thanh mới cho cùng câu trả lời, giữ Shift và nhấp vào Dừng. Nếu trình duyệt hỏi có tải lại cuộc trò chuyện không, hãy hoàn tất việc chỉnh sửa hoặc tải tệp lên trước. Chọn Hủy để giữ nguyên trang.",
+    "dictationQuestion": "Làm sao để nhập bằng giọng nói từ ứng dụng khác?",
+    "freeQuestion": "Làm sao để di chuyển trình phát tự do?"
+  },
+  "zh-CN": {
+    "freeMove": "将圆形按钮拖到空白位置。拖动任一行的手柄即可交换两行的顺序。",
+    "autoplayQuestion": "怎样自动朗读新回复？",
+    "autoplayAnswer": "在设置中开启自动朗读，并在回复完成前保持聊天标签页处于前台。以前的消息以及播放其他音频时完成的回复都会跳过。",
+    "stopQuestion": "音频总在同一处中断怎么办？",
+    "stopAnswer": "点击停止会回到开头，并保留音频以便重播或下载。要为同一条回复重新请求音频，请按住 Shift 并点击停止。如果浏览器询问是否刷新聊天，请先完成编辑或上传。取消即可保留当前页面。",
+    "dictationQuestion": "怎样在其他桌面应用中启动听写？",
+    "freeQuestion": "怎样自由移动播放器？"
+  },
+  "zh-HK": {
+    "freeMove": "將圓形按鈕拖到空白處。拖曳任一列的握把即可交換上下兩列。",
+    "autoplayQuestion": "如何自動朗讀新的回覆？",
+    "autoplayAnswer": "在設定中開啟自動朗讀，並在回覆完成前讓聊天分頁保持在前景。舊訊息及播放其他音訊時完成的回覆都會略過。",
+    "stopQuestion": "音訊總是在同一處中斷怎麼辦？",
+    "stopAnswer": "按下停止會回到開頭，音訊仍可重播或下載。若要重新取得同一則回覆的音訊，請按住 Shift 並點選停止。若瀏覽器詢問是否重新載入聊天，請先完成編輯或上傳。取消即可保留目前頁面。",
+    "dictationQuestion": "如何從其他桌面應用程式開始聽寫？",
+    "freeQuestion": "如何自由移動播放器？"
+  },
+  "zh-TW": {
+    "freeMove": "將圓形按鈕拖到空白處。拖曳任一列的握把即可交換上下兩列。",
+    "autoplayQuestion": "如何自動朗讀新的回覆？",
+    "autoplayAnswer": "在設定中開啟自動朗讀，並在回覆完成前讓聊天分頁保持在前景。舊訊息及播放其他音訊時完成的回覆都會略過。",
+    "stopQuestion": "音訊總是在同一處中斷怎麼辦？",
+    "stopAnswer": "按下停止會回到開頭，音訊仍可重播或下載。若要重新取得同一則回覆的音訊，請按住 Shift 並點選停止。若瀏覽器詢問是否重新載入聊天，請先完成編輯或上傳。取消即可保留目前頁面。",
+    "dictationQuestion": "如何從其他桌面應用程式開始聽寫？",
+    "freeQuestion": "如何自由移動播放器？"
+  }
+}

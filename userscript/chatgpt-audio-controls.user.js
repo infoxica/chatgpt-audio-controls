@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Read Aloud & Audio Controls
 // @namespace    https://infoxica.com/
-// @version      1.4.2
+// @version      1.5.0
 // @description  Integrated Read Aloud controls beside the ChatGPT composer: compact seek player, speed presets, volume slider with wheel scroll, instant audio download, shortcuts.
 // @author       Infoxica
 // @match        https://chatgpt.com/*
@@ -16,2318 +16,6 @@
 
 // Generated from src/content/content.ts and src/content/player.css. Do not edit.
 (() => {
-  // src/shared/accent.ts
-  function literalColor(value) {
-    return typeof value === "string" && value.length <= 96 && (/^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(value) || /^(?:rgb|rgba|hsl|hsla)\([\d.,% /+-]+\)$/i.test(value));
-  }
-
-  // src/shared/locale-registry.ts
-  var additionalLanguages = [
-    { code: "am", label: "Amharic", nativeName: "አማርኛ" },
-    { code: "bg", label: "Bulgarian", nativeName: "Български" },
-    { code: "bs", label: "Bosnian", nativeName: "Bosanski" },
-    { code: "da", label: "Danish", nativeName: "Dansk" },
-    { code: "et", label: "Estonian", nativeName: "Eesti" },
-    { code: "fil", label: "Filipino", nativeName: "Filipino" },
-    { code: "fi", label: "Finnish", nativeName: "Suomi" },
-    { code: "gu", label: "Gujarati", nativeName: "ગુજરાતી" },
-    { code: "hr", label: "Croatian", nativeName: "Hrvatski" },
-    { code: "hy", label: "Armenian", nativeName: "Հայերեն" },
-    { code: "is", label: "Icelandic", nativeName: "Íslenska" },
-    { code: "ka", label: "Georgian", nativeName: "ქართული" },
-    { code: "kk", label: "Kazakh", nativeName: "Қазақ тілі" },
-    { code: "kn", label: "Kannada", nativeName: "ಕನ್ನಡ" },
-    { code: "lt", label: "Lithuanian", nativeName: "Lietuvių" },
-    { code: "lv", label: "Latvian", nativeName: "Latviešu" },
-    { code: "mk", label: "Macedonian", nativeName: "Македонски" },
-    { code: "ml", label: "Malayalam", nativeName: "മലയാളം" },
-    { code: "mn", label: "Mongolian", nativeName: "Монгол" },
-    { code: "ms", label: "Malay", nativeName: "Bahasa Melayu" },
-    { code: "my", label: "Burmese", nativeName: "မြန်မာ" },
-    { code: "nl", label: "Dutch", nativeName: "Nederlands" },
-    { code: "pa", label: "Punjabi", nativeName: "ਪੰਜਾਬੀ" },
-    { code: "sk", label: "Slovak", nativeName: "Slovenčina" },
-    { code: "sl", label: "Slovenian", nativeName: "Slovenščina" },
-    { code: "so", label: "Somali", nativeName: "Soomaali" },
-    { code: "sq", label: "Albanian", nativeName: "Shqip" },
-    { code: "sr", label: "Serbian", nativeName: "Српски" },
-    { code: "sw", label: "Swahili", nativeName: "Kiswahili" },
-    { code: "ur", label: "Urdu", nativeName: "اردو" },
-    { code: "es-419", label: "Spanish (Latin America)", nativeName: "Español (Latinoamérica)" },
-    { code: "fr-CA", label: "French (Canada)", nativeName: "Français (Canada)" },
-    { code: "hi-Latn", label: "Hindi (Latin)", nativeName: "Hindi (Latin)" },
-    { code: "zh-HK", label: "Chinese (Traditional, Hong Kong)", nativeName: "繁體中文（香港）" }
-  ];
-  var chromeLocales = new Set("ar am bg bn ca cs da de el en es es_419 et fa fi fil fr gu he hi hr hu id it ja kn ko lt lv ml mr ms nl no pl pt_BR pt_PT ro ru sk sl sr sv sw ta te th tr uk vi zh_CN zh_TW".split(" "));
-
-  // src/shared/constants.ts
-  var SPEED_PRESETS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-  var STORAGE_KEYS = {
-    SPEED: "cgpt-ra-v4-speed",
-    VOLUME: "cgpt-ra-v4-volume",
-    SETTINGS: "cgpt-ra-settings"
-  };
-  var DEFAULT_SETTINGS = {
-    notifyDownloadReady: true,
-    floatingUiHidden: false,
-    floatingUiHideMode: "idle-only",
-    defaultSpeed: 1,
-    defaultVolume: 1,
-    tapSeekSeconds: 10,
-    enableShortcuts: true,
-    theme: "system",
-    smoothScrubbing: true,
-    autoDownloadFormat: "auto",
-    language: "auto"
-  };
-  function orderLanguages(languages) {
-    return [...languages].sort((a, b) => a.code === "auto" ? -1 : b.code === "auto" ? 1 : a.label.localeCompare(b.label, "en"));
-  }
-  var SUPPORTED_LANGUAGES = orderLanguages([
-    ...additionalLanguages,
-    { code: "auto", label: "Auto Detect", nativeName: "Auto (Browser Default)" },
-    { code: "pl", label: "Polish", nativeName: "Polski" },
-    { code: "hu", label: "Hungarian", nativeName: "Magyar" },
-    { code: "sv", label: "Swedish", nativeName: "Svenska" },
-    { code: "cs", label: "Czech", nativeName: "Čeština" },
-    { code: "uk", label: "Ukrainian", nativeName: "Українська" },
-    { code: "ca", label: "Catalan", nativeName: "Català" },
-    { code: "el", label: "Greek", nativeName: "Ελληνικά" },
-    { code: "ro", label: "Romanian", nativeName: "Română" },
-    { code: "nb", label: "Norwegian Bokmål", nativeName: "Norsk bokmål" },
-    { code: "bn", label: "Bengali", nativeName: "বাংলা" },
-    { code: "mr", label: "Marathi", nativeName: "मराठी" },
-    { code: "te", label: "Telugu", nativeName: "తెలుగు" },
-    { code: "ta", label: "Tamil", nativeName: "தமிழ்" },
-    { code: "ar", label: "Arabic", nativeName: "العربية" },
-    { code: "fa", label: "Persian", nativeName: "فارسی" },
-    { code: "he", label: "Hebrew", nativeName: "עברית" },
-    { code: "en", label: "English", nativeName: "English" },
-    { code: "zh-CN", label: "Chinese (Simplified)", nativeName: "简体中文" },
-    { code: "zh-TW", label: "Chinese (Traditional)", nativeName: "繁體中文" },
-    { code: "vi", label: "Vietnamese", nativeName: "Tiếng Việt" },
-    { code: "th", label: "Thai", nativeName: "ไทย" },
-    { code: "es", label: "Spanish", nativeName: "Español" },
-    { code: "pt-BR", label: "Portuguese (Brazil)", nativeName: "Português (Brasil)" },
-    { code: "pt-PT", label: "Portuguese (Portugal)", nativeName: "Português (Portugal)" },
-    { code: "ru", label: "Russian", nativeName: "Русский" },
-    { code: "hi", label: "Hindi", nativeName: "हिन्दी" },
-    { code: "fr", label: "French", nativeName: "Français" },
-    { code: "de", label: "German", nativeName: "Deutsch" },
-    { code: "ja", label: "Japanese", nativeName: "日本語" },
-    { code: "ko", label: "Korean", nativeName: "한국어" },
-    { code: "id", label: "Indonesian", nativeName: "Bahasa Indonesia" },
-    { code: "it", label: "Italian", nativeName: "Italiano" },
-    { code: "tr", label: "Turkish", nativeName: "Türkçe" }
-  ]);
-
-  // src/shared/layout.ts
-  var LAYOUT_KEY = "cgpt-ra-layout-v1";
-  var PRESETS = ["composer", "original", "split-bottom", "bottom-left", "bottom-right", "top-left", "top-right", "left", "right"];
-  var defaultProfile = (_narrow = false) => ({ preset: "composer", seekFirst: true });
-  var defaultLayout = () => ({ version: 2, desktop: defaultProfile(), narrow: defaultProfile(true) });
-  function isLayoutProfile(value) {
-    if (!value || typeof value !== "object")
-      return false;
-    const p = value;
-    return PRESETS.includes(p.preset) && typeof p.seekFirst === "boolean";
-  }
-  function isLayout(value) {
-    const p = value;
-    return p?.version === 2 && isLayoutProfile(p.desktop) && isLayoutProfile(p.narrow) && p.narrow.preset === "composer";
-  }
-  function migrateLayout(value) {
-    if (isLayout(value))
-      return value;
-    const old = value;
-    const next = defaultLayout();
-    if (old?.version !== 1)
-      return next;
-    next.desktop.preset = "original";
-    const p = old.desktop;
-    if (p && typeof p.seekFirst === "boolean") {
-      next.desktop.seekFirst = p.seekFirst;
-      if (p.mode === "docked" && (p.arrangement === "corner" && /^(top|bottom)-(left|right)$/.test(p.anchor || "") || p.arrangement === "column" && ["left", "right"].includes(p.anchor || "")))
-        next.desktop.preset = p.anchor;
-    }
-    if (typeof old.narrow?.seekFirst === "boolean")
-      next.narrow.seekFirst = old.narrow.seekFirst;
-    return next;
-  }
-  function layoutProfile(width) {
-    return width < 768 ? "narrow" : "desktop";
-  }
-  async function readLayout() {
-    let value;
-    if (typeof chrome !== "undefined" && chrome.storage?.local)
-      value = (await chrome.storage.local.get(LAYOUT_KEY))[LAYOUT_KEY];
-    else {
-      try {
-        value = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
-      } catch {
-        value = null;
-      }
-    }
-    return migrateLayout(value);
-  }
-  async function writeLayout(value) {
-    if (!isLayout(value))
-      throw new Error("Invalid layout");
-    if (typeof chrome !== "undefined" && chrome.storage?.local)
-      await chrome.storage.local.set({ [LAYOUT_KEY]: value });
-    else
-      localStorage.setItem(LAYOUT_KEY, JSON.stringify(value));
-  }
-  // src/shared/i18n/audience-features.json
-  var audience_features_default = {
-    pl: {
-      features: [
-        "Układ odtwarzacza",
-        "Pulpit",
-        "Wąski ekran",
-        "Automatyczny",
-        "Umieszczenie",
-        "Układ",
-        "Poziomy rząd",
-        "Poziomy stos",
-        "Kolumna pionowa",
-        "Kształt L",
-        "Najpierw pasek postępu",
-        "Strona koła",
-        "Lewy",
-        "Prawa",
-        "Zresetuj układ",
-        "Przeciągnij, aby uporządkować",
-        "Pełny dźwięk jest gotowy do pobrania",
-        "Powiadom, gdy pełny dźwięk będzie gotowy",
-        "Przypisywanie skrótów jest dostępne w przeglądarkach komputerowych.",
-        "Zresetuj prędkość do 1×",
-        "Zwiększ głośność",
-        "Zmniejsz głośność",
-        "Wycisz / wyłącz wyciszenie",
-        "U góry po lewej",
-        "Górny środek",
-        "U góry po prawej",
-        "Lewy środkowy",
-        "Prawy środek",
-        "Na dole po lewej",
-        "Dolny środek",
-        "Prawy dolny róg",
-        "Zapisano na tym urządzeniu",
-        "Zamień paski"
-      ],
-      dock: "Nad polem wiadomości",
-      seekCommands: [
-        "Przewiń wstecz",
-        "Przewiń do przodu"
-      ],
-      support: [
-        "Pomóż ukształtować ChatGPT Audio Controls",
-        "Masz pomysł? Podziel się sugestią lub zostaw szczerą recenzję, aby wesprzeć rozszerzenie.",
-        "Podziel się sugestią",
-        "Napisz recenzję"
-      ],
-      summary: "Sterowanie dźwiękiem ChatGPT: pauza, przewijanie, prędkość, głośność, pobieranie i skróty."
-    },
-    hu: {
-      features: [
-        "Játékos elrendezés",
-        "Asztali",
-        "Keskeny képernyő",
-        "Automatikus",
-        "Elhelyezés",
-        "Elrendezés",
-        "Vízszintes sor",
-        "Vízszintes halom",
-        "Függőleges oszlop",
-        "L alakú",
-        "Először keress tablettát",
-        "Kör oldala",
-        "Balra",
-        "Igaz",
-        "Elrendezés visszaállítása",
-        "Húzza az elrendezéshez",
-        "A teljes hanganyag letöltésre kész",
-        "Értesítés, ha a teljes hang készen áll",
-        "A parancsikon-hozzárendelés asztali böngészőkben elérhető.",
-        "Állítsa vissza a sebességet 1×-re",
-        "Hangerő növelése",
-        "Hangerő csökkentése",
-        "Némítás / némítás feloldása",
-        "Balra fent",
-        "Felső középső",
-        "Jobbra fent",
-        "Bal középen",
-        "Jobb középen",
-        "Balra lent",
-        "Alul középen",
-        "Jobbra lent",
-        "Mentve erre az eszközre",
-        "Cserélje ki a tablettákat"
-      ],
-      dock: "Zeneszerző dokkoló",
-      seekCommands: [
-        "Keress visszafelé",
-        "Keress előre"
-      ],
-      support: [
-        "Segítsen a ChatGPT Audio Controls kialakításában",
-        "Van valami ötleted? Ossza meg javaslatát, vagy írjon őszinte véleményt a bővítmény támogatása érdekében.",
-        "Ossza meg javaslatát",
-        "Írjon véleményt"
-      ],
-      summary: "ChatGPT hangvezérlők: szünet, keresés, sebesség, hangerő, letöltések és parancsikonok."
-    },
-    sv: {
-      features: [
-        "Spelarlayout",
-        "Skrivbord",
-        "Smal skärm",
-        "Automatisk",
-        "Placering",
-        "Arrangemang",
-        "Horisontell rad",
-        "Horisontell stack",
-        "Vertikal kolumn",
-        "L-form",
-        "Förloppsfältet först",
-        "Cirkelns sida",
-        "Vänster",
-        "Höger",
-        "Återställ layout",
-        "Dra för att ordna",
-        "Fullständigt ljud är redo att laddas ner",
-        "Meddela när fullt ljud är klart",
-        "Genvägstilldelning är tillgänglig i datorwebbläsare.",
-        "Återställ hastigheten till 1×",
-        "Öka volymen",
-        "Minska volymen",
-        "Stäng av / slå på ljudet",
-        "Överst till vänster",
-        "Översta mitten",
-        "Överst till höger",
-        "Vänster mitten",
-        "Höger mitten",
-        "Nederst till vänster",
-        "Nedre mitten",
-        "Nederst till höger",
-        "Sparad på den här enheten",
-        "Byt plats på fälten"
-      ],
-      dock: "Docka vid meddelandefältet",
-      seekCommands: [
-        "Spola bakåt",
-        "Spola framåt"
-      ],
-      support: [
-        "Hjälp till att forma ChatGPT Audio Controls",
-        "Har du en idé? Dela ett förslag eller lämna en ärlig recension för att stödja tillägget.",
-        "Dela ett förslag",
-        "Skriv en recension"
-      ],
-      summary: "ChatGPT ljudkontroller: pausa, spola, ändra hastighet och volym, ladda ner ljud och använd kortkommandon."
-    },
-    cs: {
-      features: [
-        "Rozložení přehrávače",
-        "Desktop",
-        "Úzká obrazovka",
-        "Automaticky",
-        "Umístění",
-        "Uspořádání",
-        "Vodorovná řada",
-        "Horizontální zásobník",
-        "Vertikální sloupec",
-        "tvar L",
-        "Nejprve vyhledejte pilulku",
-        "Kruhová strana",
-        "Vlevo",
-        "Správně",
-        "Obnovit rozložení",
-        "Uspořádejte přetažením",
-        "Kompletní zvuk je připraven ke stažení",
-        "Upozornit, až bude připraven celý zvuk",
-        "Přiřazení zkratky je k dispozici v prohlížečích na počítači.",
-        "Nastavte rychlost na 1×",
-        "Zvyšte hlasitost",
-        "Snížit hlasitost",
-        "Ztlumit / ztlumit",
-        "Vlevo nahoře",
-        "Horní střed",
-        "Vpravo nahoře",
-        "Levý střed",
-        "Pravý střed",
-        "Vlevo dole",
-        "Spodní střed",
-        "Vpravo dole",
-        "Uloženo v tomto zařízení",
-        "Vyměňte pilulky"
-      ],
-      dock: "Dok pro skladatele",
-      seekCommands: [
-        "Hledejte zpět",
-        "Hledejte dopředu"
-      ],
-      support: [
-        "Pomozte tvarovat ChatGPT Audio Controls",
-        "Máte nápad? Sdílejte návrh nebo zanechte upřímnou recenzi na podporu rozšíření.",
-        "Sdílejte návrh",
-        "Napište recenzi"
-      ],
-      summary: "Ovládání zvuku ChatGPT: pauza, hledání, rychlost, hlasitost, stahování a zkratky."
-    },
-    uk: {
-      features: [
-        "Схема програвача",
-        "Робочий стіл",
-        "Вузький екран",
-        "Автоматичний",
-        "Розміщення",
-        "Аранжування",
-        "Горизонтальний ряд",
-        "Горизонтальний стек",
-        "Вертикальний стовпець",
-        "L форма",
-        "Спочатку шукайте таблетку",
-        "Сторона кола",
-        "Ліворуч",
-        "правильно",
-        "Скинути макет",
-        "Перетягніть, щоб упорядкувати",
-        "Повний аудіофайл готовий для завантаження",
-        "Повідомити, коли буде готовий повний аудіофайл",
-        "Призначення ярликів доступне в настільних браузерах.",
-        "Скинути швидкість до 1×",
-        "Збільшити гучність",
-        "Зменшити гучність",
-        "Вимкнути / увімкнути звук",
-        "Вгорі ліворуч",
-        "Верхній центр",
-        "Вгорі справа",
-        "Ліворуч по центру",
-        "Правий центр",
-        "Внизу зліва",
-        "Нижній центр",
-        "Праворуч внизу",
-        "Збережено на цьому пристрої",
-        "Поміняти таблетки"
-      ],
-      dock: "Композитор док",
-      seekCommands: [
-        "Шукайте назад",
-        "Шукати вперед"
-      ],
-      support: [
-        "Допоможіть сформувати ChatGPT Audio Controls",
-        "Є ідея? Поділіться пропозицією або залиште чесний відгук, щоб підтримати розширення.",
-        "Поділіться пропозицією",
-        "Написати відгук"
-      ],
-      summary: "ChatGPT керування звуком: пауза, пошук, швидкість, гучність, завантаження та ярлики."
-    },
-    ca: {
-      features: [
-        "Disseny del jugador",
-        "Escriptori",
-        "Pantalla estreta",
-        "Automàtic",
-        "Col·locació",
-        "Arranjament",
-        "Fila horitzontal",
-        "Pila horitzontal",
-        "Columna vertical",
-        "Forma L",
-        "Busqueu primer la píndola",
-        "El costat del cercle",
-        "Esquerra",
-        "D'acord",
-        "Restableix el disseny",
-        "Arrossegueu per organitzar",
-        "L'àudio complet està llest per descarregar",
-        "Aviseu quan l'àudio complet estigui llest",
-        "L'assignació de dreceres està disponible als navegadors d'escriptori.",
-        "Restableix la velocitat a 1×",
-        "Augmentar el volum",
-        "Disminuir el volum",
-        "Silenciar / activar el silenci",
-        "A dalt a l'esquerra",
-        "Centre superior",
-        "A dalt a la dreta",
-        "Centre esquerre",
-        "Centre dret",
-        "A baix a l'esquerra",
-        "Centre inferior",
-        "A baix a la dreta",
-        "Desat en aquest dispositiu",
-        "Canvi de pastilles"
-      ],
-      dock: "Moll del compositor",
-      seekCommands: [
-        "Busca enrere",
-        "Busca endavant"
-      ],
-      support: [
-        "Ajuda a donar forma a ChatGPT Audio Controls",
-        "Tens una idea? Comparteix un suggeriment o deixa una revisió honesta per donar suport a l'extensió.",
-        "Comparteix un suggeriment",
-        "Escriu una ressenya"
-      ],
-      summary: "Controls d'àudio ChatGPT: pausa, cerca, velocitat, volum, descàrregues i dreceres."
-    },
-    el: {
-      features: [
-        "Διάταξη παίκτη",
-        "Επιτραπέζιος υπολογιστής",
-        "Στενή οθόνη",
-        "Αυτόματο",
-        "Τοποθέτηση",
-        "Τακτοποίηση",
-        "Οριζόντια σειρά",
-        "Οριζόντια στοίβα",
-        "Κάθετη στήλη",
-        "σχήμα L",
-        "Αναζητήστε πρώτα χάπι",
-        "Κυκλική πλευρά",
-        "Αριστερά",
-        "Σωστά",
-        "Επαναφορά διάταξης",
-        "Σύρετε για να τακτοποιήσετε",
-        "Ο πλήρης ήχος είναι έτοιμος για λήψη",
-        "Ειδοποιήστε όταν ο πλήρης ήχος είναι έτοιμος",
-        "Η εκχώρηση συντομεύσεων είναι διαθέσιμη σε προγράμματα περιήγησης επιτραπέζιου υπολογιστή.",
-        "Επαναφέρετε την ταχύτητα στο 1×",
-        "Αυξήστε την ένταση",
-        "Μειώστε την ένταση",
-        "Σίγαση / κατάργηση σίγασης",
-        "Επάνω αριστερά",
-        "Κορυφαίο κέντρο",
-        "Πάνω δεξιά",
-        "Αριστερό κέντρο",
-        "Δεξί κέντρο",
-        "Κάτω αριστερά",
-        "Κάτω κέντρο",
-        "Κάτω δεξιά",
-        "Αποθηκεύτηκε σε αυτήν τη συσκευή",
-        "Ανταλλάξτε χάπια"
-      ],
-      dock: "Αποβάθρα συνθέτη",
-      seekCommands: [
-        "Αναζητήστε προς τα πίσω",
-        "Αναζητήστε μπροστά"
-      ],
-      support: [
-        "Βοηθήστε το σχήμα ChatGPT Audio Controls",
-        "Έχετε μια ιδέα; Μοιραστείτε μια πρόταση ή αφήστε μια ειλικρινή κριτική για να υποστηρίξετε την επέκταση.",
-        "Μοιραστείτε μια πρόταση",
-        "Γράψτε μια κριτική"
-      ],
-      summary: "ChatGPT χειριστήρια ήχου: παύση, αναζήτηση, ταχύτητα, ένταση, λήψεις και συντομεύσεις."
-    },
-    ro: {
-      features: [
-        "Aspectul playerului",
-        "Desktop",
-        "Ecran îngust",
-        "Automat",
-        "Plasarea",
-        "Aranjament",
-        "Rând orizontal",
-        "Stivă orizontală",
-        "Coloana verticală",
-        "Forma L",
-        "Bara de progres prima",
-        "Partea cercului",
-        "Stânga",
-        "Dreapta",
-        "Resetați aspectul",
-        "Trageți pentru a aranja",
-        "Audio complet este gata de descărcat",
-        "Notificați când audio complet este gata",
-        "Atribuirea comenzilor rapide este disponibilă pe browserele desktop.",
-        "Resetați viteza la 1×",
-        "Măriți volumul",
-        "Scade volumul",
-        "Dezactivați / activați sunetul",
-        "Sus stânga",
-        "Centru de sus",
-        "Dreapta sus",
-        "Centru stânga",
-        "Centru dreapta",
-        "Stânga jos",
-        "Centru jos",
-        "Dreapta jos",
-        "Salvat pe acest dispozitiv",
-        "Schimbați ordinea barelor"
-      ],
-      dock: "Andocat la câmpul de mesaj",
-      seekCommands: [
-        "Derulați înapoi",
-        "Derulați înainte"
-      ],
-      support: [
-        "Ajutați să modelați ChatGPT Audio Controls",
-        "Ai o idee? Trimiteți o sugestie sau lăsați o recenzie sinceră pentru a sprijini extensia.",
-        "Distribuiți o sugestie",
-        "Scrie o recenzie"
-      ],
-      summary: "Comenzi audio ChatGPT: pauză, derulare, viteză, volum, descărcări și comenzi rapide."
-    },
-    nb: {
-      features: [
-        "Spilleroppsett",
-        "Skrivebord",
-        "Smal skjerm",
-        "Automatisk",
-        "Plassering",
-        "Arrangement",
-        "Horisontal rad",
-        "Horisontal stabel",
-        "Vertikal søyle",
-        "L-form",
-        "Søk pille først",
-        "Sirkelsiden",
-        "venstre",
-        "Høyre",
-        "Tilbakestill layout",
-        "Dra for å arrangere",
-        "Full lyd er klar til nedlasting",
-        "Gi beskjed når full lyd er klar",
-        "Snarveisoppgave er tilgjengelig i nettlesere på datamaskiner.",
-        "Tilbakestill hastigheten til 1×",
-        "Øk volumet",
-        "Reduser volumet",
-        "Slå av/på",
-        "Øverst til venstre",
-        "Øverst i midten",
-        "Øverst til høyre",
-        "Venstre sentrum",
-        "Høyre sentrum",
-        "Nederst til venstre",
-        "Nederst i midten",
-        "Nederst til høyre",
-        "Lagret på denne enheten",
-        "Bytt piller"
-      ],
-      dock: "Komponistdokk",
-      seekCommands: [
-        "Søk bakover",
-        "Søk fremover"
-      ],
-      support: [
-        "Hjelp til å forme ChatGPT Audio Controls",
-        "Har du en idé? Del et forslag eller legg igjen en ærlig anmeldelse for å støtte utvidelsen.",
-        "Del et forslag",
-        "Skriv en anmeldelse"
-      ],
-      summary: "ChatGPT lydkontroller: pause, søk, hastighet, volum, nedlastinger og snarveier."
-    }
-  };
-  // src/shared/i18n/chatgpt-features.json
-  var chatgpt_features_default = {
-    am: {
-      features: [
-        "የተጫዋች አቀማመጥ",
-        "ዴስክቶፕ",
-        "ጠባብ ማያ",
-        "ራስ-ሰር",
-        "አቀማመጥ",
-        "ዝግጅት",
-        "አግድም ረድፍ",
-        "አግድም ቁልል",
-        "ቋሚ አምድ",
-        "L ቅርጽ",
-        "መጀመሪያ የመልሶ ማጫወት ሂደት አሞሌን አሳይ",
-        "የክበብ ጎን",
-        "ግራ",
-        "ትክክል",
-        "አቀማመጥን ዳግም አስጀምር",
-        "ለመደርደር ይጎትቱ",
-        "ሙሉ ኦዲዮ ለመውረድ ዝግጁ ነው።",
-        "ሙሉ ኦዲዮ ሲዘጋጅ አሳውቅ",
-        "አቋራጭ ምደባ በዴስክቶፕ አሳሾች ላይ ይገኛል።",
-        "ፍጥነትን ወደ 1× ዳግም አስጀምር",
-        "የድምጽ መጠን ይጨምሩ",
-        "የድምጽ መጠን ቀንስ",
-        "ድምጸ-ከል አድርግ / አንሳ",
-        "ከላይ በግራ በኩል",
-        "ከፍተኛ ማዕከል",
-        "ከላይ በቀኝ በኩል",
-        "የግራ መሃል",
-        "የቀኝ ማእከል",
-        "ከታች ግራ",
-        "የታችኛው ማዕከል",
-        "ከታች በቀኝ በኩል",
-        "በዚህ መሳሪያ ላይ ተቀምጧል",
-        "የመልሶ ማጫወት እና የሂደት አሞሌዎችን ይቀይሩ"
-      ],
-      dock: "የሙዚቃ አቀናባሪ መትከያ",
-      seekCommands: [
-        "ወደ ኋላ ፈልጉ",
-        "ወደፊት ፈልጉ"
-      ],
-      support: [
-        "እገዛ ChatGPT Audio Controls",
-        "ሀሳብ አለህ? ቅጥያውን ለመደገፍ ሀሳብ ያጋሩ ወይም ሐቀኛ ግምገማ ይተዉ።",
-        "አስተያየት አጋራ",
-        "ግምገማ ይጻፉ"
-      ]
-    },
-    bg: {
-      features: [
-        "Оформление на играча",
-        "Работен плот",
-        "Тесен екран",
-        "Автоматично",
-        "Поставяне",
-        "Подреждане",
-        "Хоризонтален ред",
-        "Хоризонтален стек",
-        "Вертикална колона",
-        "L форма",
-        "Първо покажете лентата за прогрес на възпроизвеждането",
-        "Окръжна страна",
-        "Вляво",
-        "Добре",
-        "Нулиране на оформлението",
-        "Плъзнете, за да подредите",
-        "Пълното аудио е готово за изтегляне",
-        "Известяване, когато пълното аудио е готово",
-        "Присвояването на пряк път е налично в настолни браузъри.",
-        "Нулирайте скоростта на 1×",
-        "Увеличете силата на звука",
-        "Намалете силата на звука",
-        "Изключване / включване на звука",
-        "Горе вляво",
-        "Горен център",
-        "Горе вдясно",
-        "Ляв център",
-        "Десен център",
-        "Долу вляво",
-        "Долен център",
-        "Долу вдясно",
-        "Запазено на това устройство",
-        "Разменете лентите за възпроизвеждане и прогрес"
-      ],
-      dock: "Докинг станция за композитори",
-      seekCommands: [
-        "Търсене назад",
-        "Търсене напред"
-      ],
-      support: [
-        "Помощ за оформяне на ChatGPT Audio Controls",
-        "Имате идея? Споделете предложение или оставете честен преглед, за да подкрепите разширението.",
-        "Споделете предложение",
-        "Напишете отзив"
-      ]
-    },
-    bs: {
-      features: [
-        "Raspored igrača",
-        "Desktop",
-        "Uski ekran",
-        "Automatski",
-        "Položaj",
-        "Aranžman",
-        "Horizontalni red",
-        "Horizontalni stog",
-        "Vertikalni stupac",
-        "L oblik",
-        "Prvo pokažite traku toka reprodukcije",
-        "Kružna strana",
-        "Lijevo",
-        "U redu",
-        "Resetuj raspored",
-        "Prevucite da biste uredili",
-        "Cijeli audio je spreman za preuzimanje",
-        "Obavijesti kada je cijeli zvuk spreman",
-        "Dodjela prečica je dostupna na desktop pretraživačima.",
-        "Vratite brzinu na 1×",
-        "Povećajte jačinu zvuka",
-        "Smanjite jačinu zvuka",
-        "Isključi/uključi zvuk",
-        "Gore lijevo",
-        "Top centar",
-        "Gore desno",
-        "Lijevi centar",
-        "Desni centar",
-        "Dolje lijevo",
-        "Donji centar",
-        "Dolje desno",
-        "Sačuvano na ovom uređaju",
-        "Zamijenite trake za reprodukciju i napredak"
-      ],
-      dock: "Dock za kompozitor",
-      seekCommands: [
-        "Traži unazad",
-        "Traži naprijed"
-      ],
-      support: [
-        "Pomoćni oblik ChatGPT Audio Controls",
-        "Imate ideju? Podijelite prijedlog ili ostavite iskrenu recenziju kako biste podržali proširenje.",
-        "Podijelite prijedlog",
-        "Napišite recenziju"
-      ]
-    },
-    da: {
-      features: [
-        "Spillerlayout",
-        "Desktop",
-        "Smal skærm",
-        "Automatisk",
-        "Placering",
-        "Arrangement",
-        "Vandret række",
-        "Vandret stak",
-        "Lodret søjle",
-        "L-form",
-        "Vis først afspilningsstatuslinjen",
-        "Cirkelside",
-        "Venstre",
-        "Rigtigt",
-        "Nulstil layout",
-        "Træk for at arrangere",
-        "Fuld lyd er klar til download",
-        "Giv besked, når fuld lyd er klar",
-        "Genvejstildeling er tilgængelig på desktopbrowsere.",
-        "Nulstil hastigheden til 1×",
-        "Øg lydstyrken",
-        "Sænk lydstyrken",
-        "Slå lyden fra/til",
-        "Øverst til venstre",
-        "Øverst i midten",
-        "Øverst til højre",
-        "Venstre i midten",
-        "Højre i midten",
-        "Nederst til venstre",
-        "Nederst i midten",
-        "Nederst til højre",
-        "Gemt på denne enhed",
-        "Skift afspilnings- og statusbjælker"
-      ],
-      dock: "Komponistdok",
-      seekCommands: [
-        "Søg baglæns",
-        "Søg frem"
-      ],
-      support: [
-        "Hjælp med at forme ChatGPT Audio Controls",
-        "Har du en idé? Del et forslag eller giv en ærlig anmeldelse for at støtte udvidelsen.",
-        "Del et forslag",
-        "Skriv en anmeldelse"
-      ]
-    },
-    et: {
-      features: [
-        "Mängija paigutus",
-        "Töölaud",
-        "Kitsas ekraan",
-        "Automaatne",
-        "Paigutus",
-        "Paigutus",
-        "Horisontaalne rida",
-        "Horisontaalne virn",
-        "Vertikaalne veerg",
-        "L-kujuline",
-        "Esmalt kuvage taasesituse edenemisriba",
-        "Ringi külg",
-        "Vasak",
-        "Õige",
-        "Lähtesta paigutus",
-        "Lohistage korrastamiseks",
-        "Täielik heli on allalaadimiseks valmis",
-        "Teavita, kui täielik heli on valmis",
-        "Otsetee määramine on saadaval lauaarvuti brauserites.",
-        "Lähtestage kiirus väärtusele 1×",
-        "Suurendage helitugevust",
-        "Vähendage helitugevust",
-        "Vaigista / lülita sisse",
-        "Üleval vasakul",
-        "Ülemine keskel",
-        "Üleval paremal",
-        "Vasak keskel",
-        "Parem keskel",
-        "All vasakul",
-        "Alumine keskel",
-        "All paremal",
-        "Sellesse seadmesse salvestatud",
-        "Vahetage taasesituse ja edenemise ribad"
-      ],
-      dock: "Helilooja dokk",
-      seekCommands: [
-        "Otsige tagasi",
-        "Otsige edasi"
-      ],
-      support: [
-        "Aidake kujundada ChatGPT Audio Controls",
-        "Kas teil on idee? Laienduse toetamiseks jagage soovitust või jätke aus ülevaade.",
-        "Jagage soovitust",
-        "Kirjutage ülevaade"
-      ]
-    },
-    fil: {
-      features: [
-        "Layout ng player",
-        "Desktop",
-        "Makitid na screen",
-        "Awtomatiko",
-        "Paglalagay",
-        "Kaayusan",
-        "Pahalang na hilera",
-        "Pahalang na stack",
-        "Patayong column",
-        "L na hugis",
-        "Ipakita muna ang progress bar ng playback",
-        "Bilog sa gilid",
-        "Kaliwa",
-        "Tama",
-        "I-reset ang layout",
-        "I-drag para ayusin",
-        "Handa nang i-download ang buong audio",
-        "Abisuhan kapag handa na ang buong audio",
-        "Ang pagtatalaga ng shortcut ay available sa mga desktop browser.",
-        "I-reset ang bilis sa 1×",
-        "Dagdagan ang volume ng audio",
-        "Bawasan ang volume ng audio",
-        "I-mute / i-unmute",
-        "Kaliwa sa itaas",
-        "Nangungunang gitna",
-        "Kanan sa itaas",
-        "Kaliwa sa gitna",
-        "Kanang gitna",
-        "Kaliwa sa ibaba",
-        "Gitnang ibaba",
-        "Ibaba sa kanan",
-        "Naka-save sa device na ito",
-        "Palitan ang playback at progress bar"
-      ],
-      dock: "Dock ng kompositor",
-      seekCommands: [
-        "Humanap sa likod",
-        "Humanap"
-      ],
-      support: [
-        "Tumulong sa paghubog ng ChatGPT Audio Controls",
-        "May ideya? Magbahagi ng mungkahi o mag-iwan ng matapat na pagsusuri upang suportahan ang extension.",
-        "Magbahagi ng mungkahi",
-        "Sumulat ng review"
-      ]
-    },
-    fi: {
-      features: [
-        "Soittimen asettelu",
-        "Työpöytä",
-        "Kapea näyttö",
-        "Automaattinen",
-        "Sijoitus",
-        "Järjestely",
-        "Vaakasuora rivi",
-        "Vaakasuora pino",
-        "Pystypylväs",
-        "L-muoto",
-        "Näytä ensin toiston edistymispalkki",
-        "Ympyrän puoli",
-        "Vasen",
-        "Oikein",
-        "Palauta asettelu",
-        "Järjestä vetämällä",
-        "Koko ääni on valmis ladattavaksi",
-        "Ilmoita, kun täysi ääni on valmis",
-        "Pikakuvakemääritys on saatavilla työpöytäselaimissa.",
-        "Palauta nopeus arvoon 1×",
-        "Lisää äänenvoimakkuutta",
-        "Vähennä äänenvoimakkuutta",
-        "Mykistä / poista mykistys",
-        "Vasen yläkulma",
-        "Ylhäällä keskellä",
-        "Oikea yläkulma",
-        "Vasen keskellä",
-        "Oikea keskellä",
-        "Alhaalla vasen",
-        "Alhaalla keskellä",
-        "Alhaalla oikealla",
-        "Tallennettu tälle laitteelle",
-        "Vaihda toisto- ja edistymispalkkia"
-      ],
-      dock: "Säveltäjätelakka",
-      seekCommands: [
-        "Etsi taaksepäin",
-        "Etsi eteenpäin"
-      ],
-      support: [
-        "Auta muotoilemaan ChatGPT Audio Controls",
-        "Onko sinulla idea? Jaa ehdotus tai jätä rehellinen arvostelu tukeaksesi laajennusta.",
-        "Jaa ehdotus",
-        "Kirjoita arvostelu"
-      ]
-    },
-    gu: {
-      features: [
-        "પ્લેયર લેઆઉટ",
-        "ડેસ્કટોપ",
-        "સાંકડી સ્ક્રીન",
-        "આપોઆપ",
-        "પ્લેસમેન્ટ",
-        "વ્યવસ્થા",
-        "આડી પંક્તિ",
-        "આડું સ્ટેક",
-        "વર્ટિકલ કૉલમ",
-        "એલ આકાર",
-        "પહેલા પ્લેબેક પ્રોગ્રેસ બાર બતાવો",
-        "વર્તુળ બાજુ",
-        "બાકી",
-        "અધિકાર",
-        "લેઆઉટ રીસેટ કરો",
-        "ગોઠવવા માટે ખેંચો",
-        "સંપૂર્ણ ઓડિયો ડાઉનલોડ કરવા માટે તૈયાર છે",
-        "જ્યારે સંપૂર્ણ ઑડિયો તૈયાર હોય ત્યારે સૂચિત કરો",
-        "શોર્ટકટ અસાઇનમેન્ટ ડેસ્કટોપ બ્રાઉઝર પર ઉપલબ્ધ છે.",
-        "ઝડપને 1× પર રીસેટ કરો",
-        "ઓડિયો વોલ્યુમ વધારો",
-        "ઓડિયો વોલ્યુમ ઘટાડો",
-        "મ્યૂટ/અનમ્યૂટ કરો",
-        "ઉપર ડાબે",
-        "ટોચનું કેન્દ્ર",
-        "ઉપર જમણે",
-        "ડાબી કેન્દ્ર",
-        "જમણું કેન્દ્ર",
-        "નીચે ડાબે",
-        "બોટમ સેન્ટર",
-        "નીચે જમણે",
-        "આ ઉપકરણ પર સાચવેલ",
-        "પ્લેબેક અને પ્રોગ્રેસ બારને સ્વેપ કરો"
-      ],
-      dock: "સંગીતકાર ડોક",
-      seekCommands: [
-        "પાછળની તરફ શોધો",
-        "આગળ શોધો"
-      ],
-      support: [
-        "ChatGPT Audio Controls આકારમાં મદદ કરો",
-        "કોઈ વિચાર છે? એક્સ્ટેંશનને સમર્થન આપવા માટે સૂચન શેર કરો અથવા પ્રમાણિક સમીક્ષા મૂકો.",
-        "સૂચન શેર કરો",
-        "સમીક્ષા લખો"
-      ]
-    },
-    hr: {
-      features: [
-        "Raspored igrača",
-        "Radna površina",
-        "Uzak ekran",
-        "Automatski",
-        "Smještaj",
-        "Aranžman",
-        "Vodoravni red",
-        "Horizontalni niz",
-        "Okomiti stupac",
-        "L oblik",
-        "Prvo prikažite traku napretka reprodukcije",
-        "Kružna strana",
-        "Lijevo",
-        "Točno",
-        "Poništi izgled",
-        "Povucite za raspored",
-        "Cijeli audio je spreman za preuzimanje",
-        "Obavijesti kada cijeli zvuk bude spreman",
-        "Dodjeljivanje prečaca dostupno je u preglednicima stolnih računala.",
-        "Ponovno postavite brzinu na 1×",
-        "Povećajte glasnoću zvuka",
-        "Smanjite glasnoću zvuka",
-        "Isključi/uključi zvuk",
-        "Gore lijevo",
-        "Gornji centar",
-        "Gore desno",
-        "Lijevi centar",
-        "Desni centar",
-        "Dolje lijevo",
-        "Donji centar",
-        "Dolje desno",
-        "Spremljeno na ovaj uređaj",
-        "Zamijenite trake reprodukcije i napretka"
-      ],
-      dock: "Skladatelj dok",
-      seekCommands: [
-        "Traži unatrag",
-        "Traži naprijed"
-      ],
-      support: [
-        "Pomozite oblikovati ChatGPT Audio Controls",
-        "Imate ideju? Podijelite prijedlog ili ostavite iskrenu recenziju kako biste podržali proširenje.",
-        "Podijelite prijedlog",
-        "Napišite recenziju"
-      ]
-    },
-    hy: {
-      features: [
-        "Խաղացողի դասավորություն",
-        "Սեղան",
-        "Նեղ էկրան",
-        "Ավտոմատ",
-        "Տեղադրում",
-        "Պայմանավորվածություն",
-        "Հորիզոնական շարք",
-        "Հորիզոնական բուրգ",
-        "Ուղղահայաց սյունակ",
-        "L ձև",
-        "Սկզբում ցուցադրեք նվագարկման առաջընթացի գոտին",
-        "Շրջանակի կողմը",
-        "Ձախ",
-        "Ճիշտ է",
-        "Վերականգնել դասավորությունը",
-        "Քաշեք՝ դասավորելու համար",
-        "Ամբողջ ձայնը պատրաստ է ներբեռնման",
-        "Տեղեկացրեք, երբ ամբողջական աուդիոն պատրաստ լինի",
-        "Դյուրանցումների նշանակումը հասանելի է աշխատասեղանի բրաուզերներում:",
-        "Վերականգնել արագությունը 1×",
-        "Բարձրացնել ձայնի ծավալը",
-        "Նվազեցնել ձայնի ծավալը",
-        "Խլացնել / միացնել",
-        "Վերևի ձախ",
-        "Վերին կենտրոն",
-        "Վերևի աջ",
-        "Ձախ կենտրոն",
-        "Աջ կենտրոն",
-        "Ներքևի ձախ",
-        "Ներքևի կենտրոն",
-        "Ներքևում աջ",
-        "Պահված է այս սարքում",
-        "Փոխեք նվագարկման և առաջընթացի գծերը"
-      ],
-      dock: "Կոմպոզիտորական նավահանգիստ",
-      seekCommands: [
-        "Փնտրեք հետընթաց",
-        "Փնտրեք առաջ"
-      ],
-      support: [
-        "Օգնեք ձևավորել ChatGPT Audio Controls",
-        "Գաղափար ունե՞ք: Կիսվեք առաջարկով կամ թողեք անկեղծ ակնարկ՝ ընդլայնմանն աջակցելու համար:",
-        "Կիսվեք առաջարկով",
-        "Գրեք կարծիք"
-      ]
-    },
-    is: {
-      features: [
-        "Skipulag leikmanna",
-        "Skrifborð",
-        "Þröngur skjár",
-        "Sjálfskiptur",
-        "Staðsetning",
-        "Fyrirkomulag",
-        "Lárétt röð",
-        "Láréttur stafli",
-        "Lóðréttur dálkur",
-        "L lögun",
-        "Sýndu framvindustikuna fyrir spilun fyrst",
-        "Hringhlið",
-        "Vinstri",
-        "Rétt",
-        "Endurstilla skipulag",
-        "Dragðu til að raða",
-        "Allt hljóð er tilbúið til niðurhals",
-        "Látið vita þegar fullt hljóð er tilbúið",
-        "Flýtileiðaúthlutun er fáanleg í tölvuvöfrum.",
-        "Endurstilla hraða í 1×",
-        "Auka hljóðstyrk",
-        "Minnka hljóðstyrk",
-        "Þagga / slökkva á",
-        "Efst til vinstri",
-        "Efst í miðju",
-        "Efst til hægri",
-        "Vinstri fyrir miðju",
-        "Hægri miðju",
-        "Neðst til vinstri",
-        "Neðst fyrir miðju",
-        "Neðst til hægri",
-        "Vistað á þessu tæki",
-        "Skiptu um spilunar- og framvindustikur"
-      ],
-      dock: "Tónskáldabryggja",
-      seekCommands: [
-        "Leitaðu afturábak",
-        "Leitaðu áfram"
-      ],
-      support: [
-        "Hjálpaðu til við að móta ChatGPT Audio Controls",
-        "Hefurðu hugmynd? Deildu tillögu eða skildu eftir heiðarlega umsögn til að styðja viðbygginguna.",
-        "Deildu tillögu",
-        "Skrifaðu umsögn"
-      ]
-    },
-    ka: {
-      features: [
-        "მოთამაშის განლაგება",
-        "სამუშაო მაგიდა",
-        "ვიწრო ეკრანი",
-        "ავტომატური",
-        "განთავსება",
-        "მოწყობა",
-        "ჰორიზონტალური მწკრივი",
-        "ჰორიზონტალური დასტა",
-        "ვერტიკალური სვეტი",
-        "L ფორმა",
-        "ჯერ აჩვენეთ დაკვრის პროგრესის ზოლი",
-        "წრის მხარე",
-        "მარცხნივ",
-        "მართალია",
-        "განლაგების გადატვირთვა",
-        "გადაათრიეთ მოსაწყობად",
-        "სრული აუდიო მზადაა ჩამოსატვირთად",
-        "შეატყობინეთ, როცა სრული აუდიო მზად იქნება",
-        "მალსახმობების მინიჭება ხელმისაწვდომია დესკტოპის ბრაუზერებზე.",
-        "გადააყენეთ სიჩქარე 1×",
-        "აუდიოს ხმის გაზრდა",
-        "აუდიოს ხმის შემცირება",
-        "დადუმება / გამორთვა",
-        "ზედა მარცხენა",
-        "ზედა ცენტრი",
-        "ზედა მარჯვნივ",
-        "მარცხენა ცენტრი",
-        "მარჯვენა ცენტრი",
-        "ქვედა მარცხნივ",
-        "ქვედა ცენტრი",
-        "ქვემოდან მარჯვნივ",
-        "შენახულია ამ მოწყობილობაზე",
-        "შეცვალეთ დაკვრის და პროგრესის ზოლები"
-      ],
-      dock: "კომპოზიტორის დოკი",
-      seekCommands: [
-        "ეძებეთ უკან",
-        "ისწრაფე წინ"
-      ],
-      support: [
-        "დაეხმარეთ ფორმას ChatGPT Audio Controls",
-        "გაქვთ იდეა? გააზიარეთ წინადადება ან დატოვეთ გულწრფელი მიმოხილვა გაფართოების მხარდასაჭერად.",
-        "გააზიარეთ წინადადება",
-        "დაწერეთ მიმოხილვა"
-      ]
-    },
-    kk: {
-      features: [
-        "Ойыншының орналасуы",
-        "Жұмыс үстелі",
-        "Тар экран",
-        "Автоматты",
-        "Орналастыру",
-        "Аранжировка",
-        "Көлденең жол",
-        "Көлденең стек",
-        "Тік баған",
-        "L пішіні",
-        "Алдымен ойнату барысы жолағын көрсетіңіз",
-        "Шеңбер жағы",
-        "Сол жақ",
-        "Дұрыс",
-        "Орналасуды қалпына келтіру",
-        "Реттеу үшін сүйреңіз",
-        "Толық аудио жүктеп алуға дайын",
-        "Толық дыбыс дайын болғанда хабарлаңыз",
-        "Таңбаша тағайындау жұмыс үстелі браузерлерінде қолжетімді.",
-        "Жылдамдықты 1× қалпына келтіріңіз",
-        "Аудио дыбыс деңгейін арттырыңыз",
-        "Аудио дыбыс деңгейін төмендетіңіз",
-        "Дыбысты өшіру / қосу",
-        "Жоғарғы сол жақ",
-        "Жоғарғы орталық",
-        "Жоғарғы оң жақ",
-        "Сол жақ орталық",
-        "Оң жақ орталық",
-        "Төменгі сол жақта",
-        "Төменгі орталық",
-        "Төменгі оң жақта",
-        "Осы құрылғыда сақталған",
-        "Ойнату және орындалу жолақтарын ауыстырыңыз"
-      ],
-      dock: "Композитор док",
-      seekCommands: [
-        "Артқа ұмтылу",
-        "Алға ұмтылыңыз"
-      ],
-      support: [
-        "ChatGPT Audio Controls пішініне анықтама беріңіз",
-        "Ойыңыз бар ма? Кеңейтімді қолдау үшін ұсыныспен бөлісіңіз немесе шынайы пікір қалдырыңыз.",
-        "Ұсынысты бөлісіңіз",
-        "Пікір жазу"
-      ]
-    },
-    kn: {
-      features: [
-        "ಆಟಗಾರರ ವಿನ್ಯಾಸ",
-        "ಡೆಸ್ಕ್‌ಟಾಪ್",
-        "ಕಿರಿದಾದ ಪರದೆ",
-        "ಸ್ವಯಂಚಾಲಿತ",
-        "ನಿಯೋಜನೆ",
-        "ವ್ಯವಸ್ಥೆ",
-        "ಅಡ್ಡ ಸಾಲು",
-        "ಸಮತಲ ಸ್ಟಾಕ್",
-        "ಲಂಬ ಕಾಲಮ್",
-        "ಎಲ್ ಆಕಾರ",
-        "ಪ್ಲೇಬ್ಯಾಕ್ ಪ್ರಗತಿ ಪಟ್ಟಿಯನ್ನು ಮೊದಲು ತೋರಿಸಿ",
-        "ಸರ್ಕಲ್ ಸೈಡ್",
-        "ಎಡಕ್ಕೆ",
-        "ಸರಿ",
-        "ಲೇಔಟ್ ಅನ್ನು ಮರುಹೊಂದಿಸಿ",
-        "ವ್ಯವಸ್ಥೆ ಮಾಡಲು ಎಳೆಯಿರಿ",
-        "ಪೂರ್ಣ ಆಡಿಯೋ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸಿದ್ಧವಾಗಿದೆ",
-        "ಪೂರ್ಣ ಆಡಿಯೋ ಸಿದ್ಧವಾದಾಗ ಸೂಚಿಸಿ",
-        "ಶಾರ್ಟ್‌ಕಟ್ ನಿಯೋಜನೆಯು ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ರೌಸರ್‌ಗಳಲ್ಲಿ ಲಭ್ಯವಿದೆ.",
-        "1× ಗೆ ವೇಗವನ್ನು ಮರುಹೊಂದಿಸಿ",
-        "ಆಡಿಯೋ ವಾಲ್ಯೂಮ್ ಹೆಚ್ಚಿಸಿ",
-        "ಆಡಿಯೋ ವಾಲ್ಯೂಮ್ ಅನ್ನು ಕಡಿಮೆ ಮಾಡಿ",
-        "ಮ್ಯೂಟ್ / ಅನ್‌ಮ್ಯೂಟ್",
-        "ಮೇಲಿನ ಎಡ",
-        "ಉನ್ನತ ಕೇಂದ್ರ",
-        "ಮೇಲಿನ ಬಲ",
-        "ಎಡ ಕೇಂದ್ರ",
-        "ಬಲ ಕೇಂದ್ರ",
-        "ಕೆಳಗೆ ಎಡ",
-        "ಕೆಳಭಾಗದ ಕೇಂದ್ರ",
-        "ಕೆಳಗಿನ ಬಲ",
-        "ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
-        "ಪ್ಲೇಬ್ಯಾಕ್ ಮತ್ತು ಪ್ರೋಗ್ರೆಸ್ ಬಾರ್‌ಗಳನ್ನು ಬದಲಾಯಿಸಿ"
-      ],
-      dock: "ಸಂಯೋಜಕ ಡಾಕ್",
-      seekCommands: [
-        "ಹಿಂದಕ್ಕೆ ಹುಡುಕು",
-        "ಸೀಕ್ ಫಾರ್ವರ್ಡ್"
-      ],
-      support: [
-        "ChatGPT Audio Controls ಆಕಾರಕ್ಕೆ ಸಹಾಯ ಮಾಡಿ",
-        "ಕಲ್ಪನೆ ಇದೆಯೇ? ವಿಸ್ತರಣೆಯನ್ನು ಬೆಂಬಲಿಸಲು ಸಲಹೆಯನ್ನು ಹಂಚಿಕೊಳ್ಳಿ ಅಥವಾ ಪ್ರಾಮಾಣಿಕ ವಿಮರ್ಶೆಯನ್ನು ಬಿಡಿ.",
-        "ಸಲಹೆಯನ್ನು ಹಂಚಿಕೊಳ್ಳಿ",
-        "ವಿಮರ್ಶೆಯನ್ನು ಬರೆಯಿರಿ"
-      ]
-    },
-    lt: {
-      features: [
-        "Grotuvo išdėstymas",
-        "Darbalaukis",
-        "Siauras ekranas",
-        "Automatinis",
-        "Įdėjimas",
-        "Išdėstymas",
-        "Horizontali eilutė",
-        "Horizontali krūva",
-        "Vertikali stulpelis",
-        "L formos",
-        "Pirmiausia parodykite atkūrimo eigos juostą",
-        "Apskritimo pusė",
-        "Kairė",
-        "Teisingai",
-        "Iš naujo nustatyti išdėstymą",
-        "Vilkite, kad sutvarkytumėte",
-        "Visas garso įrašas paruoštas atsisiųsti",
-        "Pranešti, kai bus paruoštas visas garsas",
-        "Sparčiųjų klavišų priskyrimas galimas stalinių kompiuterių naršyklėse.",
-        "Iš naujo nustatykite greitį į 1×",
-        "Padidinkite garso garsumą",
-        "Sumažinti garso garsumą",
-        "Nutildyti / įjungti garsą",
-        "Viršuje kairėje",
-        "Viršutinis centras",
-        "Viršuje dešinėje",
-        "Kairysis centras",
-        "Dešinysis centras",
-        "Apačioje kairėje",
-        "Apatinis centras",
-        "Apačioje dešinėje",
-        "Išsaugota šiame įrenginyje",
-        "Sukeiskite atkūrimo ir eigos juostas"
-      ],
-      dock: "Kompozitoriaus dokas",
-      seekCommands: [
-        "Ieškokite atgal",
-        "Ieškokite pirmyn"
-      ],
-      support: [
-        "Padėkite formuoti ChatGPT Audio Controls",
-        "Turite idėją? Pasidalykite pasiūlymu arba palikite sąžiningą atsiliepimą, kad palaikytumėte plėtinį.",
-        "Pasidalykite pasiūlymu",
-        "Parašykite atsiliepimą"
-      ]
-    },
-    lv: {
-      features: [
-        "Spēlētāja izkārtojums",
-        "Darbvirsma",
-        "Šaurs ekrāns",
-        "Automātiski",
-        "Izvietojums",
-        "Sakārtojums",
-        "Horizontālā rinda",
-        "Horizontāla kaudze",
-        "Vertikālā kolonna",
-        "L forma",
-        "Vispirms parādiet atskaņošanas progresa joslu",
-        "Apļa puse",
-        "Pa kreisi",
-        "Pareizi",
-        "Atiestatīt izkārtojumu",
-        "Velciet, lai sakārtotu",
-        "Pilns audio ir gatavs lejupielādei",
-        "Paziņot, kad pilns audio ir gatavs",
-        "Īsceļu piešķiršana ir pieejama galddatoru pārlūkprogrammās.",
-        "Atiestatiet ātrumu uz 1×",
-        "Palieliniet audio skaļumu",
-        "Samaziniet audio skaļumu",
-        "Izslēgt/ieslēgt skaņu",
-        "Augšā pa kreisi",
-        "Augšējais centrs",
-        "Augšējā labajā stūrī",
-        "Kreisais centrs",
-        "Labajā centrā",
-        "Apakšā pa kreisi",
-        "Apakšējais centrs",
-        "Apakšā pa labi",
-        "Saglabāts šajā ierīcē",
-        "Mainiet atskaņošanas un progresa joslas"
-      ],
-      dock: "Komponista doks",
-      seekCommands: [
-        "Meklējiet atpakaļ",
-        "Meklējiet uz priekšu"
-      ],
-      support: [
-        "Palīdziet veidot ChatGPT Audio Controls",
-        "Vai jums ir ideja? Kopīgojiet ieteikumu vai atstājiet godīgu atsauksmi, lai atbalstītu paplašinājumu.",
-        "Dalieties ar ieteikumu",
-        "Uzrakstiet atsauksmi"
-      ]
-    },
-    mk: {
-      features: [
-        "Распоред на плеер",
-        "Десктоп",
-        "Тесен екран",
-        "Автоматски",
-        "Поставување",
-        "Аранжман",
-        "Хоризонтален ред",
-        "Хоризонтален оџак",
-        "Вертикална колона",
-        "Облик L",
-        "Прво прикажете ја лентата за напредок на репродукцијата",
-        "Кружна страна",
-        "Лево",
-        "Право",
-        "Ресетирај распоред",
-        "Повлечете за да го организирате",
-        "Целосното аудио е подготвено за преземање",
-        "Известете кога целосното аудио е подготвено",
-        "Доделувањето кратенки е достапно на десктоп прелистувачите.",
-        "Ресетирајте ја брзината на 1×",
-        "Зголемете ја јачината на звукот",
-        "Намалете ја јачината на звукот",
-        "Исклучи/вклучи звук",
-        "Горе лево",
-        "Врвен центар",
-        "Горе десно",
-        "Левиот центар",
-        "Десен центар",
-        "Долу лево",
-        "Долниот центар",
-        "Долу десно",
-        "Зачувано на овој уред",
-        "Заменете ги лентите за репродукција и напредок"
-      ],
-      dock: "Пристаниште за композитор",
-      seekCommands: [
-        "Барајте назад",
-        "Барај напред"
-      ],
-      support: [
-        "Помогнете да го обликувате ChatGPT Audio Controls",
-        "Дали имате идеја? Споделете предлог или оставете искрен преглед за да го поддржите проширувањето.",
-        "Споделете предлог",
-        "Напишете рецензија"
-      ]
-    },
-    ml: {
-      features: [
-        "പ്ലെയർ ലേഔട്ട്",
-        "ഡെസ്ക്ടോപ്പ്",
-        "ഇടുങ്ങിയ സ്‌ക്രീൻ",
-        "ഓട്ടോമാറ്റിക്",
-        "പ്ലേസ്മെൻ്റ്",
-        "ക്രമീകരണം",
-        "തിരശ്ചീന വരി",
-        "തിരശ്ചീന സ്റ്റാക്ക്",
-        "ലംബ കോളം",
-        "L ആകൃതി",
-        "പ്ലേബാക്ക് പുരോഗതി ബാർ ആദ്യം കാണിക്കുക",
-        "സർക്കിൾ സൈഡ്",
-        "ഇടത്",
-        "ശരിയാണ്",
-        "ലേഔട്ട് പുനഃസജ്ജമാക്കുക",
-        "ക്രമീകരിക്കാൻ വലിച്ചിടുക",
-        "പൂർണ്ണ ഓഡിയോ ഡൗൺലോഡ് ചെയ്യാൻ തയ്യാറാണ്",
-        "മുഴുവൻ ഓഡിയോ തയ്യാറാകുമ്പോൾ അറിയിക്കുക",
-        "ഡെസ്ക്ടോപ്പ് ബ്രൗസറുകളിൽ കുറുക്കുവഴി അസൈൻമെൻ്റ് ലഭ്യമാണ്.",
-        "1× ലേക്ക് വേഗത പുനഃസജ്ജമാക്കുക",
-        "ഓഡിയോ വോളിയം വർദ്ധിപ്പിക്കുക",
-        "ഓഡിയോ വോളിയം കുറയ്ക്കുക",
-        "നിശബ്ദമാക്കുക / നിശബ്ദമാക്കുക",
-        "മുകളിൽ ഇടത്",
-        "മുകളിലെ കേന്ദ്രം",
-        "മുകളിൽ വലത്",
-        "ഇടത് കേന്ദ്രം",
-        "വലത് കേന്ദ്രം",
-        "താഴെ ഇടത്",
-        "താഴെയുള്ള കേന്ദ്രം",
-        "താഴെ വലത്",
-        "ഈ ഉപകരണത്തിൽ സംരക്ഷിച്ചു",
-        "പ്ലേബാക്കും പുരോഗതി ബാറുകളും മാറ്റുക"
-      ],
-      dock: "കമ്പോസർ ഡോക്ക്",
-      seekCommands: [
-        "പിന്നോട്ട് നോക്കുക",
-        "മുന്നോട്ട് നോക്കുക"
-      ],
-      support: [
-        "ChatGPT Audio Controls രൂപപ്പെടുത്താൻ സഹായിക്കുക",
-        "എന്തെങ്കിലും ആശയമുണ്ടോ? വിപുലീകരണത്തെ പിന്തുണയ്ക്കാൻ ഒരു നിർദ്ദേശം പങ്കിടുക അല്ലെങ്കിൽ സത്യസന്ധമായ ഒരു അവലോകനം നൽകുക.",
-        "ഒരു നിർദ്ദേശം പങ്കിടുക",
-        "ഒരു അവലോകനം എഴുതുക"
-      ]
-    },
-    mn: {
-      features: [
-        "Тоглогчийн байрлал",
-        "Ширээний компьютер",
-        "Нарийхан дэлгэц",
-        "Автомат",
-        "Байршил",
-        "Зохицуулалт",
-        "Хэвтээ эгнээ",
-        "Хэвтээ стек",
-        "Босоо багана",
-        "L хэлбэр",
-        "Эхлээд тоглуулах явцын мөрийг харуул",
-        "Тойрог тал",
-        "Зүүн",
-        "Зөв",
-        "Бүдүүвчийг дахин тохируулах",
-        "Зохицуулахын тулд чирнэ үү",
-        "Бүрэн аудиог татаж авахад бэлэн байна",
-        "Бүрэн аудио бэлэн болсон үед мэдэгдэнэ үү",
-        "Товчлолын хуваарилалтыг ширээний хөтөч дээр ашиглах боломжтой.",
-        "Хурдыг 1× болгож дахин тохируулна уу",
-        "Дууны хэмжээг нэмэгдүүлэх",
-        "Аудио дууны хэмжээг багасгах",
-        "Дууг хаах / нээх",
-        "Зүүн дээд",
-        "Дээд төв",
-        "Баруун дээд",
-        "Зүүн төв",
-        "Баруун төв",
-        "Зүүн доод талд",
-        "Доод төв",
-        "Баруун доод талд",
-        "Энэ төхөөрөмж дээр хадгалсан",
-        "Тоглуулах болон явцын мөрүүдийг соль"
-      ],
-      dock: "Хөгжмийн зохиолчийн зогсоол",
-      seekCommands: [
-        "Урагшаа хайх",
-        "урагш тэмүүл"
-      ],
-      support: [
-        "ChatGPT Audio Controls хэлбэрт туслаарай",
-        "Санаа байна уу? Өргөтгөлийг дэмжихийн тулд саналаа хуваалцах эсвэл шударга шүүмжээ үлдээгээрэй.",
-        "Санал хүсэлтээ хуваалцаарай",
-        "Сэтгэгдэл бичих"
-      ]
-    },
-    ms: {
-      features: [
-        "Susun atur pemain",
-        "Desktop",
-        "Skrin sempit",
-        "Automatik",
-        "Peletakan",
-        "Susunan",
-        "Baris mendatar",
-        "Tindanan mendatar",
-        "Lajur menegak",
-        "Bentuk L",
-        "Tunjukkan bar kemajuan main semula dahulu",
-        "Bahagian bulatan",
-        "Kiri",
-        "Betul",
-        "Tetapkan semula reka letak",
-        "Seret untuk mengatur",
-        "Audio penuh sedia untuk dimuat turun",
-        "Maklumkan apabila audio penuh sedia",
-        "Tugasan pintasan tersedia pada penyemak imbas desktop.",
-        "Tetapkan semula kelajuan kepada 1×",
-        "Tingkatkan kelantangan audio",
-        "Kurangkan kelantangan audio",
-        "Redam / nyahredam",
-        "Atas kiri",
-        "Tengah atas",
-        "Atas kanan",
-        "Kiri tengah",
-        "Tengah kanan",
-        "Bawah kiri",
-        "Tengah bawah",
-        "Bawah kanan",
-        "Disimpan pada peranti ini",
-        "Tukar main semula dan bar kemajuan"
-      ],
-      dock: "Dok komposer",
-      seekCommands: [
-        "Cari ke belakang",
-        "Cari ke hadapan"
-      ],
-      support: [
-        "Bantu bentuk ChatGPT Audio Controls",
-        "Ada idea? Kongsi cadangan atau tinggalkan ulasan jujur ​​untuk menyokong sambungan.",
-        "Kongsi cadangan",
-        "Tulis ulasan"
-      ]
-    },
-    my: {
-      features: [
-        "ကစားသမား အပြင်အဆင်",
-        "ဒက်စ်တော့",
-        "မျက်နှာပြင်ကျဉ်း",
-        "အလိုအလျောက်",
-        "နေရာချထားခြင်း။",
-        "စီစဉ်မှု",
-        "အလျားလိုက် အတန်း",
-        "အလျားလိုက် အတွဲ",
-        "ဒေါင်လိုက်ကော်လံ",
-        "L ပုံသဏ္ဍာန်",
-        "ပြန်ဖွင့်ခြင်းဆိုင်ရာ တိုးတက်မှုဘားကို ဦးစွာပြသပါ။",
-        "စက်ဝိုင်းခြမ်း",
-        "ဘယ်ဘက်",
-        "မှန်တယ်။",
-        "အပြင်အဆင်ကို ပြန်လည်သတ်မှတ်ပါ။",
-        "စီစဉ်ရန် ဖိဆွဲပါ။",
-        "အသံအပြည့်အစုံကို ဒေါင်းလုဒ်လုပ်ရန် အသင့်ဖြစ်ပါပြီ။",
-        "အသံအပြည့်အစုံ အဆင်သင့်ဖြစ်သောအခါ အသိပေးပါ။",
-        "ဖြတ်လမ်းတာဝန်ကို ဒက်စ်တော့ဘရောက်ဆာများတွင် ရနိုင်ပါသည်။",
-        "မြန်နှုန်းကို 1× သို့ ပြန်လည်သတ်မှတ်ပါ။",
-        "အသံပမာဏကို တိုးမြှင့်ပါ။",
-        "အသံအတိုးအကျယ်ကို လျှော့ပါ။",
-        "အသံတိတ် / အသံတိတ်",
-        "ဘယ်ဘက်ထိပ်",
-        "ထိပ်တန်းစင်တာ",
-        "အပေါ်ညာဘက်",
-        "ဘယ်ဘက်ဗဟို",
-        "ညာဘက်ဗဟို",
-        "အောက်ခြေဘယ်ဘက်",
-        "အောက်ခြေဗဟို",
-        "အောက်ခြေညာဘက်",
-        "ဤစက်ပစ္စည်းပေါ်တွင် သိမ်းဆည်းထားသည်။",
-        "ပြန်ဖွင့်ခြင်းနှင့် တိုးတက်မှုဘားများကို လဲလှယ်ပါ။"
-      ],
-      dock: "တေးရေးဆရာ အထိုင်",
-      seekCommands: [
-        "နောက်ပြန်လှည့်ပါ။",
-        "ရှေ့ကိုရှာ"
-      ],
-      support: [
-        "ChatGPT Audio Controls ပုံသွင်းရာတွင် ကူညီပေးပါ။",
-        "အကြံတစ်ခုရှိလား။ တိုးချဲ့မှုကို ပံ့ပိုးရန် အကြံပြုချက်တစ်ခုကို မျှဝေပါ သို့မဟုတ် ရိုးသားစွာ သုံးသပ်ချက် ထားခဲ့ပါ။",
-        "အကြံပြုချက်ကို မျှဝေပါ။",
-        "သုံးသပ်ချက်ရေးပါ။"
-      ]
-    },
-    nl: {
-      features: [
-        "Spelerindeling",
-        "Bureaublad",
-        "Smal scherm",
-        "Automatisch",
-        "Plaatsing",
-        "Regeling",
-        "Horizontale rij",
-        "Horizontale stapel",
-        "Verticale kolom",
-        "L-vorm",
-        "Toon eerst de voortgangsbalk voor afspelen",
-        "Cirkelzijde",
-        "Links",
-        "Juist",
-        "Lay-out opnieuw instellen",
-        "Sleep om te rangschikken",
-        "Volledige audio is klaar om te downloaden",
-        "Waarschuw wanneer volledige audio gereed is",
-        "Toewijzing van snelkoppelingen is beschikbaar in desktopbrowsers.",
-        "Snelheid resetten naar 1×",
-        "Verhoog het audiovolume",
-        "Verlaag het audiovolume",
-        "Dempen/dempen opheffen",
-        "Linksboven",
-        "Middenboven",
-        "Rechtsboven",
-        "Links midden",
-        "Rechts midden",
-        "Linksonder",
-        "Middenonder",
-        "Rechtsonder",
-        "Opgeslagen op dit apparaat",
-        "Wissel de afspeel- en voortgangsbalken om"
-      ],
-      dock: "Composerdock",
-      seekCommands: [
-        "Zoek achteruit",
-        "Zoek vooruit"
-      ],
-      support: [
-        "Help vormgeven ChatGPT Audio Controls",
-        "Heeft u een idee? Deel een suggestie of laat een eerlijke recensie achter om de extensie te ondersteunen.",
-        "Deel een suggestie",
-        "Schrijf een recensie"
-      ]
-    },
-    pa: {
-      features: [
-        "ਪਲੇਅਰ ਲੇਆਉਟ",
-        "ਡੈਸਕਟਾਪ",
-        "ਤੰਗ ਸਕ੍ਰੀਨ",
-        "ਆਟੋਮੈਟਿਕ",
-        "ਪਲੇਸਮੈਂਟ",
-        "ਪ੍ਰਬੰਧ",
-        "ਹਰੀਜ਼ੱਟਲ ਕਤਾਰ",
-        "ਹਰੀਜ਼ੱਟਲ ਸਟੈਕ",
-        "ਵਰਟੀਕਲ ਕਾਲਮ",
-        "ਐਲ ਆਕਾਰ",
-        "ਪਹਿਲਾਂ ਪਲੇਬੈਕ ਪ੍ਰਗਤੀ ਪੱਟੀ ਦਿਖਾਓ",
-        "ਸਰਕਲ ਪਾਸੇ",
-        "ਖੱਬੇ",
-        "ਸਹੀ",
-        "ਖਾਕਾ ਰੀਸੈਟ ਕਰੋ",
-        "ਪ੍ਰਬੰਧ ਕਰਨ ਲਈ ਖਿੱਚੋ",
-        "ਪੂਰੀ ਆਡੀਓ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਤਿਆਰ ਹੈ",
-        "ਪੂਰੀ ਆਡੀਓ ਤਿਆਰ ਹੋਣ 'ਤੇ ਸੂਚਿਤ ਕਰੋ",
-        "ਸ਼ਾਰਟਕੱਟ ਅਸਾਈਨਮੈਂਟ ਡੈਸਕਟਾਪ ਬ੍ਰਾਊਜ਼ਰਾਂ 'ਤੇ ਉਪਲਬਧ ਹੈ।",
-        "ਸਪੀਡ ਨੂੰ 1× 'ਤੇ ਰੀਸੈਟ ਕਰੋ",
-        "ਆਡੀਓ ਵਾਲੀਅਮ ਵਧਾਓ",
-        "ਆਡੀਓ ਵਾਲੀਅਮ ਘਟਾਓ",
-        "ਮਿਊਟ/ਅਨਮਿਊਟ ਕਰੋ",
-        "ਸਿਖਰ ਖੱਬੇ",
-        "ਸਿਖਰ ਕੇਂਦਰ",
-        "ਉੱਪਰ ਸੱਜੇ",
-        "ਖੱਬਾ ਕੇਂਦਰ",
-        "ਸੱਜਾ ਕੇਂਦਰ",
-        "ਹੇਠਾਂ ਖੱਬੇ",
-        "ਹੇਠਾਂ ਕੇਂਦਰ",
-        "ਹੇਠਾਂ ਸੱਜੇ",
-        "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਕੀਤਾ ਗਿਆ",
-        "ਪਲੇਬੈਕ ਅਤੇ ਪ੍ਰਗਤੀ ਬਾਰਾਂ ਨੂੰ ਸਵੈਪ ਕਰੋ"
-      ],
-      dock: "ਕੰਪੋਜ਼ਰ ਡੌਕ",
-      seekCommands: [
-        "ਪਿਛੇ ਭਾਲੋ",
-        "ਅੱਗੇ ਭਾਲੋ"
-      ],
-      support: [
-        "ChatGPT Audio Controls ਨੂੰ ਆਕਾਰ ਦੇਣ ਵਿੱਚ ਮਦਦ ਕਰੋ",
-        "ਕੋਈ ਵਿਚਾਰ ਹੈ? ਇੱਕ ਸੁਝਾਅ ਸਾਂਝਾ ਕਰੋ ਜਾਂ ਐਕਸਟੈਂਸ਼ਨ ਦਾ ਸਮਰਥਨ ਕਰਨ ਲਈ ਇੱਕ ਇਮਾਨਦਾਰ ਸਮੀਖਿਆ ਛੱਡੋ।",
-        "ਇੱਕ ਸੁਝਾਅ ਸਾਂਝਾ ਕਰੋ",
-        "ਇੱਕ ਸਮੀਖਿਆ ਲਿਖੋ"
-      ]
-    },
-    sk: {
-      features: [
-        "Rozloženie hráča",
-        "Desktop",
-        "Úzka obrazovka",
-        "Automaticky",
-        "Umiestnenie",
-        "Usporiadanie",
-        "Vodorovný riadok",
-        "Horizontálny zásobník",
-        "Vertikálny stĺpec",
-        "Tvar L",
-        "Najprv zobrazte lištu priebehu prehrávania",
-        "Kruhová strana",
-        "Vľavo",
-        "Správne",
-        "Obnoviť rozloženie",
-        "Usporiadajte potiahnutím",
-        "Celý zvuk je pripravený na stiahnutie",
-        "Upozorniť, keď bude pripravený úplný zvuk",
-        "Priradenie skratky je dostupné v prehliadačoch na počítači.",
-        "Obnovte rýchlosť na 1×",
-        "Zvýšte hlasitosť zvuku",
-        "Znížte hlasitosť zvuku",
-        "Stlmiť / zapnúť",
-        "Vľavo hore",
-        "V strede hore",
-        "Vpravo hore",
-        "Vľavo uprostred",
-        "Vpravo uprostred",
-        "Vľavo dole",
-        "Stred dole",
-        "Vpravo dole",
-        "Uložené v tomto zariadení",
-        "Vymeňte lišty prehrávania a priebehu"
-      ],
-      dock: "Dok pre skladateľov",
-      seekCommands: [
-        "Pohľad dozadu",
-        "Pohľad vpred"
-      ],
-      support: [
-        "Pomocník tvaru ChatGPT Audio Controls",
-        "Máte nápad? Zdieľajte návrh alebo zanechajte čestnú recenziu na podporu rozšírenia.",
-        "Zdieľajte návrh",
-        "Napísať recenziu"
-      ]
-    },
-    sl: {
-      features: [
-        "Postavitev igralca",
-        "Namizje",
-        "Ozek zaslon",
-        "Samodejno",
-        "Namestitev",
-        "Ureditev",
-        "Vodoravna vrstica",
-        "Vodoravni sklad",
-        "Navpični stolpec",
-        "Oblika L",
-        "Najprej prikažite vrstico napredka predvajanja",
-        "Krožna stran",
-        "Levo",
-        "Prav",
-        "Ponastavi postavitev",
-        "Povlecite za razporeditev",
-        "Celoten zvok je pripravljen za prenos",
-        "Obvesti, ko je pripravljen celoten zvok",
-        "Dodelitev bližnjic je na voljo v namiznih brskalnikih.",
-        "Ponastavi hitrost na 1×",
-        "Povečaj glasnost zvoka",
-        "Zmanjšajte glasnost zvoka",
-        "Izklop/vklop zvoka",
-        "Zgoraj levo",
-        "Zgoraj sredina",
-        "Zgoraj desno",
-        "Leva sredina",
-        "Desna sredina",
-        "Levo spodaj",
-        "Spodaj na sredini",
-        "Desno spodaj",
-        "Shranjeno v tej napravi",
-        "Zamenjajte vrstici predvajanja in napredka"
-      ],
-      dock: "Skladateljska postaja",
-      seekCommands: [
-        "Išči nazaj",
-        "Išči naprej"
-      ],
-      support: [
-        "Pomagajte oblikovati ChatGPT Audio Controls",
-        "Imate idejo? Delite predlog ali pustite iskreno mnenje, da podprete razširitev.",
-        "Delite predlog",
-        "Napišite oceno"
-      ]
-    },
-    so: {
-      features: [
-        "Qaabka ciyaartoyga",
-        "Desktop",
-        "Shaashad cidhiidhi ah",
-        "Toos ah",
-        "Meelaynta",
-        "Habayn",
-        "Safka toosan",
-        "Xidhmada toosan",
-        "Tiirka toosan",
-        "L qaabka",
-        "Marka hore muuji bar horusocodka dib-u-qaadista",
-        "Dhinaca goobabada",
-        "Bidix",
-        "Sax",
-        "Dib u habayn qaabaynta",
-        "Jiid si aad u habayso",
-        "Cod buuxa ayaa diyaar u ah in la soo dejiyo",
-        "Ogeysii marka cod buuxa la diyaariyo",
-        "Meelaynta gaaban ayaa laga heli karaa daalacashada desktop-ka.",
-        "Ku celi xawaaraha 1×",
-        "Kordhi codka codka",
-        "Yaree codka codka",
-        "Codka xidh / ka qaad",
-        "Bidix sare",
-        "Xarunta sare",
-        "Midig sare",
-        "Xarunta bidix",
-        "Xarunta saxda ah",
-        "Gunta bidix",
-        "Xarunta hoose",
-        "Midigta hoose",
-        "Lagu kaydiyay qalabkan",
-        "Isku beddel ciyaarista iyo baararka horumarka"
-      ],
-      dock: "Doomaha laxanka",
-      seekCommands: [
-        "Dib u raadi",
-        "Horay u raadi"
-      ],
-      support: [
-        "Caawi qaabka ChatGPT Audio Controls",
-        "fikrad ma haysaa? La wadaag talo ama ka tag dib u eegis daacad ah si aad u taageerto kordhinta.",
-        "La wadaag talo",
-        "Qor dib u eegis"
-      ]
-    },
-    sq: {
-      features: [
-        "Paraqitja e luajtësit",
-        "Desktop",
-        "Ekran i ngushtë",
-        "Automatik",
-        "Vendosja",
-        "Marrëveshje",
-        "Rreshti horizontal",
-        "Rafte horizontale",
-        "Kolona vertikale",
-        "Forma L",
-        "Shfaq shiritin e progresit të luajtjes së pari",
-        "Ana e rrethit",
-        "Majtas",
-        "E drejta",
-        "Rivendos strukturën",
-        "Zvarrit për ta rregulluar",
-        "Audioja e plotë është gati për t'u shkarkuar",
-        "Njoftoni kur audioja e plotë të jetë gati",
-        "Caktimi i shkurtoreve është i disponueshëm në shfletuesit e desktopit.",
-        "Rivendos shpejtësinë në 1×",
-        "Rrit volumin e audios",
-        "Ul volumin e audios",
-        "Hesht/aktivizo zërin",
-        "Lart majtas",
-        "Qendra e lartë",
-        "Sipër djathtas",
-        "Në qendër të majtë",
-        "Qendra e djathtë",
-        "Poshtë majtas",
-        "Qendra e poshtme",
-        "Poshtë djathtas",
-        "Ruajtur në këtë pajisje",
-        "Ndërroni shiritat e riprodhimit dhe përparimit"
-      ],
-      dock: "Dok kompozitor",
-      seekCommands: [
-        "Kërkoni prapa",
-        "Kërko përpara"
-      ],
-      support: [
-        "Ndihmoni në formë ChatGPT Audio Controls",
-        "Keni një ide? Ndani një sugjerim ose lini një rishikim të sinqertë për të mbështetur shtesën.",
-        "Ndani një sugjerim",
-        "Shkruaj një koment"
-      ]
-    },
-    sr: {
-      features: [
-        "Распоред играча",
-        "Десктоп",
-        "Уски екран",
-        "Аутоматски",
-        "Пласман",
-        "Аранжман",
-        "Хоризонтални ред",
-        "Хоризонтални стек",
-        "Вертикална колона",
-        "Л облик",
-        "Прво прикажите траку тока репродукције",
-        "Кружна страна",
-        "Лево",
-        "У реду",
-        "Ресетуј распоред",
-        "Превуците да бисте уредили",
-        "Комплетан звук је спреман за преузимање",
-        "Обавести када је комплетан звук спреман",
-        "Додељивање пречица је доступно на десктоп претраживачима.",
-        "Ресетујте брзину на 1×",
-        "Повећајте јачину звука",
-        "Смањите јачину звука",
-        "Искључи/укључи звук",
-        "Горе лево",
-        "Горњи центар",
-        "Горе десно",
-        "Леви центар",
-        "Десни центар",
-        "Доле лево",
-        "Доњи центар",
-        "Доле десно",
-        "Сачувано на овом уређају",
-        "Замените траку за репродукцију и траку напретка"
-      ],
-      dock: "Доцк за композитор",
-      seekCommands: [
-        "Тражи уназад",
-        "Тражи напред"
-      ],
-      support: [
-        "Помоћ облику ChatGPT Audio Controls",
-        "Имате идеју? Поделите предлог или оставите искрену рецензију да бисте подржали проширење.",
-        "Поделите предлог",
-        "Напишите рецензију"
-      ]
-    },
-    sw: {
-      features: [
-        "Mpangilio wa mchezaji",
-        "Kompyuta ya mezani",
-        "Skrini nyembamba",
-        "Otomatiki",
-        "Uwekaji",
-        "Mpangilio",
-        "Safu mlalo",
-        "Rafu mlalo",
-        "Safu wima",
-        "umbo la L",
-        "Onyesha upau wa maendeleo ya uchezaji kwanza",
-        "Upande wa mduara",
-        "Kushoto",
-        "Sawa",
-        "Weka upya mpangilio",
-        "Buruta ili kupanga",
-        "Sauti kamili iko tayari kupakuliwa",
-        "Arifu wakati sauti kamili iko tayari",
-        "Kazi ya njia ya mkato inapatikana kwenye vivinjari vya eneo-kazi.",
-        "Weka upya kasi hadi 1×",
-        "Ongeza sauti ya sauti",
-        "Punguza sauti ya sauti",
-        "Nyamazisha / acha kunyamazisha",
-        "Juu kushoto",
-        "Kituo cha juu",
-        "Juu kulia",
-        "Kituo cha kushoto",
-        "Kituo cha kulia",
-        "Chini kushoto",
-        "Kituo cha chini",
-        "Chini kulia",
-        "Imehifadhiwa kwenye kifaa hiki",
-        "Badilisha sehemu za uchezaji na maendeleo"
-      ],
-      dock: "Kizimbani cha mtunzi",
-      seekCommands: [
-        "Tafuta nyuma",
-        "Tafuta mbele"
-      ],
-      support: [
-        "Msaada sura ChatGPT Audio Controls",
-        "Je, una wazo? Shiriki pendekezo au utoe ukaguzi wa uaminifu ili kuunga mkono kiendelezi.",
-        "Shiriki pendekezo",
-        "Andika ukaguzi"
-      ]
-    },
-    ur: {
-      features: [
-        "پلیئر لے آؤٹ",
-        "ڈیسک ٹاپ",
-        "تنگ اسکرین",
-        "خودکار",
-        "جگہ کا تعین",
-        "بندوبست",
-        "افقی قطار",
-        "افقی اسٹیک",
-        "عمودی کالم",
-        "ایل شکل",
-        "پہلے پلے بیک پروگریس بار دکھائیں۔",
-        "حلقہ کی طرف",
-        "چھوڑ دیا",
-        "صحیح",
-        "ترتیب کو دوبارہ ترتیب دیں۔",
-        "ترتیب دینے کے لیے گھسیٹیں۔",
-        "مکمل آڈیو ڈاؤن لوڈ کے لیے تیار ہے۔",
-        "مکمل آڈیو تیار ہونے پر مطلع کریں۔",
-        "شارٹ کٹ اسائنمنٹ ڈیسک ٹاپ براؤزرز پر دستیاب ہے۔",
-        "رفتار کو 1× پر ری سیٹ کریں۔",
-        "آڈیو والیوم میں اضافہ کریں۔",
-        "آڈیو والیوم کو کم کریں۔",
-        "خاموش / خاموش",
-        "اوپر بائیں",
-        "سب سے اوپر مرکز",
-        "اوپر دائیں",
-        "بائیں مرکز",
-        "دائیں مرکز",
-        "نیچے بائیں",
-        "نیچے مرکز",
-        "نیچے دائیں طرف",
-        "اس ڈیوائس پر محفوظ کیا گیا۔",
-        "پلے بیک اور پروگریس بارز کو تبدیل کریں۔"
-      ],
-      dock: "کمپوزر گودی",
-      seekCommands: [
-        "پیچھے کی طرف تلاش کرو",
-        "آگے بڑھو"
-      ],
-      support: [
-        "ChatGPT Audio Controls کی شکل میں مدد کریں۔",
-        "ایک خیال ہے؟ ایک تجویز کا اشتراک کریں یا توسیع کی حمایت کرنے کے لیے ایک ایماندارانہ جائزہ چھوڑیں۔",
-        "ایک تجویز شیئر کریں۔",
-        "ایک جائزہ لکھیں۔"
-      ]
-    },
-    "es-419": {
-      features: [
-        "Diseño del reproductor",
-        "Escritorio",
-        "Pantalla estrecha",
-        "Automático",
-        "Posición",
-        "Disposición",
-        "Fila horizontal",
-        "Pila horizontal",
-        "Columna vertical",
-        "Forma de L",
-        "Barra de progreso primero",
-        "Lado del círculo",
-        "Izquierda",
-        "Derecha",
-        "Restablecer diseño",
-        "Arrastra para organizar",
-        "El audio completo está listo para descargar",
-        "Avisar cuando el audio completo esté listo",
-        "Los atajos se asignan en navegadores de escritorio.",
-        "Restablecer velocidad a 1×",
-        "Subir volumen",
-        "Bajar volumen",
-        "Silenciar / activar sonido",
-        "Arriba izquierda",
-        "Arriba centro",
-        "Arriba derecha",
-        "Centro izquierda",
-        "Centro derecha",
-        "Abajo izquierda",
-        "Abajo centro",
-        "Abajo derecha",
-        "Guardado en este dispositivo",
-        "Intercambiar barras"
-      ],
-      dock: "Acoplado al cuadro de texto",
-      seekCommands: [
-        "Retroceder",
-        "Avanzar"
-      ],
-      support: [
-        "Ayuda a mejorar ChatGPT Audio Controls",
-        "¿Tienes una idea? Comparte una sugerencia o deja una reseña sincera para apoyar la extensión.",
-        "Comparte una sugerencia",
-        "Escribe una reseña"
-      ]
-    },
-    "fr-CA": {
-      features: [
-        "Disposition du lecteur",
-        "Ordinateur",
-        "Écran étroit",
-        "Automatique",
-        "Position",
-        "Disposition",
-        "Rangée horizontale",
-        "Pile horizontale",
-        "Colonne verticale",
-        "Forme en L",
-        "Progression en premier",
-        "Côté du cercle",
-        "Gauche",
-        "Droite",
-        "Réinitialiser la disposition",
-        "Glisser pour organiser",
-        "Le fichier audio complet est prêt à télécharger",
-        "Notifier lorsque le fichier audio complet est prêt",
-        "Les raccourcis se configurent dans les navigateurs de bureau.",
-        "Rétablir la vitesse à 1×",
-        "Augmenter le volume",
-        "Baisser le volume",
-        "Couper / rétablir le son",
-        "En haut à gauche",
-        "En haut au centre",
-        "En haut à droite",
-        "Au milieu à gauche",
-        "Au milieu à droite",
-        "En bas à gauche",
-        "En bas au centre",
-        "En bas à droite",
-        "Enregistré sur cet appareil",
-        "Permuter les barres"
-      ],
-      dock: "Ancré au champ de saisie",
-      seekCommands: [
-        "Reculer",
-        "Avancer"
-      ],
-      support: [
-        "Améliorons ChatGPT Audio Controls",
-        "Une idée ? Partagez une suggestion ou laissez un avis sincère pour soutenir l’extension.",
-        "Partager une suggestion",
-        "Rédiger un avis"
-      ]
-    },
-    "hi-Latn": {
-      features: [
-        "player leyout",
-        "desctop",
-        "sankirna scrin",
-        "swachalit",
-        "placement",
-        "vyavastha",
-        "kshaitij pankti",
-        "kshaitij dher",
-        "lambvat stambh",
-        "el aakar",
-        "pehle playback pragati patti dikhayen",
-        "vritt paksh",
-        "wam",
-        "sahi hai",
-        "layout reset karen",
-        "vyavasthit karne ke liye khinchen",
-        "pura audio download karne ke liye taiyar hai",
-        "purna audio taiyar hone par suchit karen",
-        "shortcut assignment desktop browser par uplabdh hai.",
-        "gati ko 1× par reset karen",
-        "audio volume badhayen",
-        "audio volume kam karen",
-        "mut/anamut karen",
-        "upar baayen",
-        "sheersh kendra",
-        "upar daeen or",
-        "bayan kendra",
-        "dayan kendra",
-        "neeche baayen",
-        "nichla kendra",
-        "neeche daeen or",
-        "is device par saheja gaya",
-        "playback aur pragati pattiyon ko swap karen"
-      ],
-      dock: "sangeetkar dock",
-      seekCommands: [
-        "peeche ki or khojen",
-        "aage ki talash karen"
-      ],
-      support: [
-        "ChatGPT Audio Controls ko aakaar dene mein sahayata karen",
-        "koi vichar hai? extension ka samarthan karne ke liye ek sujhaav sajha karen ya ek imandar samiksha chhoden.",
-        "ek sujhaav sajha karen",
-        "ek samiksha likhen"
-      ]
-    },
-    "zh-HK": {
-      features: [
-        "播放器配置",
-        "桌面",
-        "窄螢幕",
-        "自動",
-        "位置",
-        "排列",
-        "水平一行",
-        "水平堆疊",
-        "垂直一列",
-        "L 形",
-        "進度列在前",
-        "圓鈕位置",
-        "左",
-        "右",
-        "重設配置",
-        "拖曳以排列",
-        "完整音訊已可下載",
-        "完整音訊就緒時通知",
-        "快速鍵指派僅適用於桌面瀏覽器。",
-        "重設速度為 1×",
-        "提高音量",
-        "降低音量",
-        "靜音 / 取消靜音",
-        "左上",
-        "頂端中央",
-        "右上",
-        "左側中央",
-        "右側中央",
-        "左下",
-        "底部中央",
-        "右下",
-        "已儲存在此裝置",
-        "交換控制項"
-      ],
-      dock: "輸入框停靠",
-      seekCommands: [
-        "向後跳轉",
-        "向前跳轉"
-      ],
-      support: [
-        "一起改進 ChatGPT Audio Controls",
-        "有想法嗎？分享建議或留下真實評價，支持這個擴充功能。",
-        "分享建議",
-        "撰寫評價"
-      ]
-    }
-  };
-  // src/shared/i18n/split-layout.json
-  var split_layout_default = {
-    am: ["የተለያዩ አሞሌዎች (ላይ)", "የተለያዩ አሞሌዎች (ታች)"],
-    ar: ["شريطان منفصلان (أعلى)", "شريطان منفصلان (أسفل)"],
-    bg: ["Разделени ленти (горе)", "Разделени ленти (долу)"],
-    bn: ["আলাদা বার (উপরে)", "আলাদা বার (নিচে)"],
-    bs: ["Odvojene trake (gore)", "Odvojene trake (dolje)"],
-    ca: ["Barres separades (a dalt)", "Barres separades (a baix)"],
-    cs: ["Oddělené lišty (nahoře)", "Oddělené lišty (dole)"],
-    da: ["Separate bjælker (øverst)", "Separate bjælker (nederst)"],
-    de: ["Getrennte Leisten (oben)", "Getrennte Leisten (unten)"],
-    el: ["Χωριστές μπάρες (επάνω)", "Χωριστές μπάρες (κάτω)"],
-    en: ["Split (top)", "Split (bottom)"],
-    es: ["Barras separadas (arriba)", "Barras separadas (abajo)"],
-    "es-419": ["Barras separadas (arriba)", "Barras separadas (abajo)"],
-    et: ["Eraldi ribad (üleval)", "Eraldi ribad (all)"],
-    fa: ["نوارهای جدا (بالا)", "نوارهای جدا (پایین)"],
-    fi: ["Erilliset palkit (ylhäällä)", "Erilliset palkit (alhaalla)"],
-    fil: ["Magkahiwalay na bar (itaas)", "Magkahiwalay na bar (ibaba)"],
-    fr: ["Barres séparées (en haut)", "Barres séparées (en bas)"],
-    "fr-CA": ["Barres séparées (en haut)", "Barres séparées (en bas)"],
-    gu: ["અલગ પટ્ટીઓ (ઉપર)", "અલગ પટ્ટીઓ (નીચે)"],
-    he: ["סרגלים נפרדים (למעלה)", "סרגלים נפרדים (למטה)"],
-    hi: ["अलग पट्टियाँ (ऊपर)", "अलग पट्टियाँ (नीचे)"],
-    "hi-Latn": ["Alag pattiyan (upar)", "Alag pattiyan (neeche)"],
-    hr: ["Odvojene trake (gore)", "Odvojene trake (dolje)"],
-    hu: ["Külön sávok (felül)", "Külön sávok (alul)"],
-    hy: ["Առանձին վահանակներ (վերևում)", "Առանձին վահանակներ (ներքևում)"],
-    id: ["Bilah terpisah (atas)", "Bilah terpisah (bawah)"],
-    is: ["Aðskildar stikur (efst)", "Aðskildar stikur (neðst)"],
-    it: ["Barre separate (in alto)", "Barre separate (in basso)"],
-    ja: ["分割配置（上端）", "分割配置（下端）"],
-    ka: ["ცალკე ზოლები (ზემოთ)", "ცალკე ზოლები (ქვემოთ)"],
-    kk: ["Бөлек жолақтар (жоғарыда)", "Бөлек жолақтар (төменде)"],
-    kn: ["ಪ್ರತ್ಯೇಕ ಪಟ್ಟಿಗಳು (ಮೇಲೆ)", "ಪ್ರತ್ಯೇಕ ಪಟ್ಟಿಗಳು (ಕೆಳಗೆ)"],
-    ko: ["분리 배치 (상단)", "분리 배치 (하단)"],
-    lt: ["Atskiros juostos (viršuje)", "Atskiros juostos (apačioje)"],
-    lv: ["Atsevišķas joslas (augšā)", "Atsevišķas joslas (apakšā)"],
-    mk: ["Одделни ленти (горе)", "Одделни ленти (долу)"],
-    ml: ["വേർതിരിച്ച ബാറുകൾ (മുകളിൽ)", "വേർതിരിച്ച ബാറുകൾ (താഴെ)"],
-    mn: ["Тусдаа самбарууд (дээд)", "Тусдаа самбарууд (доод)"],
-    mr: ["वेगळ्या पट्ट्या (वर)", "वेगळ्या पट्ट्या (खाली)"],
-    ms: ["Bar berasingan (atas)", "Bar berasingan (bawah)"],
-    my: ["သီးခြားဘားများ (အပေါ်)", "သီးခြားဘားများ (အောက်)"],
-    nb: ["Separate linjer (øverst)", "Separate linjer (nederst)"],
-    nl: ["Aparte balken (boven)", "Aparte balken (onder)"],
-    pa: ["ਵੱਖਰੀਆਂ ਪੱਟੀਆਂ (ਉੱਪਰ)", "ਵੱਖਰੀਆਂ ਪੱਟੀਆਂ (ਹੇਠਾਂ)"],
-    pl: ["Oddzielne paski (u góry)", "Oddzielne paski (u dołu)"],
-    "pt-BR": ["Barras separadas (em cima)", "Barras separadas (embaixo)"],
-    "pt-PT": ["Barras separadas (em cima)", "Barras separadas (em baixo)"],
-    ro: ["Bare separate (sus)", "Bare separate (jos)"],
-    ru: ["Раздельные панели (сверху)", "Раздельные панели (снизу)"],
-    sk: ["Oddelené lišty (hore)", "Oddelené lišty (dole)"],
-    sl: ["Ločeni vrstici (zgoraj)", "Ločeni vrstici (spodaj)"],
-    so: ["Baarar kala go'an (sare)", "Baarar kala go'an (hoose)"],
-    sq: ["Shirita të ndarë (sipër)", "Shirita të ndarë (poshtë)"],
-    sr: ["Одвојене траке (горе)", "Одвојене траке (доле)"],
-    sv: ["Separata fält (överst)", "Separata fält (nederst)"],
-    sw: ["Pau tofauti (juu)", "Pau tofauti (chini)"],
-    ta: ["தனித்தனி பட்டைகள் (மேலே)", "தனித்தனி பட்டைகள் (கீழே)"],
-    te: ["వేర్వేరు పట్టీలు (పైన)", "వేర్వేరు పట్టీలు (కింద)"],
-    th: ["แถบแยก (ด้านบน)", "แถบแยก (ด้านล่าง)"],
-    tr: ["Ayrı çubuklar (üstte)", "Ayrı çubuklar (altta)"],
-    uk: ["Окремі панелі (зверху)", "Окремі панелі (знизу)"],
-    ur: ["الگ پٹیاں (اوپر)", "الگ پٹیاں (نیچے)"],
-    vi: ["Thanh tách rời (trên)", "Thanh tách rời (dưới)"],
-    "zh-CN": ["分离布局（顶部）", "分离布局（底部）"],
-    "zh-HK": ["分離佈局（頂部）", "分離佈局（底部）"],
-    "zh-TW": ["分離配置（頂部）", "分離配置（底部）"]
-  };
-
   // src/shared/i18n/direction.ts
   function directionForLocale(locale) {
     return ["ar", "fa", "he", "ur"].includes(locale.trim().toLowerCase().split(/[-_]/)[0]) ? "rtl" : "ltr";
@@ -9464,14 +7152,14 @@
         faqDesc: "Detailed technical guide, security, and support answers."
       },
       general: {
-        languageTitle: "Language & Localization",
+        languageTitle: "Language",
         languageDesc: "Choose your preferred interface language or let the extension automatically detect your browser's language.",
         languageAuto: "Auto Detect (Browser Language)",
         languageDetected: "Detected",
         speedTitle: "Playback Speed Preferences",
         speedDesc: "Choose your default playback rate when opening ChatGPT or launching Read Aloud.",
         volumeTitle: "Default Volume Level",
-        volumeDesc: "Preset volume for Read Aloud speech streams.",
+        volumeDesc: "Volume when Read Aloud starts.",
         seekTitle: "Skip & Seek Step",
         seekDesc: "Number of seconds to skip on single tap of the -10s / +10s buttons or Alt + Left / Alt + Right.",
         secondsUnit: "seconds"
@@ -9506,7 +7194,7 @@
     content: {
       tooltips: {
         back: "Back {s} seconds — hold to scrub",
-        playPause: "Play / Pause (Space or K; Alt+P legacy)",
+        playPause: "Play / Pause (Space, K or Alt+P)",
         forward: "Forward {s} seconds — hold to scrub",
         speed: "Playback speed",
         volume: "Volume (Scroll to adjust)",
@@ -12420,6 +10108,3461 @@
   function languageDirection(language) {
     return directionForLocale(resolveLanguage(language));
   }
+
+  // src/content/response-lifecycle.ts
+  var readLabels = new Set(Object.values(LOCALES).map((locale) => locale.content.tooltips.readAloud.trim().toLowerCase()));
+  var modernTurn = "[data-turn-key]";
+  var assistant = "[data-chatgpt-assistant-response]";
+  function responseKey(element) {
+    return element?.dataset.messageId || element?.closest(modernTurn)?.dataset.turnKey || null;
+  }
+  function readControl(element) {
+    const turn = element.closest(modernTurn) || element.closest('article, [data-testid^="conversation-turn"]');
+    if (!turn)
+      return null;
+    return turn.querySelector('button[data-testid="voice-play-turn-action-button"]') || Array.from(turn.querySelectorAll(".turn-action-controls button[aria-label]")).find((button) => readLabels.has(button.getAttribute("aria-label").trim().toLowerCase()) && button.getAttribute("aria-pressed") !== "true") || null;
+  }
+  function responseForReadButton(button) {
+    const turn = button.closest(modernTurn) || button.closest('article, [data-testid^="conversation-turn"]');
+    const response = turn?.querySelector(assistant + ', [data-message-author-role="assistant"]');
+    return response && readControl(response) === button ? response : null;
+  }
+
+  class ResponseLifecycle {
+    expand;
+    collapse;
+    path = "";
+    enabled = false;
+    initialized = false;
+    seen = new Set;
+    candidates = new Map;
+    armedUntil = 0;
+    get armed() {
+      return performance.now() < this.armedUntil;
+    }
+    pending = null;
+    automaticSession = null;
+    progressed = false;
+    current = null;
+    manualUntil = 0;
+    sessionMessageId = null;
+    constructor(expand, collapse) {
+      this.expand = expand;
+      this.collapse = collapse;
+    }
+    get response() {
+      return this.current?.isConnected ? this.current : null;
+    }
+    get messageId() {
+      return this.sessionMessageId;
+    }
+    get manualRequested() {
+      return !!this.response && performance.now() < this.manualUntil;
+    }
+    nativeReplay() {
+      if (!this.manualRequested)
+        return;
+      this.sessionMessageId = responseKey(this.current);
+      this.manualUntil = 0;
+    }
+    isAutomatic(session) {
+      return this.automaticSession === session;
+    }
+    submitted() {
+      this.candidates.clear();
+      this.armedUntil = performance.now() + 60000;
+    }
+    adoptsConversation(path) {
+      const home = this.path.replace(/\/(?:new|project)\/?$/, "/").replace(/\/$/, "");
+      return this.enabled && !!(this.armed || this.candidates.size || this.pending || this.automaticSession !== null) && (home === "" || /^\/g\/[^/]+$/.test(home)) && /\/c\/[^/]+\/?$/.test(path) && path.replace(/\/c\/[^/]+\/?$/, "") === home;
+    }
+    manual(element) {
+      this.pending = null;
+      this.automaticSession = null;
+      this.current = element;
+      if (this.sessionMessageId !== responseKey(element))
+        this.sessionMessageId = null;
+      this.manualUntil = performance.now() + 30000;
+    }
+    interrupted() {
+      this.candidates.clear();
+      this.armedUntil = 0;
+      this.pending = null;
+    }
+    reset() {
+      this.seen.clear();
+      this.interrupted();
+      this.current = null;
+      this.manualUntil = 0;
+      this.sessionMessageId = null;
+      this.automaticSession = null;
+      this.initialized = false;
+    }
+    scan(path, enabled, foreground, busy, responses, now = performance.now()) {
+      if (path !== this.path && !this.adoptsConversation(path))
+        this.reset();
+      this.path = path;
+      if (enabled !== this.enabled) {
+        this.interrupted();
+        this.seen.clear();
+        this.initialized = false;
+        this.enabled = enabled;
+      }
+      if (this.pending && now > this.pending.deadline)
+        this.pending = null;
+      if (!this.initialized) {
+        for (const r of responses)
+          this.seen.add(r.id);
+        this.initialized = true;
+        return;
+      }
+      const latest = responses.at(-1);
+      for (const r of responses) {
+        if (!this.seen.has(r.id)) {
+          this.seen.add(r.id);
+          if (r === latest && enabled && foreground && (r.streaming || this.armed))
+            this.candidates.set(r.id, 0);
+        }
+        if (!this.candidates.has(r.id) || r.streaming)
+          continue;
+        this.armedUntil = 0;
+        const deadline = this.candidates.get(r.id) || now + 30000;
+        this.candidates.delete(r.id);
+        if (r !== latest || !enabled || !foreground || busy || this.pending || now > deadline)
+          continue;
+        if (!r.read || r.read.disabled || r.read.getAttribute?.("aria-disabled") === "true") {
+          this.candidates.set(r.id, deadline);
+          continue;
+        }
+        this.pending = { element: r.element, deadline: now + 30000 };
+        this.current = r.element;
+        r.read.click();
+      }
+    }
+    activity(a) {
+      if (a.event === "stop")
+        this.manualUntil = 0;
+      if (a.event === "dispose")
+        this.sessionMessageId = null;
+      if (a.event === "start") {
+        this.automaticSession = this.pending && performance.now() <= this.pending.deadline ? a.session : null;
+        if (this.automaticSession === null && performance.now() >= this.manualUntil)
+          this.current = null;
+        this.sessionMessageId = responseKey(this.current);
+        this.manualUntil = 0;
+        this.progressed = false;
+        this.pending = null;
+        if (this.automaticSession !== null)
+          this.expand();
+      }
+      if (a.session !== this.automaticSession)
+        return;
+      if (a.event === "progress" && a.advancing)
+        this.progressed = true;
+      if (a.event === "stop" || a.event === "dispose" || a.event === "seek" || a.event === "pause" && !(a.duration > 0 && a.position >= a.duration - 0.01))
+        this.automaticSession = null;
+      if (a.event === "ended" && this.progressed && a.duration > 0 && Number.isFinite(a.duration) && a.position >= a.duration - 0.1) {
+        this.automaticSession = null;
+        this.collapse();
+      }
+    }
+  }
+  function observeResponses(root = document) {
+    const transcript = Array.from(root.querySelectorAll("[data-rail-chat-transcript]")).find((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+    if (transcript?.querySelector(modernTurn)) {
+      const rows = [];
+      for (const turn of transcript.querySelectorAll(modernTurn)) {
+        const element = turn.querySelector("[data-chatgpt-assistant-response][data-final-response]") || turn.querySelector(assistant);
+        const state = turn.querySelector("[data-talvt-turn-state]")?.getAttribute("data-talvt-turn-state");
+        if (!turn.dataset.turnKey)
+          continue;
+        const message = element || turn.querySelector("[data-user-message-bubble]");
+        if (!message)
+          continue;
+        rows.push({
+          id: turn.dataset.turnKey,
+          element: message,
+          streaming: !element || !element.hasAttribute("data-final-response") || !!state && state !== "complete",
+          read: element ? readControl(element) : null
+        });
+      }
+      return rows;
+    }
+    const generating = !!root.querySelector('[data-testid="stop-button"]');
+    return Array.from(root.querySelectorAll('[data-message-author-role="assistant"][data-message-id]')).map((element) => ({
+      id: element.dataset.messageId,
+      element,
+      streaming: generating || !!element.querySelector('.result-streaming, [data-is-streaming="true"]') || element.getAttribute("data-is-streaming") === "true",
+      read: readControl(element)
+    }));
+  }
+
+  // src/shared/visibility.ts
+  function floatingVisibility(hidden, mode, session, expanded) {
+    const hideAll = hidden && mode === "all";
+    return { player: !hideAll && expanded, launcher: !hideAll && !expanded && (!hidden || session) };
+  }
+  function isPlayerPage(url) {
+    let path, hash;
+    try {
+      path = decodeURIComponent(url.pathname);
+      hash = decodeURIComponent(url.hash);
+    } catch {
+      return false;
+    }
+    if (/(?:^|[/#?&=])(settings|spaces|dots)(?:[/#?&=]|$)/i.test(path + hash))
+      return false;
+    return /^\/(?:new\/?)?$/.test(path) || /^\/(?:c|share)\/[^/]+\/?$/.test(path) || /^\/g\/[^/]+(?:\/(?:project|c\/[^/]+))?\/?$/.test(path) || /^\/codex(?:\/|$)/.test(path);
+  }
+
+  // src/content/dictation.ts
+  var visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  function dictationControl() {
+    if (!isPlayerPage(location) || Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]')).some(visible))
+      return null;
+    const buttons = Array.from(document.querySelectorAll("button[data-dictation-button]")).filter((el) => visible(el) && !el.closest('article, [data-message-author-role], [id^="cgpt-ra"]'));
+    return buttons.length === 1 ? buttons[0] : null;
+  }
+  function dictationState() {
+    const button = dictationControl();
+    if (!button)
+      return "unavailable";
+    if (button.disabled || button.getAttribute("aria-busy") === "true")
+      return "busy";
+    const state = button.dataset.dictationButton;
+    return state === "idle" ? "idle" : state === "recording" ? "recording" : "busy";
+  }
+  var busy = false;
+  async function toggleDictation() {
+    if (busy || document.hidden || !document.hasFocus())
+      return { ok: false, state: dictationState() };
+    const before = dictationState(), button = dictationControl();
+    if (!button || !["idle", "recording"].includes(before))
+      return { ok: false, state: before };
+    busy = true;
+    try {
+      button.click();
+      for (let i = 0;i < 40; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const state = dictationState();
+        if (state === (before === "idle" ? "recording" : "idle"))
+          return { ok: true, state };
+        if (state === "unavailable")
+          break;
+      }
+      return { ok: false, state: dictationState() };
+    } finally {
+      busy = false;
+    }
+  }
+  // src/shared/i18n/next.json
+  var next_default = {
+    es: {
+      reloadAudio: "¿Recargar este chat para obtener audio nuevo? Termina de editar o subir archivos primero.",
+      regenerate: "Volver a generar el audio de esta respuesta",
+      stop: "Detener audio",
+      free: "Flotante",
+      autoplay: "Leer nuevas respuestas automáticamente",
+      dictation: "Iniciar / finalizar dictado",
+      dictationUnavailable: "Abre un chat de ChatGPT con el micrófono de dictado disponible e inténtalo de nuevo.",
+      dictationHelp: "Si está disponible, configura primero el dictado en ChatGPT. Asigna la misma combinación compatible en los atajos de la extensión y elige Global. El atajo abre ChatGPT; terminar el dictado no envía el mensaje.",
+      move: "Flechas: mover. Mayús: 10 píxeles. Intro: guardar. Esc: cancelar.",
+      voiceQuestion: "¿Por qué algunas palabras suenan extrañas?",
+      voiceAnswer: "ChatGPT genera la voz y la pronunciación; Audio Controls gestiona la reproducción. Las letras repetidas, la jerga y las grafías inusuales pueden sonar inesperadas. Compara con Leer en voz alta de ChatGPT. Si solo ocurre con la extensión, avísanos para investigarlo."
+    },
+    fr: {
+      reloadAudio: "Recharger cette discussion pour obtenir un nouvel audio ? Terminez d’abord vos modifications ou envois de fichiers.",
+      regenerate: "Redemander l’audio de cette réponse",
+      stop: "Arrêter l’audio",
+      free: "Placement libre",
+      autoplay: "Lire automatiquement les nouvelles réponses",
+      dictation: "Démarrer / terminer la dictée",
+      dictationUnavailable: "Ouvrez un chat ChatGPT où le microphone de dictée est disponible, puis réessayez.",
+      dictationHelp: "Si possible, configurez d’abord la dictée dans ChatGPT. Attribuez la même combinaison compatible dans les raccourcis de l’extension et choisissez Global. ChatGPT passe au premier plan ; terminer la dictée n’envoie pas le message.",
+      move: "Flèches : déplacer. Maj : 10 pixels. Entrée : enregistrer. Échap : annuler.",
+      voiceQuestion: "Pourquoi certains mots semblent-ils étranges ?",
+      voiceAnswer: "ChatGPT génère la voix et la prononciation ; Audio Controls gère la lecture. Les lettres répétées, l’argot et les graphies inhabituelles peuvent produire des sons inattendus. Comparez avec la lecture native de ChatGPT. Si le problème apparaît uniquement avec l’extension, signalez-le-nous."
+    },
+    de: {
+      reloadAudio: "Diesen Chat für neues Audio neu laden? Bitte zuerst Änderungen und Uploads abschließen.",
+      regenerate: "Audio für diese Antwort neu anfordern",
+      stop: "Audio stoppen",
+      free: "Frei schwebend",
+      autoplay: "Neue Antworten automatisch vorlesen",
+      dictation: "Diktat starten / beenden",
+      dictationUnavailable: "Öffne einen ChatGPT-Chat mit verfügbarem Diktiermikrofon und versuche es erneut.",
+      dictationHelp: "Richte das Diktat zunächst in ChatGPT ein, sofern verfügbar. Weise in den Erweiterungskürzeln dieselbe kompatible Kombination zu und wähle Global. ChatGPT wird nach vorn geholt; das Beenden sendet die Nachricht nicht.",
+      move: "Pfeile: verschieben. Umschalt: 10 Pixel. Eingabe: speichern. Esc: abbrechen.",
+      voiceQuestion: "Warum klingen manche Wörter ungewöhnlich?",
+      voiceAnswer: "ChatGPT erzeugt Stimme und Aussprache; Audio Controls steuert die Wiedergabe. Wiederholte Buchstaben, Umgangssprache und ungewöhnliche Schreibweisen können unerwartet klingen. Vergleiche die native Vorlesefunktion von ChatGPT. Tritt es nur mit der Erweiterung auf, melde es uns bitte."
+    },
+    "pt-BR": {
+      reloadAudio: "Recarregar esta conversa para gerar um novo áudio? Conclua as edições e os envios de arquivos primeiro.",
+      regenerate: "Gerar novamente o áudio desta resposta",
+      stop: "Parar áudio",
+      free: "Posição livre",
+      autoplay: "Ler novas respostas automaticamente",
+      dictation: "Iniciar / concluir ditado",
+      dictationUnavailable: "Abra um chat do ChatGPT com o microfone de ditado disponível e tente novamente.",
+      dictationHelp: "Se disponível, configure primeiro o ditado no ChatGPT. Defina a mesma combinação compatível nos atalhos da extensão e selecione Global. O ChatGPT vem para frente; concluir o ditado não envia a mensagem.",
+      move: "Setas: mover. Shift: 10 pixels. Enter: salvar. Esc: cancelar.",
+      voiceQuestion: "Por que algumas palavras soam estranhas?",
+      voiceAnswer: "O ChatGPT gera a voz e a pronúncia; o Audio Controls controla a reprodução. Letras repetidas, gírias e grafias incomuns podem soar inesperadas. Compare com a leitura nativa do ChatGPT. Se acontecer só com a extensão, avise para investigarmos."
+    },
+    it: {
+      reloadAudio: "Ricaricare la chat per ottenere un nuovo audio? Prima completa le modifiche o il caricamento dei file.",
+      regenerate: "Rigenera l’audio di questa risposta",
+      stop: "Interrompi audio",
+      free: "Posizione libera",
+      autoplay: "Leggi automaticamente le nuove risposte",
+      dictation: "Avvia / termina dettatura",
+      dictationUnavailable: "Apri una chat di ChatGPT con il microfono di dettatura disponibile e riprova.",
+      dictationHelp: "Se disponibile, configura prima la dettatura in ChatGPT. Assegna la stessa combinazione compatibile nelle scorciatoie dell’estensione e scegli Globale. ChatGPT passa in primo piano; terminare la dettatura non invia il messaggio.",
+      move: "Frecce: sposta. Maiusc: 10 pixel. Invio: salva. Esc: annulla.",
+      voiceQuestion: "Perché alcune parole suonano strane?",
+      voiceAnswer: "ChatGPT genera voce e pronuncia; Audio Controls gestisce la riproduzione. Lettere ripetute, slang e grafie insolite possono produrre suoni inattesi. Confronta con la lettura nativa di ChatGPT. Se succede solo con l’estensione, segnalacelo."
+    },
+    nl: {
+      reloadAudio: "Deze chat opnieuw laden voor nieuwe audio? Rond eerst je bewerkingen en uploads af.",
+      regenerate: "Audio voor dit antwoord opnieuw aanvragen",
+      stop: "Audio stoppen",
+      free: "Vrij zwevend",
+      autoplay: "Nieuwe antwoorden automatisch voorlezen",
+      dictation: "Dicteren starten / afronden",
+      dictationUnavailable: "Open een ChatGPT-chat met een beschikbare dicteermicrofoon en probeer opnieuw.",
+      dictationHelp: "Stel dicteren eerst in ChatGPT in, indien beschikbaar. Kies dezelfde geschikte toetscombinatie bij de extensiesneltoetsen en selecteer Globaal. ChatGPT komt naar voren; afronden verstuurt het bericht niet.",
+      move: "Pijlen: verplaatsen. Shift: 10 pixels. Enter: opslaan. Esc: annuleren.",
+      voiceQuestion: "Waarom klinken sommige woorden vreemd?",
+      voiceAnswer: "ChatGPT maakt de stem en uitspraak; Audio Controls regelt het afspelen. Herhaalde letters, straattaal en ongebruikelijke spelling kunnen vreemd klinken. Vergelijk met de ingebouwde voorleesfunctie van ChatGPT. Meld het als het alleen met de extensie gebeurt."
+    },
+    sv: {
+      reloadAudio: "Ladda om chatten för att få nytt ljud? Slutför först ändringar och uppladdningar.",
+      regenerate: "Begär nytt ljud för det här svaret",
+      stop: "Stoppa ljud",
+      free: "Fri placering",
+      autoplay: "Läs upp nya svar automatiskt",
+      dictation: "Starta / avsluta diktering",
+      dictationUnavailable: "Öppna en ChatGPT-chatt där dikteringsmikrofonen är tillgänglig och försök igen.",
+      dictationHelp: "Ställ först in diktering i ChatGPT om det går. Välj samma kompatibla tangentkombination i tilläggets genvägar och välj Global. ChatGPT visas i förgrunden; avslutad diktering skickar inte meddelandet.",
+      move: "Piltangenter: flytta. Skift: 10 pixlar. Retur: spara. Esc: avbryt.",
+      voiceQuestion: "Varför låter vissa ord konstiga?",
+      voiceAnswer: "ChatGPT skapar rösten och uttalet; Audio Controls hanterar uppspelningen. Upprepade bokstäver, slang och ovanliga stavningar kan låta oväntat. Jämför med ChatGPT:s inbyggda uppläsning. Rapportera om det bara händer med tillägget."
+    },
+    nb: {
+      reloadAudio: "Laste inn samtalen på nytt for å få ny lyd? Fullfør redigeringer og opplastinger først.",
+      regenerate: "Be om ny lyd for dette svaret",
+      stop: "Stopp lyd",
+      free: "Fri plassering",
+      autoplay: "Les nye svar automatisk",
+      dictation: "Start / avslutt diktering",
+      dictationUnavailable: "Åpne en ChatGPT-chat med tilgjengelig dikteringsmikrofon og prøv igjen.",
+      dictationHelp: "Still først inn diktering i ChatGPT hvis tilgjengelig. Velg samme kompatible tastekombinasjon i utvidelsens snarveier og velg Global. ChatGPT hentes frem; avsluttet diktering sender ikke meldingen.",
+      move: "Piltaster: flytt. Shift: 10 piksler. Enter: lagre. Esc: avbryt.",
+      voiceQuestion: "Hvorfor høres noen ord rare ut?",
+      voiceAnswer: "ChatGPT lager stemmen og uttalen; Audio Controls styrer avspillingen. Gjentatte bokstaver, slang og uvanlig stavemåte kan høres rart ut. Sammenlign med ChatGPTs innebygde opplesning. Meld fra hvis det bare skjer med utvidelsen."
+    },
+    da: {
+      reloadAudio: "Genindlæs chatten for at få ny lyd? Afslut først redigeringer og uploads.",
+      regenerate: "Bed om ny lyd til dette svar",
+      stop: "Stop lyd",
+      free: "Fri placering",
+      autoplay: "Læs nye svar automatisk",
+      dictation: "Start / afslut diktering",
+      dictationUnavailable: "Åbn en ChatGPT-chat med en tilgængelig dikteringsmikrofon, og prøv igen.",
+      dictationHelp: "Indstil først diktering i ChatGPT, hvis muligt. Vælg samme kompatible tastkombination i udvidelsens genveje, og vælg Global. ChatGPT vises forrest; afsluttet diktering sender ikke beskeden.",
+      move: "Piletaster: flyt. Skift: 10 pixels. Enter: gem. Esc: annuller.",
+      voiceQuestion: "Hvorfor lyder nogle ord mærkelige?",
+      voiceAnswer: "ChatGPT skaber stemmen og udtalen; Audio Controls styrer afspilningen. Gentagne bogstaver, slang og usædvanlige stavemåder kan lyde uventet. Sammenlign med ChatGPTs indbyggede oplæsning. Meld det, hvis det kun sker med udvidelsen."
+    },
+    fi: {
+      reloadAudio: "Ladataanko keskustelu uudelleen uutta äänitettä varten? Viimeistele ensin muokkaukset ja tiedostojen lähetys.",
+      regenerate: "Pyydä uusi äänite tästä vastauksesta",
+      stop: "Pysäytä ääni",
+      free: "Vapaa sijoittelu",
+      autoplay: "Lue uudet vastaukset automaattisesti",
+      dictation: "Aloita / lopeta sanelu",
+      dictationUnavailable: "Avaa ChatGPT-keskustelu, jossa sanelumikrofoni on käytettävissä, ja yritä uudelleen.",
+      dictationHelp: "Määritä ensin sanelu ChatGPT:ssä, jos mahdollista. Aseta sama yhteensopiva näppäinyhdistelmä laajennuksen pikanäppäimiin ja valitse Yleinen. ChatGPT tuodaan eteen; sanelun lopetus ei lähetä viestiä.",
+      move: "Nuolet: siirrä. Vaihto: 10 pikseliä. Enter: tallenna. Esc: peruuta.",
+      voiceQuestion: "Miksi jotkin sanat kuulostavat oudoilta?",
+      voiceAnswer: "ChatGPT tuottaa äänen ja ääntämisen; Audio Controls ohjaa toistoa. Toistuvat kirjaimet, slangi ja erikoiset kirjoitusasut voivat kuulostaa oudoilta. Vertaa ChatGPT:n omaan ääneenlukuun. Ilmoita, jos ongelma ilmenee vain laajennusta käytettäessä."
+    },
+    pl: {
+      reloadAudio: "Odświeżyć czat, aby uzyskać nowe nagranie? Najpierw zakończ edycję i przesyłanie plików.",
+      regenerate: "Wygeneruj ponownie dźwięk tej odpowiedzi",
+      stop: "Zatrzymaj dźwięk",
+      free: "Swobodne położenie",
+      autoplay: "Automatycznie czytaj nowe odpowiedzi",
+      dictation: "Rozpocznij / zakończ dyktowanie",
+      dictationUnavailable: "Otwórz czat ChatGPT z dostępnym mikrofonem dyktowania i spróbuj ponownie.",
+      dictationHelp: "Jeśli to możliwe, najpierw skonfiguruj dyktowanie w ChatGPT. Ustaw tę samą zgodną kombinację w skrótach rozszerzenia i wybierz Globalny. ChatGPT pojawi się na pierwszym planie; zakończenie dyktowania nie wysyła wiadomości.",
+      move: "Strzałki: przesuń. Shift: 10 pikseli. Enter: zapisz. Esc: anuluj.",
+      voiceQuestion: "Dlaczego niektóre słowa brzmią dziwnie?",
+      voiceAnswer: "ChatGPT tworzy głos i wymowę; Audio Controls steruje odtwarzaniem. Powtórzone litery, slang i nietypowa pisownia mogą brzmieć zaskakująco. Porównaj z wbudowanym czytaniem ChatGPT. Jeśli problem występuje tylko z rozszerzeniem, zgłoś go nam."
+    },
+    ro: {
+      reloadAudio: "Reîncarci conversația pentru o nouă înregistrare? Termină mai întâi modificările și încărcarea fișierelor.",
+      regenerate: "Generează din nou sunetul pentru acest răspuns",
+      stop: "Oprește sunetul",
+      free: "Poziționare liberă",
+      autoplay: "Citește automat răspunsurile noi",
+      dictation: "Pornește / încheie dictarea",
+      dictationUnavailable: "Deschide un chat ChatGPT cu microfonul de dictare disponibil și încearcă din nou.",
+      dictationHelp: "Configurează mai întâi dictarea în ChatGPT, dacă este disponibilă. Atribuie aceeași combinație compatibilă în scurtăturile extensiei și alege Global. ChatGPT apare în prim-plan; încheierea dictării nu trimite mesajul.",
+      move: "Săgeți: mută. Shift: 10 pixeli. Enter: salvează. Esc: anulează.",
+      voiceQuestion: "De ce unele cuvinte sună ciudat?",
+      voiceAnswer: "ChatGPT generează vocea și pronunția; Audio Controls gestionează redarea. Literele repetate, argoul și ortografia neobișnuită pot suna neașteptat. Compară cu citirea nativă ChatGPT. Dacă apare doar cu extensia, raportează problema."
+    },
+    tr: {
+      reloadAudio: "Yeni ses almak için bu sohbet yeniden yüklensin mi? Önce düzenlemeleri ve dosya yüklemelerini tamamlayın.",
+      regenerate: "Bu yanıtın sesini yeniden oluştur",
+      stop: "Sesi durdur",
+      free: "Serbest yerleşim",
+      autoplay: "Yeni yanıtları otomatik oku",
+      dictation: "Dikteyi başlat / bitir",
+      dictationUnavailable: "Dikte mikrofonu kullanılabilir olan bir ChatGPT sohbeti açıp yeniden deneyin.",
+      dictationHelp: "Varsa önce ChatGPT ayarlarında dikteyi yapılandırın. Uzantı kısayollarında aynı uyumlu tuş birleşimini atayıp Genel’i seçin. ChatGPT öne gelir; dikteyi bitirmek mesajı göndermez.",
+      move: "Oklar: taşı. Shift: 10 piksel. Enter: kaydet. Esc: iptal.",
+      voiceQuestion: "Bazı kelimeler neden tuhaf geliyor?",
+      voiceAnswer: "Sesi ve telaffuzu ChatGPT üretir; Audio Controls oynatmayı yönetir. Tekrarlanan harfler, argo ve sıra dışı yazımlar beklenmedik duyulabilir. ChatGPT’nin kendi sesli okumasıyla karşılaştırın. Yalnızca uzantı açıkken oluyorsa araştırabilmemiz için bildirin."
+    },
+    "es-419": {
+      reloadAudio: "¿Recargar este chat para obtener audio nuevo? Termina de editar o subir archivos primero.",
+      regenerate: "Volver a generar el audio de esta respuesta",
+      stop: "Detener audio",
+      free: "Flotante",
+      autoplay: "Leer nuevas respuestas automáticamente",
+      dictation: "Iniciar / finalizar dictado",
+      dictationUnavailable: "Abre un chat de ChatGPT con el micrófono de dictado disponible e inténtalo de nuevo.",
+      dictationHelp: "Si está disponible, configura primero el dictado en ChatGPT. Asigna la misma combinación compatible en los atajos de la extensión y elige Global. El atajo abre ChatGPT; terminar el dictado no envía el mensaje.",
+      move: "Flechas: mover. Mayús: 10 píxeles. Intro: guardar. Esc: cancelar.",
+      voiceQuestion: "¿Por qué algunas palabras suenan extrañas?",
+      voiceAnswer: "ChatGPT genera la voz y la pronunciación; Audio Controls gestiona la reproducción. Las letras repetidas, la jerga y las grafías inusuales pueden sonar inesperadas. Compara con Leer en voz alta de ChatGPT. Si solo ocurre con la extensión, avísanos para investigarlo."
+    },
+    "fr-CA": {
+      reloadAudio: "Recharger cette discussion pour obtenir un nouvel audio ? Terminez d’abord vos modifications ou envois de fichiers.",
+      regenerate: "Redemander l’audio de cette réponse",
+      stop: "Arrêter l’audio",
+      free: "Placement libre",
+      autoplay: "Lire automatiquement les nouvelles réponses",
+      dictation: "Démarrer / terminer la dictée",
+      dictationUnavailable: "Ouvrez un chat ChatGPT où le microphone de dictée est disponible, puis réessayez.",
+      dictationHelp: "Si possible, configurez d’abord la dictée dans ChatGPT. Attribuez la même combinaison compatible dans les raccourcis de l’extension et choisissez Global. ChatGPT passe au premier plan ; terminer la dictée n’envoie pas le message.",
+      move: "Flèches : déplacer. Maj : 10 pixels. Entrée : enregistrer. Échap : annuler.",
+      voiceQuestion: "Pourquoi certains mots semblent-ils étranges ?",
+      voiceAnswer: "ChatGPT génère la voix et la prononciation ; Audio Controls gère la lecture. Les lettres répétées, l’argot et les graphies inhabituelles peuvent produire des sons inattendus. Comparez avec la lecture native de ChatGPT. Si le problème apparaît uniquement avec l’extension, signalez-le-nous."
+    },
+    "pt-PT": {
+      reloadAudio: "Recarregar esta conversa para obter um novo áudio? Conclua primeiro as edições e os carregamentos.",
+      regenerate: "Voltar a gerar o áudio desta resposta",
+      stop: "Parar áudio",
+      free: "Posição livre",
+      autoplay: "Ler novas respostas automaticamente",
+      dictation: "Iniciar / concluir ditado",
+      dictationUnavailable: "Abra um chat do ChatGPT com o microfone de ditado disponível e tente novamente.",
+      dictationHelp: "Se disponível, configure primeiro o ditado no ChatGPT. Defina a mesma combinação compatível nos atalhos da extensão e selecione Global. O ChatGPT vem para frente; concluir o ditado não envia a mensagem.",
+      move: "Setas: mover. Shift: 10 pixels. Enter: salvar. Esc: cancelar.",
+      voiceQuestion: "Por que algumas palavras soam estranhas?",
+      voiceAnswer: "O ChatGPT gera a voz e a pronúncia; o Audio Controls controla a reprodução. Letras repetidas, gírias e grafias incomuns podem soar inesperadas. Compare com a leitura nativa do ChatGPT. Se acontecer só com a extensão, avise para investigarmos."
+    },
+    ru: {
+      reloadAudio: "Перезагрузить чат для новой озвучки? Сначала завершите редактирование и загрузку файлов.",
+      regenerate: "Заново озвучить этот ответ",
+      stop: "Остановить аудио",
+      free: "Свободное размещение",
+      autoplay: "Автоматически читать новые ответы",
+      dictation: "Начать / завершить диктовку",
+      dictationUnavailable: "Откройте чат ChatGPT с доступным микрофоном диктовки и повторите попытку.",
+      dictationHelp: "Сначала настройте диктовку в ChatGPT, если такая настройка доступна. Назначьте совместимое сочетание в горячих клавишах расширения и выберите глобальную область. ChatGPT выйдет на передний план; завершение диктовки не отправляет сообщение.",
+      move: "Стрелки: перемещение. Shift: 10 пикселей. Enter: сохранить. Esc: отменить.",
+      voiceQuestion: "Почему некоторые слова звучат странно?",
+      voiceAnswer: "Голос и произношение создаёт ChatGPT; Audio Controls управляет воспроизведением. Повторяющиеся буквы, сленг и необычное написание могут звучать неожиданно. Сравните со встроенным чтением ChatGPT. Если проблема возникает только с расширением, сообщите нам."
+    },
+    uk: {
+      reloadAudio: "Перезавантажити чат для нового озвучення? Спочатку завершіть редагування й завантаження файлів.",
+      regenerate: "Озвучити цю відповідь заново",
+      stop: "Зупинити аудіо",
+      free: "Вільне розташування",
+      autoplay: "Автоматично читати нові відповіді",
+      dictation: "Почати / завершити диктування",
+      dictationUnavailable: "Відкрийте чат ChatGPT із доступним мікрофоном диктування й повторіть спробу.",
+      dictationHelp: "Спочатку налаштуйте диктування в ChatGPT, якщо можливо. Призначте таке саме сумісне сполучення в скороченнях розширення та виберіть глобальну дію. ChatGPT вийде на передній план; завершення диктування не надсилає повідомлення.",
+      move: "Стрілки: перемістити. Shift: 10 пікселів. Enter: зберегти. Esc: скасувати.",
+      voiceQuestion: "Чому деякі слова звучать дивно?",
+      voiceAnswer: "Голос і вимову створює ChatGPT; Audio Controls керує відтворенням. Повторені літери, сленг і незвичне написання можуть звучати несподівано. Порівняйте зі вбудованим читанням ChatGPT. Якщо це трапляється лише з розширенням, повідомте нам."
+    },
+    cs: {
+      reloadAudio: "Znovu načíst tento chat pro nový zvuk? Nejprve dokončete úpravy a nahrávání souborů.",
+      regenerate: "Znovu vytvořit zvuk této odpovědi",
+      stop: "Zastavit zvuk",
+      free: "Volné umístění",
+      autoplay: "Automaticky číst nové odpovědi",
+      dictation: "Spustit / ukončit diktování",
+      dictationUnavailable: "Otevřete chat ChatGPT s dostupným mikrofonem pro diktování a zkuste to znovu.",
+      dictationHelp: "Pokud lze, nejprve nastavte diktování v ChatGPT. Přiřaďte stejnou kompatibilní kombinaci ve zkratkách rozšíření a zvolte Globální. ChatGPT se zobrazí vpředu; ukončení diktování zprávu neodešle.",
+      move: "Šipky: posun. Shift: 10 pixelů. Enter: uložit. Esc: zrušit.",
+      voiceQuestion: "Proč některá slova znějí zvláštně?",
+      voiceAnswer: "Hlas a výslovnost vytváří ChatGPT; Audio Controls ovládá přehrávání. Opakovaná písmena, slang a nezvyklý pravopis mohou znít nečekaně. Porovnejte s nativním čtením ChatGPT. Pokud se to děje jen s rozšířením, nahlaste nám to."
+    },
+    sk: {
+      reloadAudio: "Znova načítať tento čet pre nový zvuk? Najprv dokončite úpravy a nahrávanie súborov.",
+      regenerate: "Znova vytvoriť zvuk tejto odpovede",
+      stop: "Zastaviť zvuk",
+      free: "Voľné umiestnenie",
+      autoplay: "Automaticky čítať nové odpovede",
+      dictation: "Spustiť / ukončiť diktovanie",
+      dictationUnavailable: "Otvorte chat ChatGPT s dostupným mikrofónom na diktovanie a skúste to znova.",
+      dictationHelp: "Ak je to možné, najprv nastavte diktovanie v ChatGPT. Priraďte rovnakú kompatibilnú kombináciu v skratkách rozšírenia a vyberte Globálne. ChatGPT sa zobrazí vpredu; ukončenie diktovania správu neodošle.",
+      move: "Šípky: posun. Shift: 10 pixelov. Enter: uložiť. Esc: zrušiť.",
+      voiceQuestion: "Prečo niektoré slová znejú zvláštne?",
+      voiceAnswer: "Hlas a výslovnosť vytvára ChatGPT; Audio Controls ovláda prehrávanie. Opakované písmená, slang a nezvyčajný pravopis môžu znieť nečakane. Porovnajte s natívnym čítaním ChatGPT. Ak sa to deje iba s rozšírením, nahláste nám to."
+    },
+    sl: {
+      reloadAudio: "Znova naložim klepet za nov zvočni zapis? Najprej dokončajte urejanje in nalaganje datotek.",
+      regenerate: "Znova ustvari zvok tega odgovora",
+      stop: "Ustavi zvok",
+      free: "Prosta postavitev",
+      autoplay: "Samodejno beri nove odgovore",
+      dictation: "Začni / končaj narekovanje",
+      dictationUnavailable: "Odprite klepet ChatGPT z razpoložljivim mikrofonom za narekovanje in poskusite znova.",
+      dictationHelp: "Najprej nastavite narekovanje v ChatGPT, če je na voljo. V bližnjicah razširitve nastavite isto združljivo kombinacijo in izberite Globalno. ChatGPT pride v ospredje; konec narekovanja ne pošlje sporočila.",
+      move: "Puščice: premik. Shift: 10 pik. Enter: shrani. Esc: prekliči.",
+      voiceQuestion: "Zakaj nekatere besede zvenijo nenavadno?",
+      voiceAnswer: "ChatGPT ustvari glas in izgovarjavo; Audio Controls upravlja predvajanje. Ponavljajoče se črke, sleng in nenavaden zapis lahko zvenijo nepričakovano. Primerjajte z branjem v ChatGPT. Če se to dogaja le z razširitvijo, nam sporočite."
+    },
+    hr: {
+      reloadAudio: "Ponovno učitati razgovor za novi zvučni zapis? Prvo dovršite uređivanje i prijenos datoteka.",
+      regenerate: "Ponovno izradi zvučni zapis ovog odgovora",
+      stop: "Zaustavi zvuk",
+      free: "Slobodan položaj",
+      autoplay: "Automatski čitaj nove odgovore",
+      dictation: "Pokreni / završi diktiranje",
+      dictationUnavailable: "Otvorite ChatGPT razgovor s dostupnim mikrofonom za diktiranje i pokušajte ponovno.",
+      dictationHelp: "Prvo postavite diktiranje u ChatGPT-u ako je dostupno. Dodijelite istu podržanu kombinaciju u prečacima proširenja i odaberite Globalno. ChatGPT dolazi u prvi plan; završetak diktiranja ne šalje poruku.",
+      move: "Strelice: pomak. Shift: 10 piksela. Enter: spremi. Esc: odustani.",
+      voiceQuestion: "Zašto neke riječi zvuče neobično?",
+      voiceAnswer: "ChatGPT stvara glas i izgovor; Audio Controls upravlja reprodukcijom. Ponavljanje slova, sleng i neobičan pravopis mogu zvučati neočekivano. Usporedite s ugrađenim čitanjem ChatGPT-a. Ako se događa samo s proširenjem, prijavite nam."
+    },
+    bs: {
+      reloadAudio: "Ponovo učitati razgovor radi novog zvučnog zapisa? Prvo završite izmjene i prijenos datoteka.",
+      regenerate: "Ponovo napravi zvučni zapis ovog odgovora",
+      stop: "Zaustavi zvuk",
+      free: "Slobodan položaj",
+      autoplay: "Automatski čitaj nove odgovore",
+      dictation: "Pokreni / završi diktiranje",
+      dictationUnavailable: "Otvorite ChatGPT razgovor s dostupnim mikrofonom za diktiranje i pokušajte ponovo.",
+      dictationHelp: "Prvo podesite diktiranje u ChatGPT-u ako je dostupno. Dodijelite istu podržanu kombinaciju u prečicama proširenja i izaberite Globalno. ChatGPT dolazi u prvi plan; završetak diktiranja ne šalje poruku.",
+      move: "Strelice: pomjeranje. Shift: 10 piksela. Enter: sačuvaj. Esc: otkaži.",
+      voiceQuestion: "Zašto neke riječi zvuče neobično?",
+      voiceAnswer: "ChatGPT stvara glas i izgovor; Audio Controls upravlja reprodukcijom. Ponavljanje slova, sleng i neobičan pravopis mogu zvučati neočekivano. Uporedite s ugrađenim čitanjem ChatGPT-a. Ako se događa samo s proširenjem, prijavite nam."
+    },
+    sr: {
+      reloadAudio: "Поново учитати разговор ради новог звука? Прво завршите измене и отпремање датотека.",
+      regenerate: "Поново направи звучни запис овог одговора",
+      stop: "Заустави звук",
+      free: "Слободан положај",
+      autoplay: "Аутоматски читај нове одговоре",
+      dictation: "Покрени / заврши диктирање",
+      dictationUnavailable: "Отворите ChatGPT разговор са доступним микрофоном за диктирање и покушајте поново.",
+      dictationHelp: "Прво подесите диктирање у ChatGPT-у ако је доступно. Доделите исту подржану комбинацију у пречицама проширења и изаберите Глобално. ChatGPT долази у први план; завршетак диктирања не шаље поруку.",
+      move: "Стрелице: померање. Shift: 10 пиксела. Enter: сачувај. Esc: откажи.",
+      voiceQuestion: "Зашто неке речи звуче необично?",
+      voiceAnswer: "ChatGPT ствара глас и изговор; Audio Controls управља репродукцијом. Понављање слова, сленг и необичан правопис могу звучати неочекивано. Упоредите са уграђеним читањем ChatGPT-а. Ако се дешава само са проширењем, пријавите нам."
+    },
+    bg: {
+      reloadAudio: "Да се презареди ли чатът за нов аудиозапис? Първо завършете редакциите и качването на файлове.",
+      regenerate: "Създаване на нов аудиозапис на този отговор",
+      stop: "Спиране на звука",
+      free: "Свободно разположение",
+      autoplay: "Автоматично прочитане на новите отговори",
+      dictation: "Начало / край на диктовката",
+      dictationUnavailable: "Отворете чат в ChatGPT с достъпен микрофон за диктовка и опитайте отново.",
+      dictationHelp: "Първо настройте диктовката в ChatGPT, ако е възможно. Задайте същата съвместима комбинация в преките пътища на разширението и изберете Глобално. ChatGPT излиза отпред; приключването на диктовката не изпраща съобщението.",
+      move: "Стрелки: преместване. Shift: 10 пиксела. Enter: запазване. Esc: отказ.",
+      voiceQuestion: "Защо някои думи звучат странно?",
+      voiceAnswer: "ChatGPT създава гласа и произношението; Audio Controls управлява възпроизвеждането. Повтарящи се букви, жаргон и необичаен правопис може да звучат неочаквано. Сравнете с вграденото четене на ChatGPT. Ако се случва само с разширението, съобщете ни."
+    },
+    mk: {
+      reloadAudio: "Да се превчита разговорот за нова аудиоснимка? Прво завршете со уредувањето и прикачувањето датотеки.",
+      regenerate: "Повторно создај аудиоснимка од овој одговор",
+      stop: "Запри го звукот",
+      free: "Слободна положба",
+      autoplay: "Автоматски читај нови одговори",
+      dictation: "Почни / заврши диктирање",
+      dictationUnavailable: "Отворете ChatGPT разговор со достапен микрофон за диктирање и обидете се повторно.",
+      dictationHelp: "Прво поставете диктирање во ChatGPT, ако е достапно. Доделете ја истата поддржана комбинација во кратенките на додатокот и изберете Глобално. ChatGPT доаѓа напред; завршувањето не ја испраќа пораката.",
+      move: "Стрелки: помести. Shift: 10 пиксели. Enter: зачувај. Esc: откажи.",
+      voiceQuestion: "Зошто некои зборови звучат чудно?",
+      voiceAnswer: "ChatGPT ги создава гласот и изговорот; Audio Controls го управува пуштањето. Повторени букви, сленг и необичен правопис може да звучат неочекувано. Споредете со вграденото читање на ChatGPT. Ако се случува само со додатокот, пријавете ни."
+    },
+    hu: {
+      reloadAudio: "Újratölti a beszélgetést új hangfelvételhez? Előbb fejezze be a szerkesztést és a feltöltést.",
+      regenerate: "A válasz hanganyagának újragenerálása",
+      stop: "Hang leállítása",
+      free: "Szabad elhelyezés",
+      autoplay: "Új válaszok automatikus felolvasása",
+      dictation: "Diktálás indítása / befejezése",
+      dictationUnavailable: "Nyiss meg egy ChatGPT-beszélgetést, ahol elérhető a diktálás mikrofonja, majd próbáld újra.",
+      dictationHelp: "Ha elérhető, először állítsd be a diktálást a ChatGPT-ben. Add meg ugyanazt a támogatott kombinációt a bővítmény gyorsbillentyűinél, és válaszd a Globális módot. A ChatGPT előtérbe kerül; a befejezés nem küldi el az üzenetet.",
+      move: "Nyilak: mozgatás. Shift: 10 képpont. Enter: mentés. Esc: mégse.",
+      voiceQuestion: "Miért hangzik néhány szó furcsán?",
+      voiceAnswer: "A hangot és a kiejtést a ChatGPT hozza létre; az Audio Controls a lejátszást vezérli. Az ismételt betűk, a szleng és a szokatlan írásmód meglepően hangozhat. Hasonlítsd össze a ChatGPT saját felolvasásával. Ha csak a bővítménnyel jelentkezik, jelezd nekünk."
+    },
+    el: {
+      reloadAudio: "Να φορτωθεί ξανά η συνομιλία για νέο ήχο; Ολοκληρώστε πρώτα την επεξεργασία και τη μεταφόρτωση αρχείων.",
+      regenerate: "Δημιουργία νέου ήχου για αυτή την απάντηση",
+      stop: "Διακοπή ήχου",
+      free: "Ελεύθερη τοποθέτηση",
+      autoplay: "Αυτόματη ανάγνωση νέων απαντήσεων",
+      dictation: "Έναρξη / ολοκλήρωση υπαγόρευσης",
+      dictationUnavailable: "Ανοίξτε μια συνομιλία ChatGPT με διαθέσιμο μικρόφωνο υπαγόρευσης και δοκιμάστε ξανά.",
+      dictationHelp: "Ρυθμίστε πρώτα την υπαγόρευση στο ChatGPT, αν διατίθεται. Ορίστε τον ίδιο συμβατό συνδυασμό στις συντομεύσεις της επέκτασης και επιλέξτε Καθολική. Το ChatGPT έρχεται μπροστά· η ολοκλήρωση δεν στέλνει το μήνυμα.",
+      move: "Βέλη: μετακίνηση. Shift: 10 εικονοστοιχεία. Enter: αποθήκευση. Esc: ακύρωση.",
+      voiceQuestion: "Γιατί κάποιες λέξεις ακούγονται παράξενα;",
+      voiceAnswer: "Το ChatGPT δημιουργεί τη φωνή και την προφορά· το Audio Controls διαχειρίζεται την αναπαραγωγή. Επαναλαμβανόμενα γράμματα, αργκό και ασυνήθιστη ορθογραφία μπορεί να ακούγονται απρόσμενα. Συγκρίνετε με την ενσωματωμένη ανάγνωση του ChatGPT. Αν συμβαίνει μόνο με την επέκταση, αναφέρετέ το."
+    },
+    ca: {
+      reloadAudio: "Vols tornar a carregar el xat per obtenir un àudio nou? Acaba primer les edicions i les pujades de fitxers.",
+      regenerate: "Torna a generar l’àudio d’aquesta resposta",
+      stop: "Atura l’àudio",
+      free: "Posició lliure",
+      autoplay: "Llegeix les respostes noves automàticament",
+      dictation: "Inicia / acaba el dictat",
+      dictationUnavailable: "Obre un xat de ChatGPT amb el micròfon de dictat disponible i torna-ho a provar.",
+      dictationHelp: "Si és possible, configura primer el dictat al ChatGPT. Assigna la mateixa combinació compatible a les dreceres de l’extensió i tria Global. ChatGPT passa al davant; acabar el dictat no envia el missatge.",
+      move: "Fletxes: mou. Maj: 10 píxels. Retorn: desa. Esc: cancel·la.",
+      voiceQuestion: "Per què algunes paraules sonen estranyes?",
+      voiceAnswer: "ChatGPT genera la veu i la pronunciació; Audio Controls gestiona la reproducció. Les lletres repetides, l’argot i les grafies inusuals poden sonar inesperades. Compara amb la lectura nativa de ChatGPT. Si només passa amb l’extensió, avisa’ns."
+    },
+    ja: {
+      reloadAudio: "新しい音声を取得するためにチャットを再読み込みしますか？ 編集やアップロードを先に完了してください。",
+      regenerate: "この回答の音声を再生成",
+      stop: "音声を停止",
+      free: "自由配置",
+      autoplay: "新しい回答を自動で読み上げる",
+      dictation: "音声入力を開始／終了",
+      dictationUnavailable: "音声入力のマイクが使えるChatGPTのチャットを開いて、もう一度お試しください。",
+      dictationHelp: "設定がある場合は、まずChatGPTで音声入力を設定してください。拡張機能のショートカットに同じ対応キーを割り当て、「グローバル」を選びます。ChatGPTが前面に表示されます。入力を終了してもメッセージは送信されません。",
+      move: "矢印キーで移動、Shift併用で10ピクセル。Enterで保存、Escで取り消し。",
+      voiceQuestion: "単語が不自然に聞こえるのはなぜですか？",
+      voiceAnswer: "声と発音はChatGPTが生成し、Audio Controlsは再生を操作します。繰り返した文字、俗語、特殊な表記は予想外の発音になることがあります。ChatGPT標準の読み上げと比べてください。拡張機能を使う場合だけ違う音になるなら、調査のためご報告ください。"
+    },
+    ko: {
+      reloadAudio: "새 음성을 받으려면 이 채팅을 새로고침할까요? 먼저 편집이나 파일 업로드를 마쳐 주세요.",
+      regenerate: "이 답변의 음성 다시 생성",
+      stop: "오디오 정지",
+      free: "자유 배치",
+      autoplay: "새 답변 자동 읽기",
+      dictation: "받아쓰기 시작 / 완료",
+      dictationUnavailable: "받아쓰기 마이크를 사용할 수 있는 ChatGPT 채팅을 열고 다시 시도하세요.",
+      dictationHelp: "설정이 있다면 먼저 ChatGPT에서 받아쓰기를 설정하세요. 확장 프로그램 단축키에 같은 호환 키 조합을 지정하고 전역을 선택하세요. ChatGPT가 앞으로 표시됩니다. 받아쓰기를 끝내도 메시지를 보내지는 않습니다.",
+      move: "방향키로 이동, Shift와 함께 누르면 10픽셀. Enter로 저장, Esc로 취소.",
+      voiceQuestion: "일부 단어가 이상하게 들리는 이유는 무엇인가요?",
+      voiceAnswer: "음성과 발음은 ChatGPT가 생성하고 Audio Controls는 재생을 제어합니다. 반복된 글자, 속어, 특이한 철자는 예상치 못한 소리를 낼 수 있습니다. ChatGPT 기본 읽기 기능과 비교해 보세요. 확장 프로그램을 사용할 때만 다르게 들린다면 조사할 수 있도록 알려 주세요."
+    },
+    "zh-CN": {
+      reloadAudio: "重新加载此对话以获取新语音？请先完成编辑和文件上传。",
+      regenerate: "重新生成这条回复的语音",
+      stop: "停止音频",
+      free: "自由悬浮",
+      autoplay: "自动朗读新回复",
+      dictation: "开始／结束听写",
+      dictationUnavailable: "请打开可使用听写麦克风的 ChatGPT 聊天，然后重试。",
+      dictationHelp: "如果有此设置，请先在 ChatGPT 中配置听写，再在扩展快捷键中设置相同的兼容组合并选择“全局”。快捷键会将 ChatGPT 切到前台；结束听写不会发送消息。",
+      move: "方向键移动；按住 Shift 移动 10 像素。Enter 保存，Esc 取消。",
+      voiceQuestion: "为什么有些词听起来很奇怪？",
+      voiceAnswer: "声音和发音由 ChatGPT 生成，Audio Controls 负责播放控制。重复字母、俚语和特殊拼写可能产生意外发音。请与 ChatGPT 原生朗读对比。如果仅启用扩展时声音不同，请反馈给我们以便调查。"
+    },
+    "zh-TW": {
+      reloadAudio: "要重新載入這個對話以取得新的語音嗎？請先完成編輯和檔案上傳。",
+      regenerate: "重新產生這則回覆的語音",
+      stop: "停止音訊",
+      free: "自由浮動",
+      autoplay: "自動朗讀新回覆",
+      dictation: "開始／結束聽寫",
+      dictationUnavailable: "請開啟可使用聽寫麥克風的 ChatGPT 聊天，然後重試。",
+      dictationHelp: "若有此設定，請先在 ChatGPT 設定聽寫，再於擴充功能快捷鍵設定相同的相容組合並選擇「全域」。快捷鍵會將 ChatGPT 帶到前景；結束聽寫不會傳送訊息。",
+      move: "方向鍵移動；按住 Shift 移動 10 像素。Enter 儲存，Esc 取消。",
+      voiceQuestion: "為什麼有些詞聽起來很奇怪？",
+      voiceAnswer: "聲音和發音由 ChatGPT 產生，Audio Controls 負責播放控制。重複字母、俚語及特殊拼寫可能產生意外的發音。請與 ChatGPT 原生朗讀比較。若僅啟用擴充功能時聲音不同，請回報給我們以便調查。"
+    },
+    vi: {
+      reloadAudio: "Tải lại cuộc trò chuyện để lấy âm thanh mới? Hãy hoàn tất chỉnh sửa và tải tệp lên trước.",
+      regenerate: "Tạo lại âm thanh cho câu trả lời này",
+      stop: "Dừng âm thanh",
+      free: "Vị trí tự do",
+      autoplay: "Tự động đọc câu trả lời mới",
+      dictation: "Bắt đầu / kết thúc đọc chính tả",
+      dictationUnavailable: "Mở cuộc trò chuyện ChatGPT có micrô đọc chính tả rồi thử lại.",
+      dictationHelp: "Nếu có, hãy thiết lập đọc chính tả trong ChatGPT trước. Gán cùng tổ hợp phím tương thích trong phím tắt tiện ích và chọn Toàn cục. ChatGPT sẽ được đưa lên trước; kết thúc đọc chính tả không gửi tin nhắn.",
+      move: "Phím mũi tên: di chuyển. Shift: 10 pixel. Enter: lưu. Esc: hủy.",
+      voiceQuestion: "Vì sao một số từ nghe lạ?",
+      voiceAnswer: "ChatGPT tạo giọng nói và phát âm; Audio Controls điều khiển phát. Chữ lặp, tiếng lóng và cách viết khác thường có thể nghe ngoài dự kiến. Hãy so sánh với tính năng đọc gốc của ChatGPT. Nếu chỉ khác khi bật tiện ích, hãy báo để chúng tôi kiểm tra."
+    },
+    hi: {
+      reloadAudio: "नया ऑडियो पाने के लिए यह चैट फिर से लोड करें? पहले संपादन और फ़ाइल अपलोड पूरे कर लें।",
+      regenerate: "इस जवाब का ऑडियो फिर से बनाएँ",
+      stop: "ऑडियो रोकें",
+      free: "स्वतंत्र स्थान",
+      autoplay: "नए जवाब अपने आप पढ़ें",
+      dictation: "डिक्टेशन शुरू / समाप्त करें",
+      dictationUnavailable: "डिक्टेशन माइक्रोफ़ोन वाला ChatGPT चैट खोलें और फिर कोशिश करें।",
+      dictationHelp: "विकल्प उपलब्ध हो तो पहले ChatGPT में डिक्टेशन सेट करें। एक्सटेंशन के शॉर्टकट में वही समर्थित कुंजियाँ चुनें और Global सेट करें। ChatGPT सामने आएगा; डिक्टेशन समाप्त करने से संदेश नहीं भेजा जाता।",
+      move: "तीर कुंजियाँ: खिसकाएँ। Shift: 10 पिक्सेल। Enter: सहेजें। Esc: रद्द करें।",
+      voiceQuestion: "कुछ शब्द अजीब क्यों सुनाई देते हैं?",
+      voiceAnswer: "आवाज़ और उच्चारण ChatGPT बनाता है; Audio Controls प्लेबैक संभालता है। दोहराए अक्षर, बोलचाल के शब्द और असामान्य वर्तनी अलग सुनाई दे सकते हैं। ChatGPT के मूल Read Aloud से तुलना करें। केवल एक्सटेंशन चालू होने पर अंतर हो तो जाँच के लिए हमें बताएँ।"
+    },
+    "hi-Latn": {
+      reloadAudio: "Naya audio paane ke liye chat reload karein? Pehle editing aur file upload poore kar lein.",
+      regenerate: "Is jawaab ka audio phir se banaayen",
+      stop: "Audio rokein",
+      free: "Apni pasand ki jagah",
+      autoplay: "Naye jawab apne aap padhein",
+      dictation: "Dictation shuru / samaapt karein",
+      dictationUnavailable: "Dictation microphone wala ChatGPT chat kholein aur phir koshish karein.",
+      dictationHelp: "Vikalp ho to pehle ChatGPT mein dictation set karein. Extension shortcuts mein wahi supported keys chunein aur Global set karein. ChatGPT saamne aayega; dictation khatm karne se message nahi bheja jata.",
+      move: "Arrow keys: khiskayein. Shift: 10 pixels. Enter: save. Esc: cancel.",
+      voiceQuestion: "Kuch shabd ajeeb kyon sunai dete hain?",
+      voiceAnswer: "Awaaz aur uchcharan ChatGPT banata hai; Audio Controls playback sambhalta hai. Dohraye akshar, slang aur alag spelling ajeeb lag sakti hai. ChatGPT ke mool Read Aloud se tulna karein. Sirf extension chalu hone par fark ho to jaanch ke liye humein batayein."
+    },
+    ar: {
+      reloadAudio: "هل تريد إعادة تحميل المحادثة للحصول على صوت جديد؟ أنهِ التعديلات ورفع الملفات أولًا.",
+      regenerate: "إنشاء صوت جديد لهذا الرد",
+      stop: "إيقاف الصوت",
+      free: "موضع حر",
+      autoplay: "قراءة الردود الجديدة تلقائيًا",
+      dictation: "بدء الإملاء / إنهاؤه",
+      dictationUnavailable: "افتح محادثة ChatGPT يتوفر فيها ميكروفون الإملاء ثم حاول مجددًا.",
+      dictationHelp: "اضبط الإملاء في ChatGPT أولًا إن توفر الخيار. عيّن الاختصار المتوافق نفسه في اختصارات الإضافة واختر النطاق العام. سيظهر ChatGPT في المقدمة؛ إنهاء الإملاء لا يرسل الرسالة.",
+      move: "الأسهم للتحريك، وShift للتحريك 10 بكسل. Enter للحفظ وEsc للإلغاء.",
+      voiceQuestion: "لماذا تبدو بعض الكلمات غريبة؟",
+      voiceAnswer: "ينشئ ChatGPT الصوت والنطق؛ وتدير Audio Controls التشغيل. قد تبدو الحروف المكررة والعامية والتهجئة غير المعتادة غريبة. قارن بميزة القراءة الأصلية في ChatGPT. إذا اختلف الصوت فقط عند تشغيل الإضافة، فأبلغنا لنحقق في الأمر."
+    },
+    fa: {
+      reloadAudio: "برای دریافت صدای تازه، این گفتگو دوباره بارگیری شود؟ ابتدا ویرایش‌ها و بارگذاری فایل‌ها را تمام کنید.",
+      regenerate: "ساخت دوبارهٔ صوت این پاسخ",
+      stop: "توقف صدا",
+      free: "جای‌گذاری آزاد",
+      autoplay: "خواندن خودکار پاسخ‌های جدید",
+      dictation: "شروع / پایان گفتارنویسی",
+      dictationUnavailable: "گفت‌وگویی در ChatGPT باز کنید که میکروفون گفتارنویسی در آن در دسترس باشد و دوباره امتحان کنید.",
+      dictationHelp: "اگر تنظیم موجود است، ابتدا گفتارنویسی را در ChatGPT تنظیم کنید. همان ترکیب سازگار را در میانبرهای افزونه تعیین کرده و حالت سراسری را انتخاب کنید. ChatGPT به جلو می‌آید؛ پایان گفتارنویسی پیام را ارسال نمی‌کند.",
+      move: "کلیدهای جهت: جابه‌جایی. Shift: ده پیکسل. Enter: ذخیره. Esc: لغو.",
+      voiceQuestion: "چرا بعضی واژه‌ها عجیب شنیده می‌شوند؟",
+      voiceAnswer: "ChatGPT صدا و تلفظ را تولید می‌کند؛ Audio Controls پخش را مدیریت می‌کند. حروف تکراری، اصطلاحات عامیانه و املای نامعمول ممکن است عجیب شنیده شوند. با خواندن بومی ChatGPT مقایسه کنید. اگر فقط با افزونه متفاوت است، برای بررسی به ما گزارش دهید."
+    },
+    he: {
+      reloadAudio: "לטעון מחדש את השיחה כדי לקבל שמע חדש? כדאי לסיים קודם את העריכות והעלאות הקבצים.",
+      regenerate: "יצירת שמע חדש לתשובה הזו",
+      stop: "עצירת השמע",
+      free: "מיקום חופשי",
+      autoplay: "קריאה אוטומטית של תשובות חדשות",
+      dictation: "התחלת / סיום הכתבה",
+      dictationUnavailable: "פתחו שיחת ChatGPT עם מיקרופון הכתבה זמין ונסו שוב.",
+      dictationHelp: "אם האפשרות זמינה, הגדירו תחילה הכתבה ב־ChatGPT. הגדירו אותו צירוף מקשים נתמך בקיצורי התוסף ובחרו גלובלי. ChatGPT יובא לחזית; סיום ההכתבה אינו שולח את ההודעה.",
+      move: "חצים להזזה, Shift להזזה של 10 פיקסלים. Enter לשמירה, Esc לביטול.",
+      voiceQuestion: "למה חלק מהמילים נשמעות מוזר?",
+      voiceAnswer: "ChatGPT יוצר את הקול וההגייה; Audio Controls מנהל את הניגון. אותיות חוזרות, סלנג ואיות חריג עשויים להישמע לא צפוי. השוו להקראה המובנית של ChatGPT. אם ההבדל קיים רק עם התוסף, דווחו לנו כדי שנבדוק."
+    },
+    ur: {
+      reloadAudio: "نئی آڈیو کے لیے یہ چیٹ دوبارہ لوڈ کریں؟ پہلے ترمیم اور فائلیں اپ لوڈ کرنے کا کام مکمل کریں۔",
+      regenerate: "اس جواب کی آڈیو دوبارہ بنائیں",
+      stop: "آڈیو روکیں",
+      free: "آزاد جگہ",
+      autoplay: "نئے جوابات خودکار پڑھیں",
+      dictation: "ڈکٹیشن شروع / ختم کریں",
+      dictationUnavailable: "ایسی ChatGPT چیٹ کھولیں جہاں ڈکٹیشن مائیکروفون دستیاب ہو اور دوبارہ کوشش کریں۔",
+      dictationHelp: "اگر اختیار موجود ہو تو پہلے ChatGPT میں ڈکٹیشن ترتیب دیں۔ ایکسٹینشن کے شارٹ کٹس میں وہی موافق کلیدیں مقرر کرکے Global منتخب کریں۔ ChatGPT سامنے آئے گا؛ ڈکٹیشن ختم کرنے سے پیغام نہیں بھیجا جاتا۔",
+      move: "تیر کی کلیدیں: منتقل کریں۔ Shift: دس پکسل۔ Enter: محفوظ کریں۔ Esc: منسوخ کریں۔",
+      voiceQuestion: "کچھ الفاظ عجیب کیوں سنائی دیتے ہیں؟",
+      voiceAnswer: "آواز اور تلفظ ChatGPT بناتا ہے؛ Audio Controls پلے بیک سنبھالتا ہے۔ دہرائے گئے حروف، عام بول چال اور غیرمعمولی ہجے عجیب لگ سکتے ہیں۔ ChatGPT کی اصل پڑھنے کی سہولت سے موازنہ کریں۔ صرف ایکسٹینشن کے ساتھ فرق ہو تو ہمیں بتائیں تاکہ ہم جانچ سکیں۔"
+    },
+    id: {
+      reloadAudio: "Muat ulang percakapan ini untuk mendapatkan audio baru? Selesaikan pengeditan atau unggahan terlebih dahulu.",
+      regenerate: "Buat ulang audio untuk jawaban ini",
+      stop: "Hentikan audio",
+      free: "Posisi bebas",
+      autoplay: "Bacakan respons baru otomatis",
+      dictation: "Mulai / akhiri dikte",
+      dictationUnavailable: "Buka chat ChatGPT dengan mikrofon dikte yang tersedia, lalu coba lagi.",
+      dictationHelp: "Jika tersedia, atur dikte di ChatGPT terlebih dahulu. Tetapkan kombinasi yang sama dan kompatibel pada pintasan ekstensi, lalu pilih Global. ChatGPT tampil di depan; mengakhiri dikte tidak mengirim pesan.",
+      move: "Panah: pindahkan. Shift: 10 piksel. Enter: simpan. Esc: batal.",
+      voiceQuestion: "Mengapa beberapa kata terdengar aneh?",
+      voiceAnswer: "ChatGPT menghasilkan suara dan pelafalan; Audio Controls mengatur pemutaran. Huruf berulang, slang, dan ejaan tidak biasa dapat terdengar tak terduga. Bandingkan dengan pembacaan bawaan ChatGPT. Jika hanya terjadi saat ekstensi aktif, laporkan agar kami dapat menyelidikinya."
+    },
+    ms: {
+      reloadAudio: "Muat semula perbualan ini untuk mendapatkan audio baharu? Selesaikan suntingan dan muat naik dahulu.",
+      regenerate: "Jana semula audio untuk jawapan ini",
+      stop: "Hentikan audio",
+      free: "Kedudukan bebas",
+      autoplay: "Baca jawapan baharu secara automatik",
+      dictation: "Mula / tamatkan imlak",
+      dictationUnavailable: "Buka sembang ChatGPT yang mempunyai mikrofon imlak dan cuba lagi.",
+      dictationHelp: "Jika tersedia, tetapkan imlak dalam ChatGPT dahulu. Tetapkan gabungan serasi yang sama dalam pintasan sambungan dan pilih Global. ChatGPT akan dibawa ke hadapan; menamatkan imlak tidak menghantar mesej.",
+      move: "Anak panah: alihkan. Shift: 10 piksel. Enter: simpan. Esc: batal.",
+      voiceQuestion: "Mengapa sesetengah perkataan kedengaran pelik?",
+      voiceAnswer: "ChatGPT menghasilkan suara dan sebutan; Audio Controls mengurus main balik. Huruf berulang, slanga dan ejaan luar biasa mungkin kedengaran tidak dijangka. Bandingkan dengan bacaan asal ChatGPT. Jika hanya berlaku dengan sambungan, laporkan kepada kami."
+    },
+    fil: {
+      reloadAudio: "I-reload ang chat para makakuha ng bagong audio? Tapusin muna ang pag-edit o pag-upload.",
+      regenerate: "Gumawa ulit ng audio para sa sagot na ito",
+      stop: "Ihinto ang audio",
+      free: "Malayang puwesto",
+      autoplay: "Awtomatikong basahin ang mga bagong sagot",
+      dictation: "Simulan / tapusin ang pagdidikta",
+      dictationUnavailable: "Magbukas ng ChatGPT chat na may magagamit na mikropono sa pagdidikta at subukan muli.",
+      dictationHelp: "Kung mayroon, itakda muna ang pagdidikta sa ChatGPT. Itakda ang parehong katugmang shortcut sa extension at piliin ang Global. Ilalagay ang ChatGPT sa harap; hindi ipinapadala ang mensahe kapag tinapos ang pagdidikta.",
+      move: "Mga arrow: ilipat. Shift: 10 pixel. Enter: i-save. Esc: kanselahin.",
+      voiceQuestion: "Bakit kakaiba ang tunog ng ilang salita?",
+      voiceAnswer: "ChatGPT ang gumagawa ng boses at pagbigkas; pinamamahalaan ng Audio Controls ang pag-play. Maaaring kakaiba ang tunog ng paulit-ulit na titik, slang at di-karaniwang baybay. Ihambing sa sariling Read Aloud ng ChatGPT. Kung sa extension lang nangyayari, ipaalam sa amin upang masuri."
+    },
+    "zh-HK": {
+      reloadAudio: "要重新載入此對話以取得新的語音嗎？請先完成編輯和上載檔案。",
+      regenerate: "重新產生這個回覆的語音",
+      stop: "停止音訊",
+      free: "自由浮動",
+      autoplay: "自動朗讀新回覆",
+      dictation: "開始／結束聽寫",
+      dictationUnavailable: "請開啟可使用聽寫麥克風的 ChatGPT 聊天，然後重試。",
+      dictationHelp: "若有此設定，請先在 ChatGPT 設定聽寫，再於擴充功能快捷鍵設定相同的相容組合並選擇「全域」。快捷鍵會將 ChatGPT 帶到前景；結束聽寫不會傳送訊息。",
+      move: "方向鍵移動；按住 Shift 移動 10 像素。Enter 儲存，Esc 取消。",
+      voiceQuestion: "為什麼有些詞聽起來很奇怪？",
+      voiceAnswer: "聲音和發音由 ChatGPT 產生，Audio Controls 負責播放控制。重複字母、俚語及特殊拼寫可能產生意外的發音。請與 ChatGPT 原生朗讀比較。若僅啟用擴充功能時聲音不同，請回報給我們以便調查。"
+    },
+    et: {
+      reloadAudio: "Kas laadida vestlus uue heli saamiseks uuesti? Lõpeta esmalt muudatused ja failide üleslaadimine.",
+      regenerate: "Loo selle vastuse heli uuesti",
+      stop: "Peata heli",
+      free: "Vaba paigutus",
+      autoplay: "Loe uued vastused automaatselt ette",
+      dictation: "Alusta / lõpeta dikteerimine",
+      dictationUnavailable: "Ava ChatGPT vestlus, kus dikteerimismikrofon on saadaval, ja proovi uuesti.",
+      dictationHelp: "Võimalusel seadista dikteerimine esmalt ChatGPT-s. Määra laienduse otseteedesse sama sobiv klahvikombinatsioon ja vali Globaalne. ChatGPT tuuakse esile; dikteerimise lõpetamine ei saada sõnumit.",
+      move: "Nooled: liiguta. Shift: 10 pikslit. Enter: salvesta. Esc: tühista.",
+      voiceQuestion: "Miks mõni sõna kõlab kummaliselt?",
+      voiceAnswer: "Hääle ja häälduse loob ChatGPT; Audio Controls juhib taasesitust. Korduvad tähed, släng ja ebatavaline kirjapilt võivad kõlada ootamatult. Võrdle ChatGPT enda ettelugemisega. Kui erinevus tekib ainult laiendusega, anna meile uurimiseks teada."
+    },
+    lt: {
+      reloadAudio: "Įkelti pokalbį iš naujo, kad gautumėte naują įrašą? Pirmiausia baikite redaguoti ir siųsti failus.",
+      regenerate: "Iš naujo sukurti šio atsakymo garso įrašą",
+      stop: "Sustabdyti garsą",
+      free: "Laisva padėtis",
+      autoplay: "Automatiškai skaityti naujus atsakymus",
+      dictation: "Pradėti / baigti diktavimą",
+      dictationUnavailable: "Atidarykite ChatGPT pokalbį su pasiekiamu diktavimo mikrofonu ir bandykite dar kartą.",
+      dictationHelp: "Jei galima, pirmiausia nustatykite diktavimą ChatGPT. Plėtinio sparčiuosiuose klavišuose priskirkite tą patį suderinamą derinį ir pasirinkite visuotinį veikimą. ChatGPT bus iškeltas į priekį; baigus diktavimą žinutė nesiunčiama.",
+      move: "Rodyklės: perkelti. Shift: 10 pikselių. Enter: išsaugoti. Esc: atšaukti.",
+      voiceQuestion: "Kodėl kai kurie žodžiai skamba keistai?",
+      voiceAnswer: "Balsą ir tarimą kuria ChatGPT; Audio Controls valdo atkūrimą. Pasikartojančios raidės, žargonas ir neįprasta rašyba gali skambėti netikėtai. Palyginkite su ChatGPT skaitymu balsu. Jei taip būna tik su plėtiniu, praneškite mums."
+    },
+    lv: {
+      reloadAudio: "Pārlādēt sarunu, lai iegūtu jaunu audioierakstu? Vispirms pabeidziet labošanu un failu augšupielādi.",
+      regenerate: "Izveidot šīs atbildes audio no jauna",
+      stop: "Apturēt audio",
+      free: "Brīvs novietojums",
+      autoplay: "Automātiski lasīt jaunās atbildes",
+      dictation: "Sākt / pabeigt diktēšanu",
+      dictationUnavailable: "Atveriet ChatGPT sarunu ar pieejamu diktēšanas mikrofonu un mēģiniet vēlreiz.",
+      dictationHelp: "Ja iespējams, vispirms iestatiet diktēšanu ChatGPT. Paplašinājuma īsinājumtaustiņos piešķiriet to pašu saderīgo kombināciju un izvēlieties globālu darbību. ChatGPT tiks atvērts priekšplānā; diktēšanas beigšana nenosūta ziņu.",
+      move: "Bultiņas: pārvietot. Shift: 10 pikseļi. Enter: saglabāt. Esc: atcelt.",
+      voiceQuestion: "Kāpēc daži vārdi skan savādi?",
+      voiceAnswer: "ChatGPT veido balsi un izrunu; Audio Controls pārvalda atskaņošanu. Atkārtoti burti, slengs un neparasta rakstība var skanēt negaidīti. Salīdziniet ar ChatGPT iebūvēto lasīšanu. Ja tas notiek tikai ar paplašinājumu, ziņojiet mums."
+    },
+    is: {
+      reloadAudio: "Endurhlaða spjallið til að fá nýtt hljóð? Ljúktu fyrst við breytingar og upphleðslu.",
+      regenerate: "Búa aftur til hljóð fyrir þetta svar",
+      stop: "Stöðva hljóð",
+      free: "Frjáls staðsetning",
+      autoplay: "Lesa ný svör sjálfkrafa",
+      dictation: "Hefja / ljúka innlestri",
+      dictationUnavailable: "Opnaðu ChatGPT-spjall með tiltækum innlestrarnema og reyndu aftur.",
+      dictationHelp: "Stilltu fyrst innlestur í ChatGPT ef það er hægt. Veldu sömu samhæfu lyklasamsetningu í flýtileiðum viðbótarinnar og veldu altæka virkni. ChatGPT kemur í forgrunn; þegar innlestri lýkur er skilaboðið ekki sent.",
+      move: "Örvar: færa. Shift: 10 punktar. Enter: vista. Esc: hætta við.",
+      voiceQuestion: "Af hverju hljóma sum orð undarlega?",
+      voiceAnswer: "ChatGPT býr til röddina og framburðinn; Audio Controls stýrir spiluninni. Endurteknir stafir, slangur og óvenjuleg stafsetning geta hljómað óvænt. Berðu saman við innbygginn upplestur ChatGPT. Láttu okkur vita ef þetta gerist aðeins með viðbótinni."
+    },
+    sq: {
+      reloadAudio: "Ta ringarkojmë bisedën për të marrë audio të re? Përfundoni më parë redaktimet dhe ngarkimet.",
+      regenerate: "Krijo sërish audion për këtë përgjigje",
+      stop: "Ndalo audion",
+      free: "Vendosje e lirë",
+      autoplay: "Lexo automatikisht përgjigjet e reja",
+      dictation: "Fillo / përfundo diktimin",
+      dictationUnavailable: "Hap një bisedë ChatGPT me mikrofonin e diktimit të disponueshëm dhe provo sërish.",
+      dictationHelp: "Nëse mundesh, konfiguro fillimisht diktimin në ChatGPT. Cakto të njëjtin kombinim të përshtatshëm te shkurtoret e shtesës dhe zgjidh Global. ChatGPT del në plan të parë; përfundimi i diktimit nuk e dërgon mesazhin.",
+      move: "Shigjetat: lëviz. Shift: 10 pikselë. Enter: ruaj. Esc: anulo.",
+      voiceQuestion: "Pse disa fjalë tingëllojnë çuditshëm?",
+      voiceAnswer: "ChatGPT krijon zërin dhe shqiptimin; Audio Controls menaxhon luajtjen. Shkronjat e përsëritura, zhargoni dhe shkrimi i pazakontë mund të tingëllojnë ndryshe. Krahaso me leximin e integruar të ChatGPT. Nëse ndodh vetëm me shtesën, na njofto."
+    },
+    sw: {
+      reloadAudio: "Pakia gumzo tena ili upate sauti mpya? Kamilisha uhariri na upakiaji wa faili kwanza.",
+      regenerate: "Tengeneza sauti ya jibu hili upya",
+      stop: "Simamisha sauti",
+      free: "Mpangilio huru",
+      autoplay: "Soma majibu mapya kiotomatiki",
+      dictation: "Anza / maliza udiktishaji",
+      dictationUnavailable: "Fungua gumzo la ChatGPT lenye maikrofoni ya udiktishaji inayopatikana, kisha ujaribu tena.",
+      dictationHelp: "Ikiwezekana, sanidi kwanza udiktishaji katika ChatGPT. Weka mchanganyiko huo huo unaokubalika katika njia za mkato za kiendelezi na uchague Global. ChatGPT italetwa mbele; kumaliza udiktishaji hakutumi ujumbe.",
+      move: "Mishale: sogeza. Shift: pikseli 10. Enter: hifadhi. Esc: ghairi.",
+      voiceQuestion: "Kwa nini baadhi ya maneno yanasikika ajabu?",
+      voiceAnswer: "ChatGPT hutengeneza sauti na matamshi; Audio Controls hudhibiti uchezaji. Herufi zilizorudiwa, misimu na tahajia zisizo za kawaida zinaweza kusikika tofauti. Linganisha na usomaji asilia wa ChatGPT. Ikitokea kwa kiendelezi pekee, tujulishe tuichunguze."
+    },
+    so: {
+      reloadAudio: "Dib ma loo soo gelinayaa sheekadan si loo helo cod cusub? Marka hore dhammaystir tafatirka iyo gelinta faylasha.",
+      regenerate: "Mar kale samee codka jawaabtan",
+      stop: "Jooji codka",
+      free: "Meelayn xor ah",
+      autoplay: "Si toos ah u akhri jawaabaha cusub",
+      dictation: "Bilow / dhammee cod-u-qorista",
+      dictationUnavailable: "Fur wada sheekaysi ChatGPT oo makarafoonka cod-u-qoristu diyaar yahay, dabadeed isku day mar kale.",
+      dictationHelp: "Haddii la heli karo, marka hore ku deji cod-u-qorista ChatGPT. Ku qor isla furayaasha la taageerayo jid-gooyada kordhinta oo dooro Global. ChatGPT ayaa hore imanaya; dhammaystirku ma dirayo farriinta.",
+      move: "Fallaadhaha: dhaqaaji. Shift: 10 pixel. Enter: kaydi. Esc: ka noqo.",
+      voiceQuestion: "Maxay erayada qaarkood u dhawaaqaan si yaab leh?",
+      voiceAnswer: "ChatGPT ayaa sameeya codka iyo ku dhawaaqista; Audio Controls wuxuu maamulaa ciyaarista. Xarfo soo noqnoqda, af-suuqi iyo higgaad aan caadi ahayn waxay yeelan karaan dhawaaq lama filaan ah. La barbar dhig akhriska ChatGPT. Haddii kordhinta keliya ay sababto farqiga, noo soo sheeg."
+    },
+    kk: {
+      reloadAudio: "Жаңа дыбыс алу үшін чатты қайта жүктейсіз бе? Алдымен өңдеуді және файлдарды жүктеп салуды аяқтаңыз.",
+      regenerate: "Осы жауаптың дыбысын қайта жасау",
+      stop: "Аудионы тоқтату",
+      free: "Еркін орналастыру",
+      autoplay: "Жаңа жауаптарды автоматты оқу",
+      dictation: "Диктантты бастау / аяқтау",
+      dictationUnavailable: "Диктант микрофоны қолжетімді ChatGPT чатын ашып, қайталап көріңіз.",
+      dictationHelp: "Мүмкін болса, алдымен ChatGPT ішінде диктантты баптаңыз. Кеңейтім пернелерінде сол үйлесімді тіркесімді тағайындап, жаһандық режимді таңдаңыз. ChatGPT алдыңғы қатарға шығады; диктантты аяқтау хабарды жібермейді.",
+      move: "Көрсеткілер: жылжыту. Shift: 10 пиксель. Enter: сақтау. Esc: бас тарту.",
+      voiceQuestion: "Неліктен кейбір сөздер оғаш естіледі?",
+      voiceAnswer: "Дауыс пен айтылымды ChatGPT жасайды; Audio Controls ойнатуды басқарады. Қайталанған әріптер, сленг және ерекше емле күтпегендей естілуі мүмкін. ChatGPT-дің өз оқуымен салыстырыңыз. Тек кеңейтім қосылғанда өзгеше болса, тексеру үшін хабарлаңыз."
+    },
+    mn: {
+      reloadAudio: "Шинэ аудио авахын тулд чатыг дахин ачаалах уу? Эхлээд засварлаж, файл байршуулж дуусгана уу.",
+      regenerate: "Энэ хариултын дууг дахин үүсгэх",
+      stop: "Аудиог зогсоох",
+      free: "Чөлөөт байрлал",
+      autoplay: "Шинэ хариултыг автоматаар унших",
+      dictation: "Дуугаар бичихийг эхлүүлэх / дуусгах",
+      dictationUnavailable: "Дуугаар бичих микрофонтой ChatGPT чат нээгээд дахин оролдоно уу.",
+      dictationHelp: "Боломжтой бол эхлээд ChatGPT-д дуугаар бичихийг тохируулна уу. Өргөтгөлийн товчлолд ижил тохирох хослол өгч Global сонгоно уу. ChatGPT урд гарна; бичлэгийг дуусгахад зурвас илгээгдэхгүй.",
+      move: "Сум: зөөх. Shift: 10 пиксел. Enter: хадгалах. Esc: цуцлах.",
+      voiceQuestion: "Зарим үг яагаад сонин сонсогддог вэ?",
+      voiceAnswer: "Дуу болон дуудлагыг ChatGPT үүсгэдэг; Audio Controls тоглуулахыг удирддаг. Давтагдсан үсэг, этгээд үг, ер бусын бичлэг сонин сонсогдож болно. ChatGPT-ийн өөрийн уншлагатай харьцуулаарай. Зөвхөн өргөтгөлтэй үед ялгаатай байвал шалгуулахаар мэдэгдэнэ үү."
+    },
+    hy: {
+      reloadAudio: "Նոր ձայնագրություն ստանալու համար վերաբեռնե՞լ զրույցը։ Նախ ավարտեք խմբագրումն ու ֆայլերի վերբեռնումը։",
+      regenerate: "Վերստեղծել այս պատասխանի ձայնագրությունը",
+      stop: "Կանգնեցնել ձայնը",
+      free: "Ազատ դիրք",
+      autoplay: "Ինքնաշխատ կարդալ նոր պատասխանները",
+      dictation: "Սկսել / ավարտել թելադրանքը",
+      dictationUnavailable: "Բացեք ChatGPT զրույց, որտեղ թելադրանքի խոսափողը հասանելի է, և կրկին փորձեք։",
+      dictationHelp: "Եթե հնարավոր է, նախ կարգավորեք թելադրանքը ChatGPT-ում։ Ընդլայնման ստեղնաշարային դյուրանցումներում նշանակեք նույն համատեղելի համակցությունը և ընտրեք Global։ ChatGPT-ն կբերվի առաջ․ թելադրանքի ավարտը հաղորդագրությունը չի ուղարկում։",
+      move: "Սլաքներ՝ տեղափոխել։ Shift՝ 10 պիքսել։ Enter՝ պահել։ Esc՝ չեղարկել։",
+      voiceQuestion: "Ինչո՞ւ են որոշ բառեր տարօրինակ հնչում։",
+      voiceAnswer: "Ձայնն ու արտասանությունը ստեղծում է ChatGPT-ն, իսկ Audio Controls-ը կառավարում է նվագարկումը։ Կրկնվող տառերը, ժարգոնը և անսովոր գրությունը կարող են անսպասելի հնչել։ Համեմատեք ChatGPT-ի սեփական ընթերցման հետ։ Եթե տարբերությունը միայն ընդլայնմամբ է, տեղեկացրեք մեզ։"
+    },
+    ka: {
+      reloadAudio: "ახალი აუდიოს მისაღებად გსურთ ჩატის გადატვირთვა? ჯერ დაასრულეთ რედაქტირება და ფაილების ატვირთვა.",
+      regenerate: "ამ პასუხის აუდიოს ხელახლა შექმნა",
+      stop: "აუდიოს გაჩერება",
+      free: "თავისუფალი განლაგება",
+      autoplay: "ახალი პასუხების ავტომატურად წაკითხვა",
+      dictation: "კარნახის დაწყება / დასრულება",
+      dictationUnavailable: "გახსენით ChatGPT-ის ჩატი, სადაც კარნახის მიკროფონი ხელმისაწვდომია, და სცადეთ ხელახლა.",
+      dictationHelp: "თუ შესაძლებელია, ჯერ ChatGPT-ში დააყენეთ კარნახი. გაფართოების მალსახმობებში მიანიჭეთ იგივე თავსებადი კომბინაცია და აირჩიეთ Global. ChatGPT წინ გამოჩნდება; კარნახის დასრულება შეტყობინებას არ აგზავნის.",
+      move: "ისრები: გადაადგილება. Shift: 10 პიქსელი. Enter: შენახვა. Esc: გაუქმება.",
+      voiceQuestion: "რატომ ჟღერს ზოგი სიტყვა უცნაურად?",
+      voiceAnswer: "ხმასა და გამოთქმას ChatGPT ქმნის; Audio Controls დაკვრას მართავს. განმეორებითი ასოები, ჟარგონი და უჩვეულო მართლწერა შეიძლება მოულოდნელად ჟღერდეს. შეადარეთ ChatGPT-ის საკუთარ კითხვას. თუ განსხვავება მხოლოდ გაფართოებით ჩნდება, შეგვატყობინეთ გამოსაკვლევად."
+    },
+    bn: {
+      reloadAudio: "নতুন অডিও পেতে চ্যাটটি আবার লোড করবেন? আগে সম্পাদনা ও ফাইল আপলোড শেষ করুন।",
+      regenerate: "এই উত্তরের অডিও আবার তৈরি করুন",
+      stop: "অডিও থামান",
+      free: "স্বাধীন অবস্থান",
+      autoplay: "নতুন উত্তর স্বয়ংক্রিয়ভাবে পড়ুন",
+      dictation: "ডিকটেশন শুরু / শেষ করুন",
+      dictationUnavailable: "ডিকটেশন মাইক্রোফোন পাওয়া যায় এমন ChatGPT চ্যাট খুলে আবার চেষ্টা করুন।",
+      dictationHelp: "সুবিধাটি থাকলে প্রথমে ChatGPT-তে ডিকটেশন সেট করুন। এক্সটেনশনের শর্টকাটে একই সমর্থিত কী দিয়ে Global বেছে নিন। ChatGPT সামনে আসবে; ডিকটেশন শেষ করলে বার্তা পাঠানো হবে না।",
+      move: "তীরচিহ্ন: সরান। Shift: ১০ পিক্সেল। Enter: সংরক্ষণ। Esc: বাতিল।",
+      voiceQuestion: "কিছু শব্দ অদ্ভুত শোনায় কেন?",
+      voiceAnswer: "কণ্ঠ ও উচ্চারণ ChatGPT তৈরি করে; Audio Controls প্লেব্যাক পরিচালনা করে। বারবার লেখা অক্ষর, কথ্য ভাষা ও অস্বাভাবিক বানান অপ্রত্যাশিত শোনাতে পারে। ChatGPT-এর নিজস্ব Read Aloud-এর সঙ্গে তুলনা করুন। শুধু এক্সটেনশন চালু থাকলে আলাদা শোনালে তদন্তের জন্য আমাদের জানান।"
+    },
+    mr: {
+      reloadAudio: "नवीन ऑडिओसाठी हे चॅट पुन्हा लोड करायचे? आधी संपादन आणि फाइल अपलोड पूर्ण करा.",
+      regenerate: "या उत्तराचा ऑडिओ पुन्हा तयार करा",
+      stop: "ऑडिओ थांबवा",
+      free: "मोकळी मांडणी",
+      autoplay: "नवीन उत्तरे आपोआप वाचा",
+      dictation: "डिक्टेशन सुरू / पूर्ण करा",
+      dictationUnavailable: "डिक्टेशन मायक्रोफोन उपलब्ध असलेले ChatGPT चॅट उघडा आणि पुन्हा प्रयत्न करा.",
+      dictationHelp: "पर्याय असल्यास आधी ChatGPT मध्ये डिक्टेशन सेट करा. एक्सटेंशनच्या शॉर्टकटमध्ये तेच सुसंगत की संयोजन ठेवा आणि Global निवडा. ChatGPT समोर येईल; डिक्टेशन पूर्ण केल्याने संदेश पाठवला जात नाही.",
+      move: "बाण: हलवा. Shift: १० पिक्सेल. Enter: जतन करा. Esc: रद्द करा.",
+      voiceQuestion: "काही शब्द विचित्र का ऐकू येतात?",
+      voiceAnswer: "आवाज आणि उच्चार ChatGPT तयार करते; Audio Controls प्लेबॅक हाताळते. पुन्हा लिहिलेली अक्षरे, बोली शब्द आणि असामान्य स्पेलिंग वेगळे ऐकू येऊ शकतात. ChatGPT च्या मूळ Read Aloud शी तुलना करा. केवळ एक्सटेंशनमुळे फरक जाणवल्यास तपासणीसाठी आम्हाला कळवा."
+    },
+    gu: {
+      reloadAudio: "નવા ઑડિયો માટે આ ચેટ ફરી લોડ કરવી છે? પહેલાં ફેરફારો અને ફાઇલ અપલોડ પૂરાં કરો.",
+      regenerate: "આ જવાબનો ઑડિયો ફરી બનાવો",
+      stop: "ઑડિયો બંધ કરો",
+      free: "મુક્ત સ્થાન",
+      autoplay: "નવા જવાબો આપમેળે વાંચો",
+      dictation: "ડિક્ટેશન શરૂ / પૂરું કરો",
+      dictationUnavailable: "ડિક્ટેશન માઇક્રોફોન ઉપલબ્ધ હોય એવી ChatGPT ચેટ ખોલો અને ફરી પ્રયાસ કરો.",
+      dictationHelp: "વિકલ્પ હોય તો પહેલાં ChatGPT માં ડિક્ટેશન સેટ કરો. એક્સટેન્શનના શૉર્ટકટમાં એ જ સુસંગત કીઓ મૂકો અને Global પસંદ કરો. ChatGPT આગળ આવશે; ડિક્ટેશન પૂરું કરવાથી સંદેશ મોકલાતો નથી.",
+      move: "તીર કીઓ: ખસેડો. Shift: ૧૦ પિક્સેલ. Enter: સાચવો. Esc: રદ કરો.",
+      voiceQuestion: "કેટલાક શબ્દો વિચિત્ર કેમ સંભળાય છે?",
+      voiceAnswer: "અવાજ અને ઉચ્ચાર ChatGPT બનાવે છે; Audio Controls પ્લેબૅક સંભાળે છે. વારંવાર લખેલા અક્ષરો, બોલચાલના શબ્દો અને અસામાન્ય જોડણી અણધારી રીતે સંભળાઈ શકે છે. ChatGPT ના મૂળ Read Aloud સાથે સરખાવો. માત્ર એક્સટેન્શન ચાલુ હોય ત્યારે જ ફરક પડે તો તપાસ માટે અમને જણાવો."
+    },
+    pa: {
+      reloadAudio: "ਨਵੀਂ ਆਡੀਓ ਲਈ ਇਹ ਚੈਟ ਮੁੜ ਲੋਡ ਕਰਨੀ ਹੈ? ਪਹਿਲਾਂ ਸੋਧ ਅਤੇ ਫ਼ਾਈਲ ਅੱਪਲੋਡ ਪੂਰੇ ਕਰੋ।",
+      regenerate: "ਇਸ ਜਵਾਬ ਦੀ ਆਡੀਓ ਮੁੜ ਬਣਾਓ",
+      stop: "ਆਡੀਓ ਰੋਕੋ",
+      free: "ਖੁੱਲ੍ਹੀ ਥਾਂ",
+      autoplay: "ਨਵੇਂ ਜਵਾਬ ਆਪਣੇ ਆਪ ਪੜ੍ਹੋ",
+      dictation: "ਡਿਕਟੇਸ਼ਨ ਸ਼ੁਰੂ / ਖਤਮ ਕਰੋ",
+      dictationUnavailable: "ਡਿਕਟੇਸ਼ਨ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਵਾਲੀ ChatGPT ਚੈਟ ਖੋਲ੍ਹੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      dictationHelp: "ਚੋਣ ਹੋਵੇ ਤਾਂ ਪਹਿਲਾਂ ChatGPT ਵਿੱਚ ਡਿਕਟੇਸ਼ਨ ਸੈੱਟ ਕਰੋ। ਐਕਸਟੈਂਸ਼ਨ ਦੇ ਸ਼ਾਰਟਕੱਟਾਂ ਵਿੱਚ ਉਹੀ ਅਨੁਕੂਲ ਕੁੰਜੀਆਂ ਚੁਣ ਕੇ Global ਸੈੱਟ ਕਰੋ। ChatGPT ਸਾਹਮਣੇ ਆਵੇਗਾ; ਡਿਕਟੇਸ਼ਨ ਖਤਮ ਕਰਨ ਨਾਲ ਸੁਨੇਹਾ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ।",
+      move: "ਤੀਰ ਕੁੰਜੀਆਂ: ਹਿਲਾਓ। Shift: ੧੦ ਪਿਕਸਲ। Enter: ਸੰਭਾਲੋ। Esc: ਰੱਦ ਕਰੋ।",
+      voiceQuestion: "ਕੁਝ ਸ਼ਬਦ ਅਜੀਬ ਕਿਉਂ ਸੁਣਦੇ ਹਨ?",
+      voiceAnswer: "ਆਵਾਜ਼ ਅਤੇ ਉਚਾਰਨ ChatGPT ਬਣਾਉਂਦਾ ਹੈ; Audio Controls ਪਲੇਬੈਕ ਸੰਭਾਲਦਾ ਹੈ। ਦੁਹਰਾਏ ਅੱਖਰ, ਬੋਲਚਾਲ ਅਤੇ ਅਨੋਖੇ ਸ਼ਬਦ-ਜੋੜ ਅਜੀਬ ਸੁਣ ਸਕਦੇ ਹਨ। ChatGPT ਦੇ ਆਪਣੇ Read Aloud ਨਾਲ ਤੁਲਨਾ ਕਰੋ। ਸਿਰਫ਼ ਐਕਸਟੈਂਸ਼ਨ ਨਾਲ ਫ਼ਰਕ ਹੋਵੇ ਤਾਂ ਜਾਂਚ ਲਈ ਸਾਨੂੰ ਦੱਸੋ।"
+    },
+    ta: {
+      reloadAudio: "புதிய ஒலியைப் பெற இந்த அரட்டையை மீண்டும் ஏற்றவா? முதலில் திருத்தங்களையும் கோப்பு பதிவேற்றங்களையும் முடிக்கவும்.",
+      regenerate: "இந்தப் பதிலுக்கான ஒலியை மீண்டும் உருவாக்கு",
+      stop: "ஒலியை நிறுத்து",
+      free: "விருப்ப இடம்",
+      autoplay: "புதிய பதில்களைத் தானாக வாசி",
+      dictation: "குரல் தட்டச்சைத் தொடங்கு / முடி",
+      dictationUnavailable: "குரல் தட்டச்சு மைக்ரோஃபோன் உள்ள ChatGPT அரட்டையைத் திறந்து மீண்டும் முயலவும்.",
+      dictationHelp: "வசதி இருந்தால் முதலில் ChatGPT-இல் குரல் தட்டச்சை அமைக்கவும். நீட்சிக் குறுக்குவழிகளில் அதே பொருத்தமான விசைகளை அமைத்து Global தேர்ந்தெடுக்கவும். ChatGPT முன்புறம் வரும்; குரல் தட்டச்சை முடிப்பது செய்தியை அனுப்பாது.",
+      move: "அம்புகள்: நகர்த்து. Shift: 10 பிக்சல். Enter: சேமி. Esc: ரத்து.",
+      voiceQuestion: "சில சொற்கள் ஏன் விசித்திரமாக ஒலிக்கின்றன?",
+      voiceAnswer: "குரலையும் உச்சரிப்பையும் ChatGPT உருவாக்குகிறது; Audio Controls ஒலிப்பை நிர்வகிக்கிறது. மீண்டும் வரும் எழுத்துகள், வழக்குச் சொற்கள் மற்றும் வழக்கமற்ற எழுத்துமுறைகள் எதிர்பாராதபடி ஒலிக்கலாம். ChatGPT-இன் சொந்த வாசிப்புடன் ஒப்பிடவும். நீட்சியுடன் மட்டுமே வேறுபட்டால் ஆய்வு செய்ய எங்களுக்குத் தெரிவிக்கவும்."
+    },
+    te: {
+      reloadAudio: "కొత్త ఆడియో కోసం ఈ చాట్‌ను మళ్లీ లోడ్ చేయాలా? ముందుగా సవరణలు, ఫైల్ అప్‌లోడ్‌లు పూర్తి చేయండి.",
+      regenerate: "ఈ సమాధానానికి ఆడియోను మళ్లీ రూపొందించండి",
+      stop: "ఆడియోను ఆపండి",
+      free: "స్వేచ్ఛా స్థానం",
+      autoplay: "కొత్త సమాధానాలను స్వయంచాలకంగా చదవండి",
+      dictation: "డిక్టేషన్ ప్రారంభించండి / ముగించండి",
+      dictationUnavailable: "డిక్టేషన్ మైక్రోఫోన్ అందుబాటులో ఉన్న ChatGPT చాట్ తెరిచి మళ్లీ ప్రయత్నించండి.",
+      dictationHelp: "అవకాశం ఉంటే ముందుగా ChatGPTలో డిక్టేషన్ సెట్ చేయండి. ఎక్స్‌టెన్షన్ షార్ట్‌కట్‌లలో అదే అనుకూల కీ కలయికను ఇచ్చి Global ఎంచుకోండి. ChatGPT ముందుకు వస్తుంది; డిక్టేషన్ ముగిస్తే సందేశం పంపబడదు.",
+      move: "బాణాలు: కదపండి. Shift: 10 పిక్సెల్‌లు. Enter: సేవ్. Esc: రద్దు.",
+      voiceQuestion: "కొన్ని పదాలు వింతగా ఎందుకు వినిపిస్తాయి?",
+      voiceAnswer: "గొంతు, ఉచ్చారణను ChatGPT సృష్టిస్తుంది; Audio Controls ప్లేబ్యాక్‌ను నిర్వహిస్తుంది. పదేపదే అక్షరాలు, వాడుక మాటలు, అసాధారణ స్పెల్లింగ్ వింతగా వినిపించవచ్చు. ChatGPT అసలు Read Aloudతో పోల్చండి. ఎక్స్‌టెన్షన్‌తో మాత్రమే తేడా ఉంటే పరిశీలించేందుకు మాకు తెలియజేయండి."
+    },
+    kn: {
+      reloadAudio: "ಹೊಸ ಆಡಿಯೊಗಾಗಿ ಈ ಚಾಟ್ ಅನ್ನು ಮತ್ತೆ ಲೋಡ್ ಮಾಡುವುದೇ? ಮೊದಲು ಸಂಪಾದನೆ ಮತ್ತು ಫೈಲ್ ಅಪ್‌ಲೋಡ್‌ಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.",
+      regenerate: "ಈ ಉತ್ತರದ ಆಡಿಯೊವನ್ನು ಮತ್ತೆ ರಚಿಸಿ",
+      stop: "ಆಡಿಯೊ ನಿಲ್ಲಿಸಿ",
+      free: "ಮುಕ್ತ ಸ್ಥಾನ",
+      autoplay: "ಹೊಸ ಉತ್ತರಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಓದಿ",
+      dictation: "ಡಿಕ್ಟೇಶನ್ ಪ್ರಾರಂಭಿಸಿ / ಮುಗಿಸಿ",
+      dictationUnavailable: "ಡಿಕ್ಟೇಶನ್ ಮೈಕ್ರೊಫೋನ್ ಇರುವ ChatGPT ಚಾಟ್ ತೆರೆದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      dictationHelp: "ಲಭ್ಯವಿದ್ದರೆ ಮೊದಲು ChatGPTಯಲ್ಲಿ ಡಿಕ್ಟೇಶನ್ ಹೊಂದಿಸಿ. ವಿಸ್ತರಣೆಯ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳಲ್ಲಿ ಅದೇ ಹೊಂದುವ ಕೀ ಸಂಯೋಜನೆ ನೀಡಿ Global ಆಯ್ಕೆಮಾಡಿ. ChatGPT ಮುಂದೆ ಬರುತ್ತದೆ; ಡಿಕ್ಟೇಶನ್ ಮುಗಿಸುವುದು ಸಂದೇಶವನ್ನು ಕಳುಹಿಸುವುದಿಲ್ಲ.",
+      move: "ಬಾಣಗಳು: ಸರಿಸಿ. Shift: 10 ಪಿಕ್ಸೆಲ್‌ಗಳು. Enter: ಉಳಿಸಿ. Esc: ರದ್ದು.",
+      voiceQuestion: "ಕೆಲವು ಪದಗಳು ವಿಚಿತ್ರವಾಗಿ ಏಕೆ ಕೇಳಿಸುತ್ತವೆ?",
+      voiceAnswer: "ಧ್ವನಿ ಮತ್ತು ಉಚ್ಚಾರಣೆಯನ್ನು ChatGPT ರಚಿಸುತ್ತದೆ; Audio Controls ಪ್ಲೇಬ್ಯಾಕ್ ನಿರ್ವಹಿಸುತ್ತದೆ. ಪುನರಾವರ್ತಿತ ಅಕ್ಷರಗಳು, ಆಡುಮಾತು ಮತ್ತು ಅಸಾಮಾನ್ಯ ಕಾಗುಣಿತ ವಿಚಿತ್ರವಾಗಿ ಕೇಳಿಸಬಹುದು. ChatGPTಯ ಸ್ವಂತ ಓದುವಿಕೆಯೊಂದಿಗೆ ಹೋಲಿಸಿ. ವಿಸ್ತರಣೆಯೊಂದಿಗೆ ಮಾತ್ರ ವ್ಯತ್ಯಾಸವಿದ್ದರೆ ಪರಿಶೀಲಿಸಲು ನಮಗೆ ತಿಳಿಸಿ."
+    },
+    ml: {
+      reloadAudio: "പുതിയ ഓഡിയോ ലഭിക്കാൻ ഈ ചാറ്റ് വീണ്ടും ലോഡ് ചെയ്യണോ? ആദ്യം തിരുത്തലുകളും ഫയൽ അപ്‌ലോഡുകളും പൂർത്തിയാക്കുക.",
+      regenerate: "ഈ മറുപടിയുടെ ഓഡിയോ വീണ്ടും സൃഷ്ടിക്കുക",
+      stop: "ഓഡിയോ നിർത്തുക",
+      free: "സ്വതന്ത്ര സ്ഥാനം",
+      autoplay: "പുതിയ മറുപടികൾ സ്വയം വായിക്കുക",
+      dictation: "ഡിക്റ്റേഷൻ തുടങ്ങുക / അവസാനിപ്പിക്കുക",
+      dictationUnavailable: "ഡിക്റ്റേഷൻ മൈക്രോഫോൺ ലഭ്യമായ ChatGPT ചാറ്റ് തുറന്ന് വീണ്ടും ശ്രമിക്കുക.",
+      dictationHelp: "ലഭ്യമെങ്കിൽ ആദ്യം ChatGPTയിൽ ഡിക്റ്റേഷൻ സജ്ജമാക്കുക. എക്സ്റ്റൻഷൻ കുറുക്കുവഴികളിൽ അതേ അനുയോജ്യ കീകൾ നൽകി Global തിരഞ്ഞെടുക്കുക. ChatGPT മുന്നിലെത്തും; ഡിക്റ്റേഷൻ അവസാനിപ്പിക്കുന്നത് സന്ദേശം അയക്കില്ല.",
+      move: "അമ്പുകൾ: നീക്കുക. Shift: 10 പിക്സൽ. Enter: സംരക്ഷിക്കുക. Esc: റദ്ദാക്കുക.",
+      voiceQuestion: "ചില വാക്കുകൾ വിചിത്രമായി കേൾക്കുന്നത് എന്തുകൊണ്ട്?",
+      voiceAnswer: "ശബ്ദവും ഉച്ചാരണവും ChatGPT സൃഷ്ടിക്കുന്നു; Audio Controls പ്ലേബാക്ക് നിയന്ത്രിക്കുന്നു. ആവർത്തിച്ച അക്ഷരങ്ങൾ, നാട്ടുഭാഷ, അസാധാരണ അക്ഷരവിന്യാസം എന്നിവ വ്യത്യസ്തമായി കേൾക്കാം. ChatGPTയുടെ സ്വന്തം വായനയുമായി താരതമ്യം ചെയ്യുക. എക്സ്റ്റൻഷനിൽ മാത്രം വ്യത്യാസമുണ്ടെങ്കിൽ പരിശോധിക്കാൻ ഞങ്ങളെ അറിയിക്കുക."
+    },
+    am: {
+      reloadAudio: "አዲስ ድምፅ ለማግኘት ይህን ውይይት እንደገና ይጫን? መጀመሪያ ማስተካከያዎችንና ፋይል መስቀልን ያጠናቁ።",
+      regenerate: "ለዚህ መልስ ድምፁን እንደገና ፍጠር",
+      stop: "ድምፁን አቁም",
+      free: "ነፃ ተንሳፋፊ",
+      autoplay: "አዳዲስ ምላሾችን በራስ-ሰር አንብብ",
+      dictation: "የድምፅ ጽሑፍ ግቤትን ጀምር / ጨርስ",
+      dictationUnavailable: "የድምፅ ጽሑፍ ግቤት ማይክሮፎን ያለውን የChatGPT ውይይት ክፈትና እንደገና ሞክር።",
+      dictationHelp: "ካለ፣ መጀመሪያ በChatGPT ቅንብሮች የድምፅ ጽሑፍ ግቤትን አዋቅር። በአሳሹ የቅጥያ አቋራጮች ውስጥ ተመሳሳይ ተስማሚ የቁልፍ ጥምረት መድብና Global ምረጥ። አቋራጩ ChatGPTን ወደ ፊት ያመጣል፤ ግቤቱን መጨረስ መልዕክቱን አይልክም።",
+      move: "ለማንቀሳቀስ የቀስት ቁልፎችን ተጠቀም፤ Shift በ10 ፒክስሎች ያንቀሳቅሳል። Enter ያስቀምጣል፤ Escape ይሰርዛል።",
+      voiceQuestion: "አንዳንድ ቃላት ለምን ያልተለመደ ድምፅ አላቸው?",
+      voiceAnswer: "ChatGPT ድምፁንና አጠራሩን ይፈጥራል፤ Audio Controls መልሶ ማጫወትን ያስተዳድራል። የተደጋገሙ ፊደላት፣ የአነጋገር ዘይቤዎችና ያልተለመዱ አጻጻፎች ያልተጠበቀ ድምፅ ሊኖራቸው ይችላል። ለማወዳደር የChatGPT Read Aloudን ሞክር። ድምፁ ቅጥያው ሲነቃ ብቻ ከተለወጠ፣ እንድንመረምር እባክህ ሪፖርት አድርግ።"
+    },
+    my: {
+      reloadAudio: "အသံအသစ်ရရန် ဤချတ်ကို ပြန်ဖွင့်မလား။ ပြင်ဆင်ခြင်းနှင့် ဖိုင်တင်ခြင်းကို အရင် အပြီးသတ်ပါ။",
+      regenerate: "ဤအဖြေအတွက် အသံကို ပြန်လည်ဖန်တီးပါ",
+      stop: "အသံရပ်ရန်",
+      free: "လွတ်လပ်စွာ ရွှေ့နိုင်သောပုံစံ",
+      autoplay: "တုံ့ပြန်ချက်အသစ်များကို အလိုအလျောက် ဖတ်ရန်",
+      dictation: "အသံဖြင့် စာရိုက်ခြင်း စတင် / အဆုံးသတ်ရန်",
+      dictationUnavailable: "အသံဖြင့် စာရိုက်သည့် မိုက်ခရိုဖုန်းပါသော ChatGPT စကားဝိုင်းကို ဖွင့်ပြီး ထပ်စမ်းပါ။",
+      dictationHelp: "သတ်မှတ်နိုင်ပါက ChatGPT ဆက်တင်တွင် အသံဖြင့် စာရိုက်ခြင်းကို အရင်သတ်မှတ်ပါ။ ဘရောက်ဇာ၏ extension ကီးဘုတ်ဖြတ်လမ်းတွင် တူညီသော သင့်လျော်သည့် ခလုတ်တွဲကို သတ်မှတ်ပြီး Global ကို ရွေးပါ။ ဖြတ်လမ်းက ChatGPT ကို ရှေ့သို့ ယူလာမည်။ အသံသွင်းခြင်း အဆုံးသတ်လျှင် စာကို မပို့ပါ။",
+      move: "ရွှေ့ရန် မြားခလုတ်များ သုံးပါ။ Shift ဖြင့် 10 pixels ရွှေ့ပါ။ Enter ဖြင့် သိမ်းပြီး Escape ဖြင့် ပယ်ဖျက်ပါ။",
+      voiceQuestion: "စကားလုံးအချို့ ဘာကြောင့် အသံထူးဆန်းနေသလဲ။",
+      voiceAnswer: "အသံနှင့် အသံထွက်ကို ChatGPT က ဖန်တီးပြီး Audio Controls က ဖွင့်ခြင်းကိုသာ စီမံသည်။ ထပ်နေသော အက္ခရာများ၊ ဘန်းစကားများနှင့် ပုံမှန်မဟုတ်သော စာလုံးပေါင်းများသည် တစ်ခါတစ်ရံ ထူးဆန်းစွာ အသံထွက်နိုင်သည်။ နှိုင်းယှဉ်ရန် ChatGPT ၏ မူလ Read Aloud ကို စမ်းပါ။ extension ဖွင့်ထားမှသာ အသံကွာခြားပါက စုံစမ်းနိုင်ရန် အကြောင်းကြားပေးပါ။"
+    },
+    th: {
+      reloadAudio: "โหลดแชตนี้ใหม่เพื่อขอเสียงใหม่ไหม โปรดแก้ไขหรืออัปโหลดไฟล์ให้เสร็จก่อน",
+      regenerate: "สร้างเสียงสำหรับคำตอบนี้อีกครั้ง",
+      stop: "หยุดเสียง",
+      free: "ลอยอิสระ",
+      autoplay: "อ่านคำตอบใหม่โดยอัตโนมัติ",
+      dictation: "เริ่ม / จบการเขียนตามคำบอก",
+      dictationUnavailable: "เปิดแชท ChatGPT ที่มีไมโครโฟนเขียนตามคำบอก แล้วลองอีกครั้ง",
+      dictationHelp: "หากมีตัวเลือกนี้ ให้ตั้งค่าทางลัดเขียนตามคำบอกใน ChatGPT ก่อน จากนั้นกำหนดชุดปุ่มเดียวกันที่ใช้งานร่วมกันได้ในทางลัดส่วนขยายของเบราว์เซอร์ แล้วเลือก Global ทางลัดจะนำ ChatGPT มาไว้ด้านหน้า การจบการเขียนตามคำบอกจะไม่ส่งข้อความ",
+      move: "ใช้ปุ่มลูกศรเพื่อย้าย กด Shift ร่วมด้วยเพื่อย้ายทีละ 10 พิกเซล Enter เพื่อบันทึก Escape เพื่อยกเลิก",
+      voiceQuestion: "ทำไมบางคำจึงออกเสียงแปลก ๆ",
+      voiceAnswer: "ChatGPT เป็นผู้สร้างเสียงและการออกเสียง ส่วน Audio Controls จัดการการเล่น ตัวอักษรซ้ำ คำแสลง และการสะกดที่ไม่ปกติอาจทำให้เสียงผิดไปจากที่คาด ลองใช้ Read Aloud ของ ChatGPT โดยตรงเพื่อเปรียบเทียบ หากเสียงต่างกันเฉพาะตอนเปิดส่วนขยาย โปรดแจ้งให้เราตรวจสอบ"
+    },
+    en: {
+      reloadAudio: "Reload this chat for fresh audio? Finish any edits or uploads first.",
+      regenerate: "Request fresh audio for this response",
+      stop: "Stop audio",
+      free: "Free floating",
+      autoplay: "Automatically read new responses",
+      dictation: "Start / finish dictation",
+      dictationUnavailable: "Open a ChatGPT chat with its dictation microphone available, then try again.",
+      dictationHelp: "Where available, first configure dictation in ChatGPT settings. Assign the same compatible shortcut in your browser extension shortcuts and choose Global. The shortcut brings ChatGPT forward; finishing dictation does not send your message.",
+      move: "Use arrow keys to move; Shift moves 10 pixels. Enter saves; Escape cancels.",
+      voiceQuestion: "Why do some words sound unusual?",
+      voiceAnswer: "ChatGPT generates the voice and pronunciation; Audio Controls manages playback. Repeated letters, slang, and unusual spellings can sometimes sound unexpected. Try ChatGPT’s native Read Aloud for comparison. If the audio sounds different only with the extension enabled, please report it so we can investigate."
+    }
+  };
+
+  // src/shared/i18n/next.ts
+  var nextEnglish = {
+    regenerate: "Request fresh audio for this response",
+    reloadAudio: "Reload this chat for fresh audio? Finish any edits or uploads first.",
+    stop: "Stop audio",
+    free: "Free floating",
+    autoplay: "Automatically read new responses",
+    dictation: "Start / finish dictation",
+    dictationUnavailable: "Open a ChatGPT chat with its dictation microphone available, then try again.",
+    dictationHelp: "Where available, first configure dictation in ChatGPT settings. Assign the same compatible shortcut in your browser extension shortcuts and choose Global. The shortcut brings ChatGPT forward; finishing dictation does not send your message.",
+    move: "Use arrow keys to move; Shift moves 10 pixels. Enter saves; Escape cancels.",
+    voiceQuestion: "Why do some words sound unusual?",
+    voiceAnswer: "ChatGPT generates the voice and pronunciation; Audio Controls manages playback. Repeated letters, slang, and unusual spellings can sometimes sound unexpected. Try ChatGPT’s native Read Aloud for comparison. If the audio sounds different only with the extension enabled, please report it so we can investigate."
+  };
+  function nextCopy(language) {
+    return { ...nextEnglish, ...next_default[resolveLanguage(language)] };
+  }
+
+  // src/shared/accent.ts
+  function literalColor(value) {
+    return typeof value === "string" && value.length <= 96 && (/^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(value) || /^(?:rgb|rgba|hsl|hsla)\([\d.,% /+-]+\)$/i.test(value));
+  }
+
+  // src/shared/locale-registry.ts
+  var additionalLanguages = [
+    { code: "am", label: "Amharic", nativeName: "አማርኛ" },
+    { code: "bg", label: "Bulgarian", nativeName: "Български" },
+    { code: "bs", label: "Bosnian", nativeName: "Bosanski" },
+    { code: "da", label: "Danish", nativeName: "Dansk" },
+    { code: "et", label: "Estonian", nativeName: "Eesti" },
+    { code: "fil", label: "Filipino", nativeName: "Filipino" },
+    { code: "fi", label: "Finnish", nativeName: "Suomi" },
+    { code: "gu", label: "Gujarati", nativeName: "ગુજરાતી" },
+    { code: "hr", label: "Croatian", nativeName: "Hrvatski" },
+    { code: "hy", label: "Armenian", nativeName: "Հայերեն" },
+    { code: "is", label: "Icelandic", nativeName: "Íslenska" },
+    { code: "ka", label: "Georgian", nativeName: "ქართული" },
+    { code: "kk", label: "Kazakh", nativeName: "Қазақ тілі" },
+    { code: "kn", label: "Kannada", nativeName: "ಕನ್ನಡ" },
+    { code: "lt", label: "Lithuanian", nativeName: "Lietuvių" },
+    { code: "lv", label: "Latvian", nativeName: "Latviešu" },
+    { code: "mk", label: "Macedonian", nativeName: "Македонски" },
+    { code: "ml", label: "Malayalam", nativeName: "മലയാളം" },
+    { code: "mn", label: "Mongolian", nativeName: "Монгол" },
+    { code: "ms", label: "Malay", nativeName: "Bahasa Melayu" },
+    { code: "my", label: "Burmese", nativeName: "မြန်မာ" },
+    { code: "nl", label: "Dutch", nativeName: "Nederlands" },
+    { code: "pa", label: "Punjabi", nativeName: "ਪੰਜਾਬੀ" },
+    { code: "sk", label: "Slovak", nativeName: "Slovenčina" },
+    { code: "sl", label: "Slovenian", nativeName: "Slovenščina" },
+    { code: "so", label: "Somali", nativeName: "Soomaali" },
+    { code: "sq", label: "Albanian", nativeName: "Shqip" },
+    { code: "sr", label: "Serbian", nativeName: "Српски" },
+    { code: "sw", label: "Swahili", nativeName: "Kiswahili" },
+    { code: "ur", label: "Urdu", nativeName: "اردو" },
+    { code: "es-419", label: "Spanish (Latin America)", nativeName: "Español (Latinoamérica)" },
+    { code: "fr-CA", label: "French (Canada)", nativeName: "Français (Canada)" },
+    { code: "hi-Latn", label: "Hindi (Latin)", nativeName: "Hindi (Latin)" },
+    { code: "zh-HK", label: "Chinese (Traditional, Hong Kong)", nativeName: "繁體中文（香港）" }
+  ];
+  var chromeLocales = new Set("ar am bg bn ca cs da de el en es es_419 et fa fi fil fr gu he hi hr hu id it ja kn ko lt lv ml mr ms nl no pl pt_BR pt_PT ro ru sk sl sr sv sw ta te th tr uk vi zh_CN zh_TW".split(" "));
+
+  // src/shared/constants.ts
+  var SPEED_PRESETS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  var STORAGE_KEYS = {
+    SPEED: "cgpt-ra-v4-speed",
+    VOLUME: "cgpt-ra-v4-volume",
+    SETTINGS: "cgpt-ra-settings"
+  };
+  var DEFAULT_SETTINGS = {
+    autoReadResponses: false,
+    notifyDownloadReady: true,
+    floatingUiHidden: false,
+    floatingUiHideMode: "idle-only",
+    defaultSpeed: 1,
+    defaultVolume: 1,
+    tapSeekSeconds: 10,
+    enableShortcuts: true,
+    theme: "system",
+    smoothScrubbing: true,
+    autoDownloadFormat: "auto",
+    language: "auto"
+  };
+  function orderLanguages(languages) {
+    return [...languages].sort((a, b) => a.code === "auto" ? -1 : b.code === "auto" ? 1 : a.label.localeCompare(b.label, "en"));
+  }
+  var SUPPORTED_LANGUAGES = orderLanguages([
+    ...additionalLanguages,
+    { code: "auto", label: "Auto Detect", nativeName: "Auto (Browser Default)" },
+    { code: "pl", label: "Polish", nativeName: "Polski" },
+    { code: "hu", label: "Hungarian", nativeName: "Magyar" },
+    { code: "sv", label: "Swedish", nativeName: "Svenska" },
+    { code: "cs", label: "Czech", nativeName: "Čeština" },
+    { code: "uk", label: "Ukrainian", nativeName: "Українська" },
+    { code: "ca", label: "Catalan", nativeName: "Català" },
+    { code: "el", label: "Greek", nativeName: "Ελληνικά" },
+    { code: "ro", label: "Romanian", nativeName: "Română" },
+    { code: "nb", label: "Norwegian Bokmål", nativeName: "Norsk bokmål" },
+    { code: "bn", label: "Bengali", nativeName: "বাংলা" },
+    { code: "mr", label: "Marathi", nativeName: "मराठी" },
+    { code: "te", label: "Telugu", nativeName: "తెలుగు" },
+    { code: "ta", label: "Tamil", nativeName: "தமிழ்" },
+    { code: "ar", label: "Arabic", nativeName: "العربية" },
+    { code: "fa", label: "Persian", nativeName: "فارسی" },
+    { code: "he", label: "Hebrew", nativeName: "עברית" },
+    { code: "en", label: "English", nativeName: "English" },
+    { code: "zh-CN", label: "Chinese (Simplified)", nativeName: "简体中文" },
+    { code: "zh-TW", label: "Chinese (Traditional)", nativeName: "繁體中文" },
+    { code: "vi", label: "Vietnamese", nativeName: "Tiếng Việt" },
+    { code: "th", label: "Thai", nativeName: "ไทย" },
+    { code: "es", label: "Spanish", nativeName: "Español" },
+    { code: "pt-BR", label: "Portuguese (Brazil)", nativeName: "Português (Brasil)" },
+    { code: "pt-PT", label: "Portuguese (Portugal)", nativeName: "Português (Portugal)" },
+    { code: "ru", label: "Russian", nativeName: "Русский" },
+    { code: "hi", label: "Hindi", nativeName: "हिन्दी" },
+    { code: "fr", label: "French", nativeName: "Français" },
+    { code: "de", label: "German", nativeName: "Deutsch" },
+    { code: "ja", label: "Japanese", nativeName: "日本語" },
+    { code: "ko", label: "Korean", nativeName: "한국어" },
+    { code: "id", label: "Indonesian", nativeName: "Bahasa Indonesia" },
+    { code: "it", label: "Italian", nativeName: "Italiano" },
+    { code: "tr", label: "Turkish", nativeName: "Türkçe" }
+  ]);
+
+  // src/shared/layout.ts
+  var LAYOUT_KEY = "cgpt-ra-layout-v1";
+  var PRESETS = ["composer", "original", "split-bottom", "bottom-left", "bottom-right", "top-left", "top-right", "left", "right", "free"];
+  var defaultProfile = (_narrow = false) => ({ preset: "composer", seekFirst: true });
+  var defaultLayout = () => ({ version: 3, desktop: defaultProfile(), narrow: defaultProfile(true) });
+  function isLayoutProfile(value) {
+    if (!value || typeof value !== "object")
+      return false;
+    const p = value;
+    return PRESETS.includes(p.preset) && typeof p.seekFirst === "boolean" && (p.position === undefined || !!p.position && [p.position.x, p.position.y].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1));
+  }
+  function isLayout(value) {
+    const p = value;
+    return p?.version === 3 && isLayoutProfile(p.desktop) && isLayoutProfile(p.narrow) && p.narrow.preset === "composer" && p.narrow.position === undefined;
+  }
+  function migrateLayout(value) {
+    if (isLayout(value))
+      return value;
+    const v2 = value;
+    if (v2?.version === 2 && isLayoutProfile(v2?.desktop) && v2?.desktop.preset !== "free" && isLayoutProfile(v2?.narrow) && v2?.narrow.preset === "composer")
+      return { version: 3, desktop: v2.desktop, narrow: v2.narrow };
+    const old = value;
+    const next = defaultLayout();
+    if (old?.version !== 1)
+      return next;
+    next.desktop.preset = "original";
+    const p = old.desktop;
+    if (p && typeof p.seekFirst === "boolean") {
+      next.desktop.seekFirst = p.seekFirst;
+      if (p.mode === "docked" && (p.arrangement === "corner" && /^(top|bottom)-(left|right)$/.test(p.anchor || "") || p.arrangement === "column" && ["left", "right"].includes(p.anchor || "")))
+        next.desktop.preset = p.anchor;
+    }
+    if (typeof old.narrow?.seekFirst === "boolean")
+      next.narrow.seekFirst = old.narrow.seekFirst;
+    return next;
+  }
+  function layoutProfile(width) {
+    return width < 768 ? "narrow" : "desktop";
+  }
+  async function readLayout() {
+    let value;
+    if (typeof chrome !== "undefined" && chrome.storage?.local)
+      value = (await chrome.storage.local.get(LAYOUT_KEY))[LAYOUT_KEY];
+    else {
+      try {
+        value = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
+      } catch {
+        value = null;
+      }
+    }
+    return migrateLayout(value);
+  }
+  async function writeLayout(value) {
+    if (!isLayout(value))
+      throw new Error("Invalid layout");
+    if (typeof chrome !== "undefined" && chrome.storage?.local)
+      await chrome.storage.local.set({ [LAYOUT_KEY]: value });
+    else
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(value));
+  }
+  // src/shared/i18n/audience-features.json
+  var audience_features_default = {
+    pl: {
+      features: [
+        "Układ odtwarzacza",
+        "Pulpit",
+        "Wąski ekran",
+        "Automatyczny",
+        "Umieszczenie",
+        "Układ",
+        "Poziomy rząd",
+        "Poziomy stos",
+        "Kolumna pionowa",
+        "Kształt L",
+        "Najpierw pasek postępu",
+        "Strona koła",
+        "Lewy",
+        "Prawa",
+        "Zresetuj układ",
+        "Przeciągnij, aby uporządkować",
+        "Pełny dźwięk jest gotowy do pobrania",
+        "Powiadom, gdy pełny dźwięk będzie gotowy",
+        "Przypisywanie skrótów jest dostępne w przeglądarkach komputerowych.",
+        "Zresetuj prędkość do 1×",
+        "Zwiększ głośność",
+        "Zmniejsz głośność",
+        "Wycisz / wyłącz wyciszenie",
+        "U góry po lewej",
+        "Górny środek",
+        "U góry po prawej",
+        "Lewy środkowy",
+        "Prawy środek",
+        "Na dole po lewej",
+        "Dolny środek",
+        "Prawy dolny róg",
+        "Zapisano na tym urządzeniu",
+        "Zamień paski"
+      ],
+      dock: "Nad polem wiadomości",
+      seekCommands: [
+        "Przewiń wstecz",
+        "Przewiń do przodu"
+      ],
+      support: [
+        "Pomóż ukształtować ChatGPT Audio Controls",
+        "Masz pomysł? Podziel się sugestią lub zostaw szczerą recenzję, aby wesprzeć rozszerzenie.",
+        "Podziel się sugestią",
+        "Napisz recenzję"
+      ],
+      summary: "Sterowanie dźwiękiem ChatGPT: pauza, przewijanie, prędkość, głośność, pobieranie i skróty."
+    },
+    hu: {
+      features: [
+        "Játékos elrendezés",
+        "Asztali",
+        "Keskeny képernyő",
+        "Automatikus",
+        "Elhelyezés",
+        "Elrendezés",
+        "Vízszintes sor",
+        "Vízszintes halom",
+        "Függőleges oszlop",
+        "L alakú",
+        "Először keress tablettát",
+        "Kör oldala",
+        "Balra",
+        "Igaz",
+        "Elrendezés visszaállítása",
+        "Húzza az elrendezéshez",
+        "A teljes hanganyag letöltésre kész",
+        "Értesítés, ha a teljes hang készen áll",
+        "A parancsikon-hozzárendelés asztali böngészőkben elérhető.",
+        "Állítsa vissza a sebességet 1×-re",
+        "Hangerő növelése",
+        "Hangerő csökkentése",
+        "Némítás / némítás feloldása",
+        "Balra fent",
+        "Felső középső",
+        "Jobbra fent",
+        "Bal középen",
+        "Jobb középen",
+        "Balra lent",
+        "Alul középen",
+        "Jobbra lent",
+        "Mentve erre az eszközre",
+        "Cserélje ki a tablettákat"
+      ],
+      dock: "Zeneszerző dokkoló",
+      seekCommands: [
+        "Keress visszafelé",
+        "Keress előre"
+      ],
+      support: [
+        "Segítsen a ChatGPT Audio Controls kialakításában",
+        "Van valami ötleted? Ossza meg javaslatát, vagy írjon őszinte véleményt a bővítmény támogatása érdekében.",
+        "Ossza meg javaslatát",
+        "Írjon véleményt"
+      ],
+      summary: "ChatGPT hangvezérlők: szünet, keresés, sebesség, hangerő, letöltések és parancsikonok."
+    },
+    sv: {
+      features: [
+        "Spelarlayout",
+        "Skrivbord",
+        "Smal skärm",
+        "Automatisk",
+        "Placering",
+        "Arrangemang",
+        "Horisontell rad",
+        "Horisontell stack",
+        "Vertikal kolumn",
+        "L-form",
+        "Förloppsfältet först",
+        "Cirkelns sida",
+        "Vänster",
+        "Höger",
+        "Återställ layout",
+        "Dra för att ordna",
+        "Fullständigt ljud är redo att laddas ner",
+        "Meddela när fullt ljud är klart",
+        "Genvägstilldelning är tillgänglig i datorwebbläsare.",
+        "Återställ hastigheten till 1×",
+        "Öka volymen",
+        "Minska volymen",
+        "Stäng av / slå på ljudet",
+        "Överst till vänster",
+        "Översta mitten",
+        "Överst till höger",
+        "Vänster mitten",
+        "Höger mitten",
+        "Nederst till vänster",
+        "Nedre mitten",
+        "Nederst till höger",
+        "Sparad på den här enheten",
+        "Byt plats på fälten"
+      ],
+      dock: "Docka vid meddelandefältet",
+      seekCommands: [
+        "Spola bakåt",
+        "Spola framåt"
+      ],
+      support: [
+        "Hjälp till att forma ChatGPT Audio Controls",
+        "Har du en idé? Dela ett förslag eller lämna en ärlig recension för att stödja tillägget.",
+        "Dela ett förslag",
+        "Skriv en recension"
+      ],
+      summary: "ChatGPT ljudkontroller: pausa, spola, ändra hastighet och volym, ladda ner ljud och använd kortkommandon."
+    },
+    cs: {
+      features: [
+        "Rozložení přehrávače",
+        "Desktop",
+        "Úzká obrazovka",
+        "Automaticky",
+        "Umístění",
+        "Uspořádání",
+        "Vodorovná řada",
+        "Horizontální zásobník",
+        "Vertikální sloupec",
+        "tvar L",
+        "Nejprve vyhledejte pilulku",
+        "Kruhová strana",
+        "Vlevo",
+        "Správně",
+        "Obnovit rozložení",
+        "Uspořádejte přetažením",
+        "Kompletní zvuk je připraven ke stažení",
+        "Upozornit, až bude připraven celý zvuk",
+        "Přiřazení zkratky je k dispozici v prohlížečích na počítači.",
+        "Nastavte rychlost na 1×",
+        "Zvyšte hlasitost",
+        "Snížit hlasitost",
+        "Ztlumit / ztlumit",
+        "Vlevo nahoře",
+        "Horní střed",
+        "Vpravo nahoře",
+        "Levý střed",
+        "Pravý střed",
+        "Vlevo dole",
+        "Spodní střed",
+        "Vpravo dole",
+        "Uloženo v tomto zařízení",
+        "Vyměňte pilulky"
+      ],
+      dock: "Dok pro skladatele",
+      seekCommands: [
+        "Hledejte zpět",
+        "Hledejte dopředu"
+      ],
+      support: [
+        "Pomozte tvarovat ChatGPT Audio Controls",
+        "Máte nápad? Sdílejte návrh nebo zanechte upřímnou recenzi na podporu rozšíření.",
+        "Sdílejte návrh",
+        "Napište recenzi"
+      ],
+      summary: "Ovládání zvuku ChatGPT: pauza, hledání, rychlost, hlasitost, stahování a zkratky."
+    },
+    uk: {
+      features: [
+        "Схема програвача",
+        "Робочий стіл",
+        "Вузький екран",
+        "Автоматичний",
+        "Розміщення",
+        "Аранжування",
+        "Горизонтальний ряд",
+        "Горизонтальний стек",
+        "Вертикальний стовпець",
+        "L форма",
+        "Спочатку шукайте таблетку",
+        "Сторона кола",
+        "Ліворуч",
+        "правильно",
+        "Скинути макет",
+        "Перетягніть, щоб упорядкувати",
+        "Повний аудіофайл готовий для завантаження",
+        "Повідомити, коли буде готовий повний аудіофайл",
+        "Призначення ярликів доступне в настільних браузерах.",
+        "Скинути швидкість до 1×",
+        "Збільшити гучність",
+        "Зменшити гучність",
+        "Вимкнути / увімкнути звук",
+        "Вгорі ліворуч",
+        "Верхній центр",
+        "Вгорі справа",
+        "Ліворуч по центру",
+        "Правий центр",
+        "Внизу зліва",
+        "Нижній центр",
+        "Праворуч внизу",
+        "Збережено на цьому пристрої",
+        "Поміняти таблетки"
+      ],
+      dock: "Композитор док",
+      seekCommands: [
+        "Шукайте назад",
+        "Шукати вперед"
+      ],
+      support: [
+        "Допоможіть сформувати ChatGPT Audio Controls",
+        "Є ідея? Поділіться пропозицією або залиште чесний відгук, щоб підтримати розширення.",
+        "Поділіться пропозицією",
+        "Написати відгук"
+      ],
+      summary: "ChatGPT керування звуком: пауза, пошук, швидкість, гучність, завантаження та ярлики."
+    },
+    ca: {
+      features: [
+        "Disseny del jugador",
+        "Escriptori",
+        "Pantalla estreta",
+        "Automàtic",
+        "Col·locació",
+        "Arranjament",
+        "Fila horitzontal",
+        "Pila horitzontal",
+        "Columna vertical",
+        "Forma L",
+        "Busqueu primer la píndola",
+        "El costat del cercle",
+        "Esquerra",
+        "D'acord",
+        "Restableix el disseny",
+        "Arrossegueu per organitzar",
+        "L'àudio complet està llest per descarregar",
+        "Aviseu quan l'àudio complet estigui llest",
+        "L'assignació de dreceres està disponible als navegadors d'escriptori.",
+        "Restableix la velocitat a 1×",
+        "Augmentar el volum",
+        "Disminuir el volum",
+        "Silenciar / activar el silenci",
+        "A dalt a l'esquerra",
+        "Centre superior",
+        "A dalt a la dreta",
+        "Centre esquerre",
+        "Centre dret",
+        "A baix a l'esquerra",
+        "Centre inferior",
+        "A baix a la dreta",
+        "Desat en aquest dispositiu",
+        "Canvi de pastilles"
+      ],
+      dock: "Moll del compositor",
+      seekCommands: [
+        "Busca enrere",
+        "Busca endavant"
+      ],
+      support: [
+        "Ajuda a donar forma a ChatGPT Audio Controls",
+        "Tens una idea? Comparteix un suggeriment o deixa una revisió honesta per donar suport a l'extensió.",
+        "Comparteix un suggeriment",
+        "Escriu una ressenya"
+      ],
+      summary: "Controls d'àudio ChatGPT: pausa, cerca, velocitat, volum, descàrregues i dreceres."
+    },
+    el: {
+      features: [
+        "Διάταξη παίκτη",
+        "Επιτραπέζιος υπολογιστής",
+        "Στενή οθόνη",
+        "Αυτόματο",
+        "Τοποθέτηση",
+        "Τακτοποίηση",
+        "Οριζόντια σειρά",
+        "Οριζόντια στοίβα",
+        "Κάθετη στήλη",
+        "σχήμα L",
+        "Αναζητήστε πρώτα χάπι",
+        "Κυκλική πλευρά",
+        "Αριστερά",
+        "Σωστά",
+        "Επαναφορά διάταξης",
+        "Σύρετε για να τακτοποιήσετε",
+        "Ο πλήρης ήχος είναι έτοιμος για λήψη",
+        "Ειδοποιήστε όταν ο πλήρης ήχος είναι έτοιμος",
+        "Η εκχώρηση συντομεύσεων είναι διαθέσιμη σε προγράμματα περιήγησης επιτραπέζιου υπολογιστή.",
+        "Επαναφέρετε την ταχύτητα στο 1×",
+        "Αυξήστε την ένταση",
+        "Μειώστε την ένταση",
+        "Σίγαση / κατάργηση σίγασης",
+        "Επάνω αριστερά",
+        "Κορυφαίο κέντρο",
+        "Πάνω δεξιά",
+        "Αριστερό κέντρο",
+        "Δεξί κέντρο",
+        "Κάτω αριστερά",
+        "Κάτω κέντρο",
+        "Κάτω δεξιά",
+        "Αποθηκεύτηκε σε αυτήν τη συσκευή",
+        "Ανταλλάξτε χάπια"
+      ],
+      dock: "Αποβάθρα συνθέτη",
+      seekCommands: [
+        "Αναζητήστε προς τα πίσω",
+        "Αναζητήστε μπροστά"
+      ],
+      support: [
+        "Βοηθήστε το σχήμα ChatGPT Audio Controls",
+        "Έχετε μια ιδέα; Μοιραστείτε μια πρόταση ή αφήστε μια ειλικρινή κριτική για να υποστηρίξετε την επέκταση.",
+        "Μοιραστείτε μια πρόταση",
+        "Γράψτε μια κριτική"
+      ],
+      summary: "ChatGPT χειριστήρια ήχου: παύση, αναζήτηση, ταχύτητα, ένταση, λήψεις και συντομεύσεις."
+    },
+    ro: {
+      features: [
+        "Aspectul playerului",
+        "Desktop",
+        "Ecran îngust",
+        "Automat",
+        "Plasarea",
+        "Aranjament",
+        "Rând orizontal",
+        "Stivă orizontală",
+        "Coloana verticală",
+        "Forma L",
+        "Bara de progres prima",
+        "Partea cercului",
+        "Stânga",
+        "Dreapta",
+        "Resetați aspectul",
+        "Trageți pentru a aranja",
+        "Audio complet este gata de descărcat",
+        "Notificați când audio complet este gata",
+        "Atribuirea comenzilor rapide este disponibilă pe browserele desktop.",
+        "Resetați viteza la 1×",
+        "Măriți volumul",
+        "Scade volumul",
+        "Dezactivați / activați sunetul",
+        "Sus stânga",
+        "Centru de sus",
+        "Dreapta sus",
+        "Centru stânga",
+        "Centru dreapta",
+        "Stânga jos",
+        "Centru jos",
+        "Dreapta jos",
+        "Salvat pe acest dispozitiv",
+        "Schimbați ordinea barelor"
+      ],
+      dock: "Andocat la câmpul de mesaj",
+      seekCommands: [
+        "Derulați înapoi",
+        "Derulați înainte"
+      ],
+      support: [
+        "Ajutați să modelați ChatGPT Audio Controls",
+        "Ai o idee? Trimiteți o sugestie sau lăsați o recenzie sinceră pentru a sprijini extensia.",
+        "Distribuiți o sugestie",
+        "Scrie o recenzie"
+      ],
+      summary: "Comenzi audio ChatGPT: pauză, derulare, viteză, volum, descărcări și comenzi rapide."
+    },
+    nb: {
+      features: [
+        "Spilleroppsett",
+        "Skrivebord",
+        "Smal skjerm",
+        "Automatisk",
+        "Plassering",
+        "Arrangement",
+        "Horisontal rad",
+        "Horisontal stabel",
+        "Vertikal søyle",
+        "L-form",
+        "Søk pille først",
+        "Sirkelsiden",
+        "venstre",
+        "Høyre",
+        "Tilbakestill layout",
+        "Dra for å arrangere",
+        "Full lyd er klar til nedlasting",
+        "Gi beskjed når full lyd er klar",
+        "Snarveisoppgave er tilgjengelig i nettlesere på datamaskiner.",
+        "Tilbakestill hastigheten til 1×",
+        "Øk volumet",
+        "Reduser volumet",
+        "Slå av/på",
+        "Øverst til venstre",
+        "Øverst i midten",
+        "Øverst til høyre",
+        "Venstre sentrum",
+        "Høyre sentrum",
+        "Nederst til venstre",
+        "Nederst i midten",
+        "Nederst til høyre",
+        "Lagret på denne enheten",
+        "Bytt piller"
+      ],
+      dock: "Komponistdokk",
+      seekCommands: [
+        "Søk bakover",
+        "Søk fremover"
+      ],
+      support: [
+        "Hjelp til å forme ChatGPT Audio Controls",
+        "Har du en idé? Del et forslag eller legg igjen en ærlig anmeldelse for å støtte utvidelsen.",
+        "Del et forslag",
+        "Skriv en anmeldelse"
+      ],
+      summary: "ChatGPT lydkontroller: pause, søk, hastighet, volum, nedlastinger og snarveier."
+    }
+  };
+  // src/shared/i18n/chatgpt-features.json
+  var chatgpt_features_default = {
+    am: {
+      features: [
+        "የተጫዋች አቀማመጥ",
+        "ዴስክቶፕ",
+        "ጠባብ ማያ",
+        "ራስ-ሰር",
+        "አቀማመጥ",
+        "ዝግጅት",
+        "አግድም ረድፍ",
+        "አግድም ቁልል",
+        "ቋሚ አምድ",
+        "L ቅርጽ",
+        "መጀመሪያ የመልሶ ማጫወት ሂደት አሞሌን አሳይ",
+        "የክበብ ጎን",
+        "ግራ",
+        "ትክክል",
+        "አቀማመጥን ዳግም አስጀምር",
+        "ለመደርደር ይጎትቱ",
+        "ሙሉ ኦዲዮ ለመውረድ ዝግጁ ነው።",
+        "ሙሉ ኦዲዮ ሲዘጋጅ አሳውቅ",
+        "አቋራጭ ምደባ በዴስክቶፕ አሳሾች ላይ ይገኛል።",
+        "ፍጥነትን ወደ 1× ዳግም አስጀምር",
+        "የድምጽ መጠን ይጨምሩ",
+        "የድምጽ መጠን ቀንስ",
+        "ድምጸ-ከል አድርግ / አንሳ",
+        "ከላይ በግራ በኩል",
+        "ከፍተኛ ማዕከል",
+        "ከላይ በቀኝ በኩል",
+        "የግራ መሃል",
+        "የቀኝ ማእከል",
+        "ከታች ግራ",
+        "የታችኛው ማዕከል",
+        "ከታች በቀኝ በኩል",
+        "በዚህ መሳሪያ ላይ ተቀምጧል",
+        "የመልሶ ማጫወት እና የሂደት አሞሌዎችን ይቀይሩ"
+      ],
+      dock: "የሙዚቃ አቀናባሪ መትከያ",
+      seekCommands: [
+        "ወደ ኋላ ፈልጉ",
+        "ወደፊት ፈልጉ"
+      ],
+      support: [
+        "እገዛ ChatGPT Audio Controls",
+        "ሀሳብ አለህ? ቅጥያውን ለመደገፍ ሀሳብ ያጋሩ ወይም ሐቀኛ ግምገማ ይተዉ።",
+        "አስተያየት አጋራ",
+        "ግምገማ ይጻፉ"
+      ]
+    },
+    bg: {
+      features: [
+        "Оформление на играча",
+        "Работен плот",
+        "Тесен екран",
+        "Автоматично",
+        "Поставяне",
+        "Подреждане",
+        "Хоризонтален ред",
+        "Хоризонтален стек",
+        "Вертикална колона",
+        "L форма",
+        "Първо покажете лентата за прогрес на възпроизвеждането",
+        "Окръжна страна",
+        "Вляво",
+        "Добре",
+        "Нулиране на оформлението",
+        "Плъзнете, за да подредите",
+        "Пълното аудио е готово за изтегляне",
+        "Известяване, когато пълното аудио е готово",
+        "Присвояването на пряк път е налично в настолни браузъри.",
+        "Нулирайте скоростта на 1×",
+        "Увеличете силата на звука",
+        "Намалете силата на звука",
+        "Изключване / включване на звука",
+        "Горе вляво",
+        "Горен център",
+        "Горе вдясно",
+        "Ляв център",
+        "Десен център",
+        "Долу вляво",
+        "Долен център",
+        "Долу вдясно",
+        "Запазено на това устройство",
+        "Разменете лентите за възпроизвеждане и прогрес"
+      ],
+      dock: "Докинг станция за композитори",
+      seekCommands: [
+        "Търсене назад",
+        "Търсене напред"
+      ],
+      support: [
+        "Помощ за оформяне на ChatGPT Audio Controls",
+        "Имате идея? Споделете предложение или оставете честен преглед, за да подкрепите разширението.",
+        "Споделете предложение",
+        "Напишете отзив"
+      ]
+    },
+    bs: {
+      features: [
+        "Raspored igrača",
+        "Desktop",
+        "Uski ekran",
+        "Automatski",
+        "Položaj",
+        "Aranžman",
+        "Horizontalni red",
+        "Horizontalni stog",
+        "Vertikalni stupac",
+        "L oblik",
+        "Prvo pokažite traku toka reprodukcije",
+        "Kružna strana",
+        "Lijevo",
+        "U redu",
+        "Resetuj raspored",
+        "Prevucite da biste uredili",
+        "Cijeli audio je spreman za preuzimanje",
+        "Obavijesti kada je cijeli zvuk spreman",
+        "Dodjela prečica je dostupna na desktop pretraživačima.",
+        "Vratite brzinu na 1×",
+        "Povećajte jačinu zvuka",
+        "Smanjite jačinu zvuka",
+        "Isključi/uključi zvuk",
+        "Gore lijevo",
+        "Top centar",
+        "Gore desno",
+        "Lijevi centar",
+        "Desni centar",
+        "Dolje lijevo",
+        "Donji centar",
+        "Dolje desno",
+        "Sačuvano na ovom uređaju",
+        "Zamijenite trake za reprodukciju i napredak"
+      ],
+      dock: "Dock za kompozitor",
+      seekCommands: [
+        "Traži unazad",
+        "Traži naprijed"
+      ],
+      support: [
+        "Pomoćni oblik ChatGPT Audio Controls",
+        "Imate ideju? Podijelite prijedlog ili ostavite iskrenu recenziju kako biste podržali proširenje.",
+        "Podijelite prijedlog",
+        "Napišite recenziju"
+      ]
+    },
+    da: {
+      features: [
+        "Spillerlayout",
+        "Desktop",
+        "Smal skærm",
+        "Automatisk",
+        "Placering",
+        "Arrangement",
+        "Vandret række",
+        "Vandret stak",
+        "Lodret søjle",
+        "L-form",
+        "Vis først afspilningsstatuslinjen",
+        "Cirkelside",
+        "Venstre",
+        "Rigtigt",
+        "Nulstil layout",
+        "Træk for at arrangere",
+        "Fuld lyd er klar til download",
+        "Giv besked, når fuld lyd er klar",
+        "Genvejstildeling er tilgængelig på desktopbrowsere.",
+        "Nulstil hastigheden til 1×",
+        "Øg lydstyrken",
+        "Sænk lydstyrken",
+        "Slå lyden fra/til",
+        "Øverst til venstre",
+        "Øverst i midten",
+        "Øverst til højre",
+        "Venstre i midten",
+        "Højre i midten",
+        "Nederst til venstre",
+        "Nederst i midten",
+        "Nederst til højre",
+        "Gemt på denne enhed",
+        "Skift afspilnings- og statusbjælker"
+      ],
+      dock: "Komponistdok",
+      seekCommands: [
+        "Søg baglæns",
+        "Søg frem"
+      ],
+      support: [
+        "Hjælp med at forme ChatGPT Audio Controls",
+        "Har du en idé? Del et forslag eller giv en ærlig anmeldelse for at støtte udvidelsen.",
+        "Del et forslag",
+        "Skriv en anmeldelse"
+      ]
+    },
+    et: {
+      features: [
+        "Mängija paigutus",
+        "Töölaud",
+        "Kitsas ekraan",
+        "Automaatne",
+        "Paigutus",
+        "Paigutus",
+        "Horisontaalne rida",
+        "Horisontaalne virn",
+        "Vertikaalne veerg",
+        "L-kujuline",
+        "Esmalt kuvage taasesituse edenemisriba",
+        "Ringi külg",
+        "Vasak",
+        "Õige",
+        "Lähtesta paigutus",
+        "Lohistage korrastamiseks",
+        "Täielik heli on allalaadimiseks valmis",
+        "Teavita, kui täielik heli on valmis",
+        "Otsetee määramine on saadaval lauaarvuti brauserites.",
+        "Lähtestage kiirus väärtusele 1×",
+        "Suurendage helitugevust",
+        "Vähendage helitugevust",
+        "Vaigista / lülita sisse",
+        "Üleval vasakul",
+        "Ülemine keskel",
+        "Üleval paremal",
+        "Vasak keskel",
+        "Parem keskel",
+        "All vasakul",
+        "Alumine keskel",
+        "All paremal",
+        "Sellesse seadmesse salvestatud",
+        "Vahetage taasesituse ja edenemise ribad"
+      ],
+      dock: "Helilooja dokk",
+      seekCommands: [
+        "Otsige tagasi",
+        "Otsige edasi"
+      ],
+      support: [
+        "Aidake kujundada ChatGPT Audio Controls",
+        "Kas teil on idee? Laienduse toetamiseks jagage soovitust või jätke aus ülevaade.",
+        "Jagage soovitust",
+        "Kirjutage ülevaade"
+      ]
+    },
+    fil: {
+      features: [
+        "Layout ng player",
+        "Desktop",
+        "Makitid na screen",
+        "Awtomatiko",
+        "Paglalagay",
+        "Kaayusan",
+        "Pahalang na hilera",
+        "Pahalang na stack",
+        "Patayong column",
+        "L na hugis",
+        "Ipakita muna ang progress bar ng playback",
+        "Bilog sa gilid",
+        "Kaliwa",
+        "Tama",
+        "I-reset ang layout",
+        "I-drag para ayusin",
+        "Handa nang i-download ang buong audio",
+        "Abisuhan kapag handa na ang buong audio",
+        "Ang pagtatalaga ng shortcut ay available sa mga desktop browser.",
+        "I-reset ang bilis sa 1×",
+        "Dagdagan ang volume ng audio",
+        "Bawasan ang volume ng audio",
+        "I-mute / i-unmute",
+        "Kaliwa sa itaas",
+        "Nangungunang gitna",
+        "Kanan sa itaas",
+        "Kaliwa sa gitna",
+        "Kanang gitna",
+        "Kaliwa sa ibaba",
+        "Gitnang ibaba",
+        "Ibaba sa kanan",
+        "Naka-save sa device na ito",
+        "Palitan ang playback at progress bar"
+      ],
+      dock: "Dock ng kompositor",
+      seekCommands: [
+        "Humanap sa likod",
+        "Humanap"
+      ],
+      support: [
+        "Tumulong sa paghubog ng ChatGPT Audio Controls",
+        "May ideya? Magbahagi ng mungkahi o mag-iwan ng matapat na pagsusuri upang suportahan ang extension.",
+        "Magbahagi ng mungkahi",
+        "Sumulat ng review"
+      ]
+    },
+    fi: {
+      features: [
+        "Soittimen asettelu",
+        "Työpöytä",
+        "Kapea näyttö",
+        "Automaattinen",
+        "Sijoitus",
+        "Järjestely",
+        "Vaakasuora rivi",
+        "Vaakasuora pino",
+        "Pystypylväs",
+        "L-muoto",
+        "Näytä ensin toiston edistymispalkki",
+        "Ympyrän puoli",
+        "Vasen",
+        "Oikein",
+        "Palauta asettelu",
+        "Järjestä vetämällä",
+        "Koko ääni on valmis ladattavaksi",
+        "Ilmoita, kun täysi ääni on valmis",
+        "Pikakuvakemääritys on saatavilla työpöytäselaimissa.",
+        "Palauta nopeus arvoon 1×",
+        "Lisää äänenvoimakkuutta",
+        "Vähennä äänenvoimakkuutta",
+        "Mykistä / poista mykistys",
+        "Vasen yläkulma",
+        "Ylhäällä keskellä",
+        "Oikea yläkulma",
+        "Vasen keskellä",
+        "Oikea keskellä",
+        "Alhaalla vasen",
+        "Alhaalla keskellä",
+        "Alhaalla oikealla",
+        "Tallennettu tälle laitteelle",
+        "Vaihda toisto- ja edistymispalkkia"
+      ],
+      dock: "Säveltäjätelakka",
+      seekCommands: [
+        "Etsi taaksepäin",
+        "Etsi eteenpäin"
+      ],
+      support: [
+        "Auta muotoilemaan ChatGPT Audio Controls",
+        "Onko sinulla idea? Jaa ehdotus tai jätä rehellinen arvostelu tukeaksesi laajennusta.",
+        "Jaa ehdotus",
+        "Kirjoita arvostelu"
+      ]
+    },
+    gu: {
+      features: [
+        "પ્લેયર લેઆઉટ",
+        "ડેસ્કટોપ",
+        "સાંકડી સ્ક્રીન",
+        "આપોઆપ",
+        "પ્લેસમેન્ટ",
+        "વ્યવસ્થા",
+        "આડી પંક્તિ",
+        "આડું સ્ટેક",
+        "વર્ટિકલ કૉલમ",
+        "એલ આકાર",
+        "પહેલા પ્લેબેક પ્રોગ્રેસ બાર બતાવો",
+        "વર્તુળ બાજુ",
+        "બાકી",
+        "અધિકાર",
+        "લેઆઉટ રીસેટ કરો",
+        "ગોઠવવા માટે ખેંચો",
+        "સંપૂર્ણ ઓડિયો ડાઉનલોડ કરવા માટે તૈયાર છે",
+        "જ્યારે સંપૂર્ણ ઑડિયો તૈયાર હોય ત્યારે સૂચિત કરો",
+        "શોર્ટકટ અસાઇનમેન્ટ ડેસ્કટોપ બ્રાઉઝર પર ઉપલબ્ધ છે.",
+        "ઝડપને 1× પર રીસેટ કરો",
+        "ઓડિયો વોલ્યુમ વધારો",
+        "ઓડિયો વોલ્યુમ ઘટાડો",
+        "મ્યૂટ/અનમ્યૂટ કરો",
+        "ઉપર ડાબે",
+        "ટોચનું કેન્દ્ર",
+        "ઉપર જમણે",
+        "ડાબી કેન્દ્ર",
+        "જમણું કેન્દ્ર",
+        "નીચે ડાબે",
+        "બોટમ સેન્ટર",
+        "નીચે જમણે",
+        "આ ઉપકરણ પર સાચવેલ",
+        "પ્લેબેક અને પ્રોગ્રેસ બારને સ્વેપ કરો"
+      ],
+      dock: "સંગીતકાર ડોક",
+      seekCommands: [
+        "પાછળની તરફ શોધો",
+        "આગળ શોધો"
+      ],
+      support: [
+        "ChatGPT Audio Controls આકારમાં મદદ કરો",
+        "કોઈ વિચાર છે? એક્સ્ટેંશનને સમર્થન આપવા માટે સૂચન શેર કરો અથવા પ્રમાણિક સમીક્ષા મૂકો.",
+        "સૂચન શેર કરો",
+        "સમીક્ષા લખો"
+      ]
+    },
+    hr: {
+      features: [
+        "Raspored igrača",
+        "Radna površina",
+        "Uzak ekran",
+        "Automatski",
+        "Smještaj",
+        "Aranžman",
+        "Vodoravni red",
+        "Horizontalni niz",
+        "Okomiti stupac",
+        "L oblik",
+        "Prvo prikažite traku napretka reprodukcije",
+        "Kružna strana",
+        "Lijevo",
+        "Točno",
+        "Poništi izgled",
+        "Povucite za raspored",
+        "Cijeli audio je spreman za preuzimanje",
+        "Obavijesti kada cijeli zvuk bude spreman",
+        "Dodjeljivanje prečaca dostupno je u preglednicima stolnih računala.",
+        "Ponovno postavite brzinu na 1×",
+        "Povećajte glasnoću zvuka",
+        "Smanjite glasnoću zvuka",
+        "Isključi/uključi zvuk",
+        "Gore lijevo",
+        "Gornji centar",
+        "Gore desno",
+        "Lijevi centar",
+        "Desni centar",
+        "Dolje lijevo",
+        "Donji centar",
+        "Dolje desno",
+        "Spremljeno na ovaj uređaj",
+        "Zamijenite trake reprodukcije i napretka"
+      ],
+      dock: "Skladatelj dok",
+      seekCommands: [
+        "Traži unatrag",
+        "Traži naprijed"
+      ],
+      support: [
+        "Pomozite oblikovati ChatGPT Audio Controls",
+        "Imate ideju? Podijelite prijedlog ili ostavite iskrenu recenziju kako biste podržali proširenje.",
+        "Podijelite prijedlog",
+        "Napišite recenziju"
+      ]
+    },
+    hy: {
+      features: [
+        "Խաղացողի դասավորություն",
+        "Սեղան",
+        "Նեղ էկրան",
+        "Ավտոմատ",
+        "Տեղադրում",
+        "Պայմանավորվածություն",
+        "Հորիզոնական շարք",
+        "Հորիզոնական բուրգ",
+        "Ուղղահայաց սյունակ",
+        "L ձև",
+        "Սկզբում ցուցադրեք նվագարկման առաջընթացի գոտին",
+        "Շրջանակի կողմը",
+        "Ձախ",
+        "Ճիշտ է",
+        "Վերականգնել դասավորությունը",
+        "Քաշեք՝ դասավորելու համար",
+        "Ամբողջ ձայնը պատրաստ է ներբեռնման",
+        "Տեղեկացրեք, երբ ամբողջական աուդիոն պատրաստ լինի",
+        "Դյուրանցումների նշանակումը հասանելի է աշխատասեղանի բրաուզերներում:",
+        "Վերականգնել արագությունը 1×",
+        "Բարձրացնել ձայնի ծավալը",
+        "Նվազեցնել ձայնի ծավալը",
+        "Խլացնել / միացնել",
+        "Վերևի ձախ",
+        "Վերին կենտրոն",
+        "Վերևի աջ",
+        "Ձախ կենտրոն",
+        "Աջ կենտրոն",
+        "Ներքևի ձախ",
+        "Ներքևի կենտրոն",
+        "Ներքևում աջ",
+        "Պահված է այս սարքում",
+        "Փոխեք նվագարկման և առաջընթացի գծերը"
+      ],
+      dock: "Կոմպոզիտորական նավահանգիստ",
+      seekCommands: [
+        "Փնտրեք հետընթաց",
+        "Փնտրեք առաջ"
+      ],
+      support: [
+        "Օգնեք ձևավորել ChatGPT Audio Controls",
+        "Գաղափար ունե՞ք: Կիսվեք առաջարկով կամ թողեք անկեղծ ակնարկ՝ ընդլայնմանն աջակցելու համար:",
+        "Կիսվեք առաջարկով",
+        "Գրեք կարծիք"
+      ]
+    },
+    is: {
+      features: [
+        "Skipulag leikmanna",
+        "Skrifborð",
+        "Þröngur skjár",
+        "Sjálfskiptur",
+        "Staðsetning",
+        "Fyrirkomulag",
+        "Lárétt röð",
+        "Láréttur stafli",
+        "Lóðréttur dálkur",
+        "L lögun",
+        "Sýndu framvindustikuna fyrir spilun fyrst",
+        "Hringhlið",
+        "Vinstri",
+        "Rétt",
+        "Endurstilla skipulag",
+        "Dragðu til að raða",
+        "Allt hljóð er tilbúið til niðurhals",
+        "Látið vita þegar fullt hljóð er tilbúið",
+        "Flýtileiðaúthlutun er fáanleg í tölvuvöfrum.",
+        "Endurstilla hraða í 1×",
+        "Auka hljóðstyrk",
+        "Minnka hljóðstyrk",
+        "Þagga / slökkva á",
+        "Efst til vinstri",
+        "Efst í miðju",
+        "Efst til hægri",
+        "Vinstri fyrir miðju",
+        "Hægri miðju",
+        "Neðst til vinstri",
+        "Neðst fyrir miðju",
+        "Neðst til hægri",
+        "Vistað á þessu tæki",
+        "Skiptu um spilunar- og framvindustikur"
+      ],
+      dock: "Tónskáldabryggja",
+      seekCommands: [
+        "Leitaðu afturábak",
+        "Leitaðu áfram"
+      ],
+      support: [
+        "Hjálpaðu til við að móta ChatGPT Audio Controls",
+        "Hefurðu hugmynd? Deildu tillögu eða skildu eftir heiðarlega umsögn til að styðja viðbygginguna.",
+        "Deildu tillögu",
+        "Skrifaðu umsögn"
+      ]
+    },
+    ka: {
+      features: [
+        "მოთამაშის განლაგება",
+        "სამუშაო მაგიდა",
+        "ვიწრო ეკრანი",
+        "ავტომატური",
+        "განთავსება",
+        "მოწყობა",
+        "ჰორიზონტალური მწკრივი",
+        "ჰორიზონტალური დასტა",
+        "ვერტიკალური სვეტი",
+        "L ფორმა",
+        "ჯერ აჩვენეთ დაკვრის პროგრესის ზოლი",
+        "წრის მხარე",
+        "მარცხნივ",
+        "მართალია",
+        "განლაგების გადატვირთვა",
+        "გადაათრიეთ მოსაწყობად",
+        "სრული აუდიო მზადაა ჩამოსატვირთად",
+        "შეატყობინეთ, როცა სრული აუდიო მზად იქნება",
+        "მალსახმობების მინიჭება ხელმისაწვდომია დესკტოპის ბრაუზერებზე.",
+        "გადააყენეთ სიჩქარე 1×",
+        "აუდიოს ხმის გაზრდა",
+        "აუდიოს ხმის შემცირება",
+        "დადუმება / გამორთვა",
+        "ზედა მარცხენა",
+        "ზედა ცენტრი",
+        "ზედა მარჯვნივ",
+        "მარცხენა ცენტრი",
+        "მარჯვენა ცენტრი",
+        "ქვედა მარცხნივ",
+        "ქვედა ცენტრი",
+        "ქვემოდან მარჯვნივ",
+        "შენახულია ამ მოწყობილობაზე",
+        "შეცვალეთ დაკვრის და პროგრესის ზოლები"
+      ],
+      dock: "კომპოზიტორის დოკი",
+      seekCommands: [
+        "ეძებეთ უკან",
+        "ისწრაფე წინ"
+      ],
+      support: [
+        "დაეხმარეთ ფორმას ChatGPT Audio Controls",
+        "გაქვთ იდეა? გააზიარეთ წინადადება ან დატოვეთ გულწრფელი მიმოხილვა გაფართოების მხარდასაჭერად.",
+        "გააზიარეთ წინადადება",
+        "დაწერეთ მიმოხილვა"
+      ]
+    },
+    kk: {
+      features: [
+        "Ойыншының орналасуы",
+        "Жұмыс үстелі",
+        "Тар экран",
+        "Автоматты",
+        "Орналастыру",
+        "Аранжировка",
+        "Көлденең жол",
+        "Көлденең стек",
+        "Тік баған",
+        "L пішіні",
+        "Алдымен ойнату барысы жолағын көрсетіңіз",
+        "Шеңбер жағы",
+        "Сол жақ",
+        "Дұрыс",
+        "Орналасуды қалпына келтіру",
+        "Реттеу үшін сүйреңіз",
+        "Толық аудио жүктеп алуға дайын",
+        "Толық дыбыс дайын болғанда хабарлаңыз",
+        "Таңбаша тағайындау жұмыс үстелі браузерлерінде қолжетімді.",
+        "Жылдамдықты 1× қалпына келтіріңіз",
+        "Аудио дыбыс деңгейін арттырыңыз",
+        "Аудио дыбыс деңгейін төмендетіңіз",
+        "Дыбысты өшіру / қосу",
+        "Жоғарғы сол жақ",
+        "Жоғарғы орталық",
+        "Жоғарғы оң жақ",
+        "Сол жақ орталық",
+        "Оң жақ орталық",
+        "Төменгі сол жақта",
+        "Төменгі орталық",
+        "Төменгі оң жақта",
+        "Осы құрылғыда сақталған",
+        "Ойнату және орындалу жолақтарын ауыстырыңыз"
+      ],
+      dock: "Композитор док",
+      seekCommands: [
+        "Артқа ұмтылу",
+        "Алға ұмтылыңыз"
+      ],
+      support: [
+        "ChatGPT Audio Controls пішініне анықтама беріңіз",
+        "Ойыңыз бар ма? Кеңейтімді қолдау үшін ұсыныспен бөлісіңіз немесе шынайы пікір қалдырыңыз.",
+        "Ұсынысты бөлісіңіз",
+        "Пікір жазу"
+      ]
+    },
+    kn: {
+      features: [
+        "ಆಟಗಾರರ ವಿನ್ಯಾಸ",
+        "ಡೆಸ್ಕ್‌ಟಾಪ್",
+        "ಕಿರಿದಾದ ಪರದೆ",
+        "ಸ್ವಯಂಚಾಲಿತ",
+        "ನಿಯೋಜನೆ",
+        "ವ್ಯವಸ್ಥೆ",
+        "ಅಡ್ಡ ಸಾಲು",
+        "ಸಮತಲ ಸ್ಟಾಕ್",
+        "ಲಂಬ ಕಾಲಮ್",
+        "ಎಲ್ ಆಕಾರ",
+        "ಪ್ಲೇಬ್ಯಾಕ್ ಪ್ರಗತಿ ಪಟ್ಟಿಯನ್ನು ಮೊದಲು ತೋರಿಸಿ",
+        "ಸರ್ಕಲ್ ಸೈಡ್",
+        "ಎಡಕ್ಕೆ",
+        "ಸರಿ",
+        "ಲೇಔಟ್ ಅನ್ನು ಮರುಹೊಂದಿಸಿ",
+        "ವ್ಯವಸ್ಥೆ ಮಾಡಲು ಎಳೆಯಿರಿ",
+        "ಪೂರ್ಣ ಆಡಿಯೋ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸಿದ್ಧವಾಗಿದೆ",
+        "ಪೂರ್ಣ ಆಡಿಯೋ ಸಿದ್ಧವಾದಾಗ ಸೂಚಿಸಿ",
+        "ಶಾರ್ಟ್‌ಕಟ್ ನಿಯೋಜನೆಯು ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ರೌಸರ್‌ಗಳಲ್ಲಿ ಲಭ್ಯವಿದೆ.",
+        "1× ಗೆ ವೇಗವನ್ನು ಮರುಹೊಂದಿಸಿ",
+        "ಆಡಿಯೋ ವಾಲ್ಯೂಮ್ ಹೆಚ್ಚಿಸಿ",
+        "ಆಡಿಯೋ ವಾಲ್ಯೂಮ್ ಅನ್ನು ಕಡಿಮೆ ಮಾಡಿ",
+        "ಮ್ಯೂಟ್ / ಅನ್‌ಮ್ಯೂಟ್",
+        "ಮೇಲಿನ ಎಡ",
+        "ಉನ್ನತ ಕೇಂದ್ರ",
+        "ಮೇಲಿನ ಬಲ",
+        "ಎಡ ಕೇಂದ್ರ",
+        "ಬಲ ಕೇಂದ್ರ",
+        "ಕೆಳಗೆ ಎಡ",
+        "ಕೆಳಭಾಗದ ಕೇಂದ್ರ",
+        "ಕೆಳಗಿನ ಬಲ",
+        "ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
+        "ಪ್ಲೇಬ್ಯಾಕ್ ಮತ್ತು ಪ್ರೋಗ್ರೆಸ್ ಬಾರ್‌ಗಳನ್ನು ಬದಲಾಯಿಸಿ"
+      ],
+      dock: "ಸಂಯೋಜಕ ಡಾಕ್",
+      seekCommands: [
+        "ಹಿಂದಕ್ಕೆ ಹುಡುಕು",
+        "ಸೀಕ್ ಫಾರ್ವರ್ಡ್"
+      ],
+      support: [
+        "ChatGPT Audio Controls ಆಕಾರಕ್ಕೆ ಸಹಾಯ ಮಾಡಿ",
+        "ಕಲ್ಪನೆ ಇದೆಯೇ? ವಿಸ್ತರಣೆಯನ್ನು ಬೆಂಬಲಿಸಲು ಸಲಹೆಯನ್ನು ಹಂಚಿಕೊಳ್ಳಿ ಅಥವಾ ಪ್ರಾಮಾಣಿಕ ವಿಮರ್ಶೆಯನ್ನು ಬಿಡಿ.",
+        "ಸಲಹೆಯನ್ನು ಹಂಚಿಕೊಳ್ಳಿ",
+        "ವಿಮರ್ಶೆಯನ್ನು ಬರೆಯಿರಿ"
+      ]
+    },
+    lt: {
+      features: [
+        "Grotuvo išdėstymas",
+        "Darbalaukis",
+        "Siauras ekranas",
+        "Automatinis",
+        "Įdėjimas",
+        "Išdėstymas",
+        "Horizontali eilutė",
+        "Horizontali krūva",
+        "Vertikali stulpelis",
+        "L formos",
+        "Pirmiausia parodykite atkūrimo eigos juostą",
+        "Apskritimo pusė",
+        "Kairė",
+        "Teisingai",
+        "Iš naujo nustatyti išdėstymą",
+        "Vilkite, kad sutvarkytumėte",
+        "Visas garso įrašas paruoštas atsisiųsti",
+        "Pranešti, kai bus paruoštas visas garsas",
+        "Sparčiųjų klavišų priskyrimas galimas stalinių kompiuterių naršyklėse.",
+        "Iš naujo nustatykite greitį į 1×",
+        "Padidinkite garso garsumą",
+        "Sumažinti garso garsumą",
+        "Nutildyti / įjungti garsą",
+        "Viršuje kairėje",
+        "Viršutinis centras",
+        "Viršuje dešinėje",
+        "Kairysis centras",
+        "Dešinysis centras",
+        "Apačioje kairėje",
+        "Apatinis centras",
+        "Apačioje dešinėje",
+        "Išsaugota šiame įrenginyje",
+        "Sukeiskite atkūrimo ir eigos juostas"
+      ],
+      dock: "Kompozitoriaus dokas",
+      seekCommands: [
+        "Ieškokite atgal",
+        "Ieškokite pirmyn"
+      ],
+      support: [
+        "Padėkite formuoti ChatGPT Audio Controls",
+        "Turite idėją? Pasidalykite pasiūlymu arba palikite sąžiningą atsiliepimą, kad palaikytumėte plėtinį.",
+        "Pasidalykite pasiūlymu",
+        "Parašykite atsiliepimą"
+      ]
+    },
+    lv: {
+      features: [
+        "Spēlētāja izkārtojums",
+        "Darbvirsma",
+        "Šaurs ekrāns",
+        "Automātiski",
+        "Izvietojums",
+        "Sakārtojums",
+        "Horizontālā rinda",
+        "Horizontāla kaudze",
+        "Vertikālā kolonna",
+        "L forma",
+        "Vispirms parādiet atskaņošanas progresa joslu",
+        "Apļa puse",
+        "Pa kreisi",
+        "Pareizi",
+        "Atiestatīt izkārtojumu",
+        "Velciet, lai sakārtotu",
+        "Pilns audio ir gatavs lejupielādei",
+        "Paziņot, kad pilns audio ir gatavs",
+        "Īsceļu piešķiršana ir pieejama galddatoru pārlūkprogrammās.",
+        "Atiestatiet ātrumu uz 1×",
+        "Palieliniet audio skaļumu",
+        "Samaziniet audio skaļumu",
+        "Izslēgt/ieslēgt skaņu",
+        "Augšā pa kreisi",
+        "Augšējais centrs",
+        "Augšējā labajā stūrī",
+        "Kreisais centrs",
+        "Labajā centrā",
+        "Apakšā pa kreisi",
+        "Apakšējais centrs",
+        "Apakšā pa labi",
+        "Saglabāts šajā ierīcē",
+        "Mainiet atskaņošanas un progresa joslas"
+      ],
+      dock: "Komponista doks",
+      seekCommands: [
+        "Meklējiet atpakaļ",
+        "Meklējiet uz priekšu"
+      ],
+      support: [
+        "Palīdziet veidot ChatGPT Audio Controls",
+        "Vai jums ir ideja? Kopīgojiet ieteikumu vai atstājiet godīgu atsauksmi, lai atbalstītu paplašinājumu.",
+        "Dalieties ar ieteikumu",
+        "Uzrakstiet atsauksmi"
+      ]
+    },
+    mk: {
+      features: [
+        "Распоред на плеер",
+        "Десктоп",
+        "Тесен екран",
+        "Автоматски",
+        "Поставување",
+        "Аранжман",
+        "Хоризонтален ред",
+        "Хоризонтален оџак",
+        "Вертикална колона",
+        "Облик L",
+        "Прво прикажете ја лентата за напредок на репродукцијата",
+        "Кружна страна",
+        "Лево",
+        "Право",
+        "Ресетирај распоред",
+        "Повлечете за да го организирате",
+        "Целосното аудио е подготвено за преземање",
+        "Известете кога целосното аудио е подготвено",
+        "Доделувањето кратенки е достапно на десктоп прелистувачите.",
+        "Ресетирајте ја брзината на 1×",
+        "Зголемете ја јачината на звукот",
+        "Намалете ја јачината на звукот",
+        "Исклучи/вклучи звук",
+        "Горе лево",
+        "Врвен центар",
+        "Горе десно",
+        "Левиот центар",
+        "Десен центар",
+        "Долу лево",
+        "Долниот центар",
+        "Долу десно",
+        "Зачувано на овој уред",
+        "Заменете ги лентите за репродукција и напредок"
+      ],
+      dock: "Пристаниште за композитор",
+      seekCommands: [
+        "Барајте назад",
+        "Барај напред"
+      ],
+      support: [
+        "Помогнете да го обликувате ChatGPT Audio Controls",
+        "Дали имате идеја? Споделете предлог или оставете искрен преглед за да го поддржите проширувањето.",
+        "Споделете предлог",
+        "Напишете рецензија"
+      ]
+    },
+    ml: {
+      features: [
+        "പ്ലെയർ ലേഔട്ട്",
+        "ഡെസ്ക്ടോപ്പ്",
+        "ഇടുങ്ങിയ സ്‌ക്രീൻ",
+        "ഓട്ടോമാറ്റിക്",
+        "പ്ലേസ്മെൻ്റ്",
+        "ക്രമീകരണം",
+        "തിരശ്ചീന വരി",
+        "തിരശ്ചീന സ്റ്റാക്ക്",
+        "ലംബ കോളം",
+        "L ആകൃതി",
+        "പ്ലേബാക്ക് പുരോഗതി ബാർ ആദ്യം കാണിക്കുക",
+        "സർക്കിൾ സൈഡ്",
+        "ഇടത്",
+        "ശരിയാണ്",
+        "ലേഔട്ട് പുനഃസജ്ജമാക്കുക",
+        "ക്രമീകരിക്കാൻ വലിച്ചിടുക",
+        "പൂർണ്ണ ഓഡിയോ ഡൗൺലോഡ് ചെയ്യാൻ തയ്യാറാണ്",
+        "മുഴുവൻ ഓഡിയോ തയ്യാറാകുമ്പോൾ അറിയിക്കുക",
+        "ഡെസ്ക്ടോപ്പ് ബ്രൗസറുകളിൽ കുറുക്കുവഴി അസൈൻമെൻ്റ് ലഭ്യമാണ്.",
+        "1× ലേക്ക് വേഗത പുനഃസജ്ജമാക്കുക",
+        "ഓഡിയോ വോളിയം വർദ്ധിപ്പിക്കുക",
+        "ഓഡിയോ വോളിയം കുറയ്ക്കുക",
+        "നിശബ്ദമാക്കുക / നിശബ്ദമാക്കുക",
+        "മുകളിൽ ഇടത്",
+        "മുകളിലെ കേന്ദ്രം",
+        "മുകളിൽ വലത്",
+        "ഇടത് കേന്ദ്രം",
+        "വലത് കേന്ദ്രം",
+        "താഴെ ഇടത്",
+        "താഴെയുള്ള കേന്ദ്രം",
+        "താഴെ വലത്",
+        "ഈ ഉപകരണത്തിൽ സംരക്ഷിച്ചു",
+        "പ്ലേബാക്കും പുരോഗതി ബാറുകളും മാറ്റുക"
+      ],
+      dock: "കമ്പോസർ ഡോക്ക്",
+      seekCommands: [
+        "പിന്നോട്ട് നോക്കുക",
+        "മുന്നോട്ട് നോക്കുക"
+      ],
+      support: [
+        "ChatGPT Audio Controls രൂപപ്പെടുത്താൻ സഹായിക്കുക",
+        "എന്തെങ്കിലും ആശയമുണ്ടോ? വിപുലീകരണത്തെ പിന്തുണയ്ക്കാൻ ഒരു നിർദ്ദേശം പങ്കിടുക അല്ലെങ്കിൽ സത്യസന്ധമായ ഒരു അവലോകനം നൽകുക.",
+        "ഒരു നിർദ്ദേശം പങ്കിടുക",
+        "ഒരു അവലോകനം എഴുതുക"
+      ]
+    },
+    mn: {
+      features: [
+        "Тоглогчийн байрлал",
+        "Ширээний компьютер",
+        "Нарийхан дэлгэц",
+        "Автомат",
+        "Байршил",
+        "Зохицуулалт",
+        "Хэвтээ эгнээ",
+        "Хэвтээ стек",
+        "Босоо багана",
+        "L хэлбэр",
+        "Эхлээд тоглуулах явцын мөрийг харуул",
+        "Тойрог тал",
+        "Зүүн",
+        "Зөв",
+        "Бүдүүвчийг дахин тохируулах",
+        "Зохицуулахын тулд чирнэ үү",
+        "Бүрэн аудиог татаж авахад бэлэн байна",
+        "Бүрэн аудио бэлэн болсон үед мэдэгдэнэ үү",
+        "Товчлолын хуваарилалтыг ширээний хөтөч дээр ашиглах боломжтой.",
+        "Хурдыг 1× болгож дахин тохируулна уу",
+        "Дууны хэмжээг нэмэгдүүлэх",
+        "Аудио дууны хэмжээг багасгах",
+        "Дууг хаах / нээх",
+        "Зүүн дээд",
+        "Дээд төв",
+        "Баруун дээд",
+        "Зүүн төв",
+        "Баруун төв",
+        "Зүүн доод талд",
+        "Доод төв",
+        "Баруун доод талд",
+        "Энэ төхөөрөмж дээр хадгалсан",
+        "Тоглуулах болон явцын мөрүүдийг соль"
+      ],
+      dock: "Хөгжмийн зохиолчийн зогсоол",
+      seekCommands: [
+        "Урагшаа хайх",
+        "урагш тэмүүл"
+      ],
+      support: [
+        "ChatGPT Audio Controls хэлбэрт туслаарай",
+        "Санаа байна уу? Өргөтгөлийг дэмжихийн тулд саналаа хуваалцах эсвэл шударга шүүмжээ үлдээгээрэй.",
+        "Санал хүсэлтээ хуваалцаарай",
+        "Сэтгэгдэл бичих"
+      ]
+    },
+    ms: {
+      features: [
+        "Susun atur pemain",
+        "Desktop",
+        "Skrin sempit",
+        "Automatik",
+        "Peletakan",
+        "Susunan",
+        "Baris mendatar",
+        "Tindanan mendatar",
+        "Lajur menegak",
+        "Bentuk L",
+        "Tunjukkan bar kemajuan main semula dahulu",
+        "Bahagian bulatan",
+        "Kiri",
+        "Betul",
+        "Tetapkan semula reka letak",
+        "Seret untuk mengatur",
+        "Audio penuh sedia untuk dimuat turun",
+        "Maklumkan apabila audio penuh sedia",
+        "Tugasan pintasan tersedia pada penyemak imbas desktop.",
+        "Tetapkan semula kelajuan kepada 1×",
+        "Tingkatkan kelantangan audio",
+        "Kurangkan kelantangan audio",
+        "Redam / nyahredam",
+        "Atas kiri",
+        "Tengah atas",
+        "Atas kanan",
+        "Kiri tengah",
+        "Tengah kanan",
+        "Bawah kiri",
+        "Tengah bawah",
+        "Bawah kanan",
+        "Disimpan pada peranti ini",
+        "Tukar main semula dan bar kemajuan"
+      ],
+      dock: "Dok komposer",
+      seekCommands: [
+        "Cari ke belakang",
+        "Cari ke hadapan"
+      ],
+      support: [
+        "Bantu bentuk ChatGPT Audio Controls",
+        "Ada idea? Kongsi cadangan atau tinggalkan ulasan jujur ​​untuk menyokong sambungan.",
+        "Kongsi cadangan",
+        "Tulis ulasan"
+      ]
+    },
+    my: {
+      features: [
+        "ကစားသမား အပြင်အဆင်",
+        "ဒက်စ်တော့",
+        "မျက်နှာပြင်ကျဉ်း",
+        "အလိုအလျောက်",
+        "နေရာချထားခြင်း။",
+        "စီစဉ်မှု",
+        "အလျားလိုက် အတန်း",
+        "အလျားလိုက် အတွဲ",
+        "ဒေါင်လိုက်ကော်လံ",
+        "L ပုံသဏ္ဍာန်",
+        "ပြန်ဖွင့်ခြင်းဆိုင်ရာ တိုးတက်မှုဘားကို ဦးစွာပြသပါ။",
+        "စက်ဝိုင်းခြမ်း",
+        "ဘယ်ဘက်",
+        "မှန်တယ်။",
+        "အပြင်အဆင်ကို ပြန်လည်သတ်မှတ်ပါ။",
+        "စီစဉ်ရန် ဖိဆွဲပါ။",
+        "အသံအပြည့်အစုံကို ဒေါင်းလုဒ်လုပ်ရန် အသင့်ဖြစ်ပါပြီ။",
+        "အသံအပြည့်အစုံ အဆင်သင့်ဖြစ်သောအခါ အသိပေးပါ။",
+        "ဖြတ်လမ်းတာဝန်ကို ဒက်စ်တော့ဘရောက်ဆာများတွင် ရနိုင်ပါသည်။",
+        "မြန်နှုန်းကို 1× သို့ ပြန်လည်သတ်မှတ်ပါ။",
+        "အသံပမာဏကို တိုးမြှင့်ပါ။",
+        "အသံအတိုးအကျယ်ကို လျှော့ပါ။",
+        "အသံတိတ် / အသံတိတ်",
+        "ဘယ်ဘက်ထိပ်",
+        "ထိပ်တန်းစင်တာ",
+        "အပေါ်ညာဘက်",
+        "ဘယ်ဘက်ဗဟို",
+        "ညာဘက်ဗဟို",
+        "အောက်ခြေဘယ်ဘက်",
+        "အောက်ခြေဗဟို",
+        "အောက်ခြေညာဘက်",
+        "ဤစက်ပစ္စည်းပေါ်တွင် သိမ်းဆည်းထားသည်။",
+        "ပြန်ဖွင့်ခြင်းနှင့် တိုးတက်မှုဘားများကို လဲလှယ်ပါ။"
+      ],
+      dock: "တေးရေးဆရာ အထိုင်",
+      seekCommands: [
+        "နောက်ပြန်လှည့်ပါ။",
+        "ရှေ့ကိုရှာ"
+      ],
+      support: [
+        "ChatGPT Audio Controls ပုံသွင်းရာတွင် ကူညီပေးပါ။",
+        "အကြံတစ်ခုရှိလား။ တိုးချဲ့မှုကို ပံ့ပိုးရန် အကြံပြုချက်တစ်ခုကို မျှဝေပါ သို့မဟုတ် ရိုးသားစွာ သုံးသပ်ချက် ထားခဲ့ပါ။",
+        "အကြံပြုချက်ကို မျှဝေပါ။",
+        "သုံးသပ်ချက်ရေးပါ။"
+      ]
+    },
+    nl: {
+      features: [
+        "Spelerindeling",
+        "Bureaublad",
+        "Smal scherm",
+        "Automatisch",
+        "Plaatsing",
+        "Regeling",
+        "Horizontale rij",
+        "Horizontale stapel",
+        "Verticale kolom",
+        "L-vorm",
+        "Toon eerst de voortgangsbalk voor afspelen",
+        "Cirkelzijde",
+        "Links",
+        "Juist",
+        "Lay-out opnieuw instellen",
+        "Sleep om te rangschikken",
+        "Volledige audio is klaar om te downloaden",
+        "Waarschuw wanneer volledige audio gereed is",
+        "Toewijzing van snelkoppelingen is beschikbaar in desktopbrowsers.",
+        "Snelheid resetten naar 1×",
+        "Verhoog het audiovolume",
+        "Verlaag het audiovolume",
+        "Dempen/dempen opheffen",
+        "Linksboven",
+        "Middenboven",
+        "Rechtsboven",
+        "Links midden",
+        "Rechts midden",
+        "Linksonder",
+        "Middenonder",
+        "Rechtsonder",
+        "Opgeslagen op dit apparaat",
+        "Wissel de afspeel- en voortgangsbalken om"
+      ],
+      dock: "Composerdock",
+      seekCommands: [
+        "Zoek achteruit",
+        "Zoek vooruit"
+      ],
+      support: [
+        "Help vormgeven ChatGPT Audio Controls",
+        "Heeft u een idee? Deel een suggestie of laat een eerlijke recensie achter om de extensie te ondersteunen.",
+        "Deel een suggestie",
+        "Schrijf een recensie"
+      ]
+    },
+    pa: {
+      features: [
+        "ਪਲੇਅਰ ਲੇਆਉਟ",
+        "ਡੈਸਕਟਾਪ",
+        "ਤੰਗ ਸਕ੍ਰੀਨ",
+        "ਆਟੋਮੈਟਿਕ",
+        "ਪਲੇਸਮੈਂਟ",
+        "ਪ੍ਰਬੰਧ",
+        "ਹਰੀਜ਼ੱਟਲ ਕਤਾਰ",
+        "ਹਰੀਜ਼ੱਟਲ ਸਟੈਕ",
+        "ਵਰਟੀਕਲ ਕਾਲਮ",
+        "ਐਲ ਆਕਾਰ",
+        "ਪਹਿਲਾਂ ਪਲੇਬੈਕ ਪ੍ਰਗਤੀ ਪੱਟੀ ਦਿਖਾਓ",
+        "ਸਰਕਲ ਪਾਸੇ",
+        "ਖੱਬੇ",
+        "ਸਹੀ",
+        "ਖਾਕਾ ਰੀਸੈਟ ਕਰੋ",
+        "ਪ੍ਰਬੰਧ ਕਰਨ ਲਈ ਖਿੱਚੋ",
+        "ਪੂਰੀ ਆਡੀਓ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਤਿਆਰ ਹੈ",
+        "ਪੂਰੀ ਆਡੀਓ ਤਿਆਰ ਹੋਣ 'ਤੇ ਸੂਚਿਤ ਕਰੋ",
+        "ਸ਼ਾਰਟਕੱਟ ਅਸਾਈਨਮੈਂਟ ਡੈਸਕਟਾਪ ਬ੍ਰਾਊਜ਼ਰਾਂ 'ਤੇ ਉਪਲਬਧ ਹੈ।",
+        "ਸਪੀਡ ਨੂੰ 1× 'ਤੇ ਰੀਸੈਟ ਕਰੋ",
+        "ਆਡੀਓ ਵਾਲੀਅਮ ਵਧਾਓ",
+        "ਆਡੀਓ ਵਾਲੀਅਮ ਘਟਾਓ",
+        "ਮਿਊਟ/ਅਨਮਿਊਟ ਕਰੋ",
+        "ਸਿਖਰ ਖੱਬੇ",
+        "ਸਿਖਰ ਕੇਂਦਰ",
+        "ਉੱਪਰ ਸੱਜੇ",
+        "ਖੱਬਾ ਕੇਂਦਰ",
+        "ਸੱਜਾ ਕੇਂਦਰ",
+        "ਹੇਠਾਂ ਖੱਬੇ",
+        "ਹੇਠਾਂ ਕੇਂਦਰ",
+        "ਹੇਠਾਂ ਸੱਜੇ",
+        "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਕੀਤਾ ਗਿਆ",
+        "ਪਲੇਬੈਕ ਅਤੇ ਪ੍ਰਗਤੀ ਬਾਰਾਂ ਨੂੰ ਸਵੈਪ ਕਰੋ"
+      ],
+      dock: "ਕੰਪੋਜ਼ਰ ਡੌਕ",
+      seekCommands: [
+        "ਪਿਛੇ ਭਾਲੋ",
+        "ਅੱਗੇ ਭਾਲੋ"
+      ],
+      support: [
+        "ChatGPT Audio Controls ਨੂੰ ਆਕਾਰ ਦੇਣ ਵਿੱਚ ਮਦਦ ਕਰੋ",
+        "ਕੋਈ ਵਿਚਾਰ ਹੈ? ਇੱਕ ਸੁਝਾਅ ਸਾਂਝਾ ਕਰੋ ਜਾਂ ਐਕਸਟੈਂਸ਼ਨ ਦਾ ਸਮਰਥਨ ਕਰਨ ਲਈ ਇੱਕ ਇਮਾਨਦਾਰ ਸਮੀਖਿਆ ਛੱਡੋ।",
+        "ਇੱਕ ਸੁਝਾਅ ਸਾਂਝਾ ਕਰੋ",
+        "ਇੱਕ ਸਮੀਖਿਆ ਲਿਖੋ"
+      ]
+    },
+    sk: {
+      features: [
+        "Rozloženie hráča",
+        "Desktop",
+        "Úzka obrazovka",
+        "Automaticky",
+        "Umiestnenie",
+        "Usporiadanie",
+        "Vodorovný riadok",
+        "Horizontálny zásobník",
+        "Vertikálny stĺpec",
+        "Tvar L",
+        "Najprv zobrazte lištu priebehu prehrávania",
+        "Kruhová strana",
+        "Vľavo",
+        "Správne",
+        "Obnoviť rozloženie",
+        "Usporiadajte potiahnutím",
+        "Celý zvuk je pripravený na stiahnutie",
+        "Upozorniť, keď bude pripravený úplný zvuk",
+        "Priradenie skratky je dostupné v prehliadačoch na počítači.",
+        "Obnovte rýchlosť na 1×",
+        "Zvýšte hlasitosť zvuku",
+        "Znížte hlasitosť zvuku",
+        "Stlmiť / zapnúť",
+        "Vľavo hore",
+        "V strede hore",
+        "Vpravo hore",
+        "Vľavo uprostred",
+        "Vpravo uprostred",
+        "Vľavo dole",
+        "Stred dole",
+        "Vpravo dole",
+        "Uložené v tomto zariadení",
+        "Vymeňte lišty prehrávania a priebehu"
+      ],
+      dock: "Dok pre skladateľov",
+      seekCommands: [
+        "Pohľad dozadu",
+        "Pohľad vpred"
+      ],
+      support: [
+        "Pomocník tvaru ChatGPT Audio Controls",
+        "Máte nápad? Zdieľajte návrh alebo zanechajte čestnú recenziu na podporu rozšírenia.",
+        "Zdieľajte návrh",
+        "Napísať recenziu"
+      ]
+    },
+    sl: {
+      features: [
+        "Postavitev igralca",
+        "Namizje",
+        "Ozek zaslon",
+        "Samodejno",
+        "Namestitev",
+        "Ureditev",
+        "Vodoravna vrstica",
+        "Vodoravni sklad",
+        "Navpični stolpec",
+        "Oblika L",
+        "Najprej prikažite vrstico napredka predvajanja",
+        "Krožna stran",
+        "Levo",
+        "Prav",
+        "Ponastavi postavitev",
+        "Povlecite za razporeditev",
+        "Celoten zvok je pripravljen za prenos",
+        "Obvesti, ko je pripravljen celoten zvok",
+        "Dodelitev bližnjic je na voljo v namiznih brskalnikih.",
+        "Ponastavi hitrost na 1×",
+        "Povečaj glasnost zvoka",
+        "Zmanjšajte glasnost zvoka",
+        "Izklop/vklop zvoka",
+        "Zgoraj levo",
+        "Zgoraj sredina",
+        "Zgoraj desno",
+        "Leva sredina",
+        "Desna sredina",
+        "Levo spodaj",
+        "Spodaj na sredini",
+        "Desno spodaj",
+        "Shranjeno v tej napravi",
+        "Zamenjajte vrstici predvajanja in napredka"
+      ],
+      dock: "Skladateljska postaja",
+      seekCommands: [
+        "Išči nazaj",
+        "Išči naprej"
+      ],
+      support: [
+        "Pomagajte oblikovati ChatGPT Audio Controls",
+        "Imate idejo? Delite predlog ali pustite iskreno mnenje, da podprete razširitev.",
+        "Delite predlog",
+        "Napišite oceno"
+      ]
+    },
+    so: {
+      features: [
+        "Qaabka ciyaartoyga",
+        "Desktop",
+        "Shaashad cidhiidhi ah",
+        "Toos ah",
+        "Meelaynta",
+        "Habayn",
+        "Safka toosan",
+        "Xidhmada toosan",
+        "Tiirka toosan",
+        "L qaabka",
+        "Marka hore muuji bar horusocodka dib-u-qaadista",
+        "Dhinaca goobabada",
+        "Bidix",
+        "Sax",
+        "Dib u habayn qaabaynta",
+        "Jiid si aad u habayso",
+        "Cod buuxa ayaa diyaar u ah in la soo dejiyo",
+        "Ogeysii marka cod buuxa la diyaariyo",
+        "Meelaynta gaaban ayaa laga heli karaa daalacashada desktop-ka.",
+        "Ku celi xawaaraha 1×",
+        "Kordhi codka codka",
+        "Yaree codka codka",
+        "Codka xidh / ka qaad",
+        "Bidix sare",
+        "Xarunta sare",
+        "Midig sare",
+        "Xarunta bidix",
+        "Xarunta saxda ah",
+        "Gunta bidix",
+        "Xarunta hoose",
+        "Midigta hoose",
+        "Lagu kaydiyay qalabkan",
+        "Isku beddel ciyaarista iyo baararka horumarka"
+      ],
+      dock: "Doomaha laxanka",
+      seekCommands: [
+        "Dib u raadi",
+        "Horay u raadi"
+      ],
+      support: [
+        "Caawi qaabka ChatGPT Audio Controls",
+        "fikrad ma haysaa? La wadaag talo ama ka tag dib u eegis daacad ah si aad u taageerto kordhinta.",
+        "La wadaag talo",
+        "Qor dib u eegis"
+      ]
+    },
+    sq: {
+      features: [
+        "Paraqitja e luajtësit",
+        "Desktop",
+        "Ekran i ngushtë",
+        "Automatik",
+        "Vendosja",
+        "Marrëveshje",
+        "Rreshti horizontal",
+        "Rafte horizontale",
+        "Kolona vertikale",
+        "Forma L",
+        "Shfaq shiritin e progresit të luajtjes së pari",
+        "Ana e rrethit",
+        "Majtas",
+        "E drejta",
+        "Rivendos strukturën",
+        "Zvarrit për ta rregulluar",
+        "Audioja e plotë është gati për t'u shkarkuar",
+        "Njoftoni kur audioja e plotë të jetë gati",
+        "Caktimi i shkurtoreve është i disponueshëm në shfletuesit e desktopit.",
+        "Rivendos shpejtësinë në 1×",
+        "Rrit volumin e audios",
+        "Ul volumin e audios",
+        "Hesht/aktivizo zërin",
+        "Lart majtas",
+        "Qendra e lartë",
+        "Sipër djathtas",
+        "Në qendër të majtë",
+        "Qendra e djathtë",
+        "Poshtë majtas",
+        "Qendra e poshtme",
+        "Poshtë djathtas",
+        "Ruajtur në këtë pajisje",
+        "Ndërroni shiritat e riprodhimit dhe përparimit"
+      ],
+      dock: "Dok kompozitor",
+      seekCommands: [
+        "Kërkoni prapa",
+        "Kërko përpara"
+      ],
+      support: [
+        "Ndihmoni në formë ChatGPT Audio Controls",
+        "Keni një ide? Ndani një sugjerim ose lini një rishikim të sinqertë për të mbështetur shtesën.",
+        "Ndani një sugjerim",
+        "Shkruaj një koment"
+      ]
+    },
+    sr: {
+      features: [
+        "Распоред играча",
+        "Десктоп",
+        "Уски екран",
+        "Аутоматски",
+        "Пласман",
+        "Аранжман",
+        "Хоризонтални ред",
+        "Хоризонтални стек",
+        "Вертикална колона",
+        "Л облик",
+        "Прво прикажите траку тока репродукције",
+        "Кружна страна",
+        "Лево",
+        "У реду",
+        "Ресетуј распоред",
+        "Превуците да бисте уредили",
+        "Комплетан звук је спреман за преузимање",
+        "Обавести када је комплетан звук спреман",
+        "Додељивање пречица је доступно на десктоп претраживачима.",
+        "Ресетујте брзину на 1×",
+        "Повећајте јачину звука",
+        "Смањите јачину звука",
+        "Искључи/укључи звук",
+        "Горе лево",
+        "Горњи центар",
+        "Горе десно",
+        "Леви центар",
+        "Десни центар",
+        "Доле лево",
+        "Доњи центар",
+        "Доле десно",
+        "Сачувано на овом уређају",
+        "Замените траку за репродукцију и траку напретка"
+      ],
+      dock: "Доцк за композитор",
+      seekCommands: [
+        "Тражи уназад",
+        "Тражи напред"
+      ],
+      support: [
+        "Помоћ облику ChatGPT Audio Controls",
+        "Имате идеју? Поделите предлог или оставите искрену рецензију да бисте подржали проширење.",
+        "Поделите предлог",
+        "Напишите рецензију"
+      ]
+    },
+    sw: {
+      features: [
+        "Mpangilio wa mchezaji",
+        "Kompyuta ya mezani",
+        "Skrini nyembamba",
+        "Otomatiki",
+        "Uwekaji",
+        "Mpangilio",
+        "Safu mlalo",
+        "Rafu mlalo",
+        "Safu wima",
+        "umbo la L",
+        "Onyesha upau wa maendeleo ya uchezaji kwanza",
+        "Upande wa mduara",
+        "Kushoto",
+        "Sawa",
+        "Weka upya mpangilio",
+        "Buruta ili kupanga",
+        "Sauti kamili iko tayari kupakuliwa",
+        "Arifu wakati sauti kamili iko tayari",
+        "Kazi ya njia ya mkato inapatikana kwenye vivinjari vya eneo-kazi.",
+        "Weka upya kasi hadi 1×",
+        "Ongeza sauti ya sauti",
+        "Punguza sauti ya sauti",
+        "Nyamazisha / acha kunyamazisha",
+        "Juu kushoto",
+        "Kituo cha juu",
+        "Juu kulia",
+        "Kituo cha kushoto",
+        "Kituo cha kulia",
+        "Chini kushoto",
+        "Kituo cha chini",
+        "Chini kulia",
+        "Imehifadhiwa kwenye kifaa hiki",
+        "Badilisha sehemu za uchezaji na maendeleo"
+      ],
+      dock: "Kizimbani cha mtunzi",
+      seekCommands: [
+        "Tafuta nyuma",
+        "Tafuta mbele"
+      ],
+      support: [
+        "Msaada sura ChatGPT Audio Controls",
+        "Je, una wazo? Shiriki pendekezo au utoe ukaguzi wa uaminifu ili kuunga mkono kiendelezi.",
+        "Shiriki pendekezo",
+        "Andika ukaguzi"
+      ]
+    },
+    ur: {
+      features: [
+        "پلیئر لے آؤٹ",
+        "ڈیسک ٹاپ",
+        "تنگ اسکرین",
+        "خودکار",
+        "جگہ کا تعین",
+        "بندوبست",
+        "افقی قطار",
+        "افقی اسٹیک",
+        "عمودی کالم",
+        "ایل شکل",
+        "پہلے پلے بیک پروگریس بار دکھائیں۔",
+        "حلقہ کی طرف",
+        "چھوڑ دیا",
+        "صحیح",
+        "ترتیب کو دوبارہ ترتیب دیں۔",
+        "ترتیب دینے کے لیے گھسیٹیں۔",
+        "مکمل آڈیو ڈاؤن لوڈ کے لیے تیار ہے۔",
+        "مکمل آڈیو تیار ہونے پر مطلع کریں۔",
+        "شارٹ کٹ اسائنمنٹ ڈیسک ٹاپ براؤزرز پر دستیاب ہے۔",
+        "رفتار کو 1× پر ری سیٹ کریں۔",
+        "آڈیو والیوم میں اضافہ کریں۔",
+        "آڈیو والیوم کو کم کریں۔",
+        "خاموش / خاموش",
+        "اوپر بائیں",
+        "سب سے اوپر مرکز",
+        "اوپر دائیں",
+        "بائیں مرکز",
+        "دائیں مرکز",
+        "نیچے بائیں",
+        "نیچے مرکز",
+        "نیچے دائیں طرف",
+        "اس ڈیوائس پر محفوظ کیا گیا۔",
+        "پلے بیک اور پروگریس بارز کو تبدیل کریں۔"
+      ],
+      dock: "کمپوزر گودی",
+      seekCommands: [
+        "پیچھے کی طرف تلاش کرو",
+        "آگے بڑھو"
+      ],
+      support: [
+        "ChatGPT Audio Controls کی شکل میں مدد کریں۔",
+        "ایک خیال ہے؟ ایک تجویز کا اشتراک کریں یا توسیع کی حمایت کرنے کے لیے ایک ایماندارانہ جائزہ چھوڑیں۔",
+        "ایک تجویز شیئر کریں۔",
+        "ایک جائزہ لکھیں۔"
+      ]
+    },
+    "es-419": {
+      features: [
+        "Diseño del reproductor",
+        "Escritorio",
+        "Pantalla estrecha",
+        "Automático",
+        "Posición",
+        "Disposición",
+        "Fila horizontal",
+        "Pila horizontal",
+        "Columna vertical",
+        "Forma de L",
+        "Barra de progreso primero",
+        "Lado del círculo",
+        "Izquierda",
+        "Derecha",
+        "Restablecer diseño",
+        "Arrastra para organizar",
+        "El audio completo está listo para descargar",
+        "Avisar cuando el audio completo esté listo",
+        "Los atajos se asignan en navegadores de escritorio.",
+        "Restablecer velocidad a 1×",
+        "Subir volumen",
+        "Bajar volumen",
+        "Silenciar / activar sonido",
+        "Arriba izquierda",
+        "Arriba centro",
+        "Arriba derecha",
+        "Centro izquierda",
+        "Centro derecha",
+        "Abajo izquierda",
+        "Abajo centro",
+        "Abajo derecha",
+        "Guardado en este dispositivo",
+        "Intercambiar barras"
+      ],
+      dock: "Acoplado al cuadro de texto",
+      seekCommands: [
+        "Retroceder",
+        "Avanzar"
+      ],
+      support: [
+        "Ayuda a mejorar ChatGPT Audio Controls",
+        "¿Tienes una idea? Comparte una sugerencia o deja una reseña sincera para apoyar la extensión.",
+        "Comparte una sugerencia",
+        "Escribe una reseña"
+      ]
+    },
+    "fr-CA": {
+      features: [
+        "Disposition du lecteur",
+        "Ordinateur",
+        "Écran étroit",
+        "Automatique",
+        "Position",
+        "Disposition",
+        "Rangée horizontale",
+        "Pile horizontale",
+        "Colonne verticale",
+        "Forme en L",
+        "Progression en premier",
+        "Côté du cercle",
+        "Gauche",
+        "Droite",
+        "Réinitialiser la disposition",
+        "Glisser pour organiser",
+        "Le fichier audio complet est prêt à télécharger",
+        "Notifier lorsque le fichier audio complet est prêt",
+        "Les raccourcis se configurent dans les navigateurs de bureau.",
+        "Rétablir la vitesse à 1×",
+        "Augmenter le volume",
+        "Baisser le volume",
+        "Couper / rétablir le son",
+        "En haut à gauche",
+        "En haut au centre",
+        "En haut à droite",
+        "Au milieu à gauche",
+        "Au milieu à droite",
+        "En bas à gauche",
+        "En bas au centre",
+        "En bas à droite",
+        "Enregistré sur cet appareil",
+        "Permuter les barres"
+      ],
+      dock: "Ancré au champ de saisie",
+      seekCommands: [
+        "Reculer",
+        "Avancer"
+      ],
+      support: [
+        "Améliorons ChatGPT Audio Controls",
+        "Une idée ? Partagez une suggestion ou laissez un avis sincère pour soutenir l’extension.",
+        "Partager une suggestion",
+        "Rédiger un avis"
+      ]
+    },
+    "hi-Latn": {
+      features: [
+        "player leyout",
+        "desctop",
+        "sankirna scrin",
+        "swachalit",
+        "placement",
+        "vyavastha",
+        "kshaitij pankti",
+        "kshaitij dher",
+        "lambvat stambh",
+        "el aakar",
+        "pehle playback pragati patti dikhayen",
+        "vritt paksh",
+        "wam",
+        "sahi hai",
+        "layout reset karen",
+        "vyavasthit karne ke liye khinchen",
+        "pura audio download karne ke liye taiyar hai",
+        "purna audio taiyar hone par suchit karen",
+        "shortcut assignment desktop browser par uplabdh hai.",
+        "gati ko 1× par reset karen",
+        "audio volume badhayen",
+        "audio volume kam karen",
+        "mut/anamut karen",
+        "upar baayen",
+        "sheersh kendra",
+        "upar daeen or",
+        "bayan kendra",
+        "dayan kendra",
+        "neeche baayen",
+        "nichla kendra",
+        "neeche daeen or",
+        "is device par saheja gaya",
+        "playback aur pragati pattiyon ko swap karen"
+      ],
+      dock: "sangeetkar dock",
+      seekCommands: [
+        "peeche ki or khojen",
+        "aage ki talash karen"
+      ],
+      support: [
+        "ChatGPT Audio Controls ko aakaar dene mein sahayata karen",
+        "koi vichar hai? extension ka samarthan karne ke liye ek sujhaav sajha karen ya ek imandar samiksha chhoden.",
+        "ek sujhaav sajha karen",
+        "ek samiksha likhen"
+      ]
+    },
+    "zh-HK": {
+      features: [
+        "播放器配置",
+        "桌面",
+        "窄螢幕",
+        "自動",
+        "位置",
+        "排列",
+        "水平一行",
+        "水平堆疊",
+        "垂直一列",
+        "L 形",
+        "進度列在前",
+        "圓鈕位置",
+        "左",
+        "右",
+        "重設配置",
+        "拖曳以排列",
+        "完整音訊已可下載",
+        "完整音訊就緒時通知",
+        "快速鍵指派僅適用於桌面瀏覽器。",
+        "重設速度為 1×",
+        "提高音量",
+        "降低音量",
+        "靜音 / 取消靜音",
+        "左上",
+        "頂端中央",
+        "右上",
+        "左側中央",
+        "右側中央",
+        "左下",
+        "底部中央",
+        "右下",
+        "已儲存在此裝置",
+        "交換控制項"
+      ],
+      dock: "輸入框停靠",
+      seekCommands: [
+        "向後跳轉",
+        "向前跳轉"
+      ],
+      support: [
+        "一起改進 ChatGPT Audio Controls",
+        "有想法嗎？分享建議或留下真實評價，支持這個擴充功能。",
+        "分享建議",
+        "撰寫評價"
+      ]
+    }
+  };
+  // src/shared/i18n/split-layout.json
+  var split_layout_default = {
+    am: ["የተለያዩ አሞሌዎች (ላይ)", "የተለያዩ አሞሌዎች (ታች)"],
+    ar: ["شريطان منفصلان (أعلى)", "شريطان منفصلان (أسفل)"],
+    bg: ["Разделени ленти (горе)", "Разделени ленти (долу)"],
+    bn: ["আলাদা বার (উপরে)", "আলাদা বার (নিচে)"],
+    bs: ["Odvojene trake (gore)", "Odvojene trake (dolje)"],
+    ca: ["Barres separades (a dalt)", "Barres separades (a baix)"],
+    cs: ["Oddělené lišty (nahoře)", "Oddělené lišty (dole)"],
+    da: ["Separate bjælker (øverst)", "Separate bjælker (nederst)"],
+    de: ["Getrennte Leisten (oben)", "Getrennte Leisten (unten)"],
+    el: ["Χωριστές μπάρες (επάνω)", "Χωριστές μπάρες (κάτω)"],
+    en: ["Split (top)", "Split (bottom)"],
+    es: ["Barras separadas (arriba)", "Barras separadas (abajo)"],
+    "es-419": ["Barras separadas (arriba)", "Barras separadas (abajo)"],
+    et: ["Eraldi ribad (üleval)", "Eraldi ribad (all)"],
+    fa: ["نوارهای جدا (بالا)", "نوارهای جدا (پایین)"],
+    fi: ["Erilliset palkit (ylhäällä)", "Erilliset palkit (alhaalla)"],
+    fil: ["Magkahiwalay na bar (itaas)", "Magkahiwalay na bar (ibaba)"],
+    fr: ["Barres séparées (en haut)", "Barres séparées (en bas)"],
+    "fr-CA": ["Barres séparées (en haut)", "Barres séparées (en bas)"],
+    gu: ["અલગ પટ્ટીઓ (ઉપર)", "અલગ પટ્ટીઓ (નીચે)"],
+    he: ["סרגלים נפרדים (למעלה)", "סרגלים נפרדים (למטה)"],
+    hi: ["अलग पट्टियाँ (ऊपर)", "अलग पट्टियाँ (नीचे)"],
+    "hi-Latn": ["Alag pattiyan (upar)", "Alag pattiyan (neeche)"],
+    hr: ["Odvojene trake (gore)", "Odvojene trake (dolje)"],
+    hu: ["Külön sávok (felül)", "Külön sávok (alul)"],
+    hy: ["Առանձին վահանակներ (վերևում)", "Առանձին վահանակներ (ներքևում)"],
+    id: ["Bilah terpisah (atas)", "Bilah terpisah (bawah)"],
+    is: ["Aðskildar stikur (efst)", "Aðskildar stikur (neðst)"],
+    it: ["Barre separate (in alto)", "Barre separate (in basso)"],
+    ja: ["分割配置（上端）", "分割配置（下端）"],
+    ka: ["ცალკე ზოლები (ზემოთ)", "ცალკე ზოლები (ქვემოთ)"],
+    kk: ["Бөлек жолақтар (жоғарыда)", "Бөлек жолақтар (төменде)"],
+    kn: ["ಪ್ರತ್ಯೇಕ ಪಟ್ಟಿಗಳು (ಮೇಲೆ)", "ಪ್ರತ್ಯೇಕ ಪಟ್ಟಿಗಳು (ಕೆಳಗೆ)"],
+    ko: ["분리 배치 (상단)", "분리 배치 (하단)"],
+    lt: ["Atskiros juostos (viršuje)", "Atskiros juostos (apačioje)"],
+    lv: ["Atsevišķas joslas (augšā)", "Atsevišķas joslas (apakšā)"],
+    mk: ["Одделни ленти (горе)", "Одделни ленти (долу)"],
+    ml: ["വേർതിരിച്ച ബാറുകൾ (മുകളിൽ)", "വേർതിരിച്ച ബാറുകൾ (താഴെ)"],
+    mn: ["Тусдаа самбарууд (дээд)", "Тусдаа самбарууд (доод)"],
+    mr: ["वेगळ्या पट्ट्या (वर)", "वेगळ्या पट्ट्या (खाली)"],
+    ms: ["Bar berasingan (atas)", "Bar berasingan (bawah)"],
+    my: ["သီးခြားဘားများ (အပေါ်)", "သီးခြားဘားများ (အောက်)"],
+    nb: ["Separate linjer (øverst)", "Separate linjer (nederst)"],
+    nl: ["Aparte balken (boven)", "Aparte balken (onder)"],
+    pa: ["ਵੱਖਰੀਆਂ ਪੱਟੀਆਂ (ਉੱਪਰ)", "ਵੱਖਰੀਆਂ ਪੱਟੀਆਂ (ਹੇਠਾਂ)"],
+    pl: ["Oddzielne paski (u góry)", "Oddzielne paski (u dołu)"],
+    "pt-BR": ["Barras separadas (em cima)", "Barras separadas (embaixo)"],
+    "pt-PT": ["Barras separadas (em cima)", "Barras separadas (em baixo)"],
+    ro: ["Bare separate (sus)", "Bare separate (jos)"],
+    ru: ["Раздельные панели (сверху)", "Раздельные панели (снизу)"],
+    sk: ["Oddelené lišty (hore)", "Oddelené lišty (dole)"],
+    sl: ["Ločeni vrstici (zgoraj)", "Ločeni vrstici (spodaj)"],
+    so: ["Baarar kala go'an (sare)", "Baarar kala go'an (hoose)"],
+    sq: ["Shirita të ndarë (sipër)", "Shirita të ndarë (poshtë)"],
+    sr: ["Одвојене траке (горе)", "Одвојене траке (доле)"],
+    sv: ["Separata fält (överst)", "Separata fält (nederst)"],
+    sw: ["Pau tofauti (juu)", "Pau tofauti (chini)"],
+    ta: ["தனித்தனி பட்டைகள் (மேலே)", "தனித்தனி பட்டைகள் (கீழே)"],
+    te: ["వేర్వేరు పట్టీలు (పైన)", "వేర్వేరు పట్టీలు (కింద)"],
+    th: ["แถบแยก (ด้านบน)", "แถบแยก (ด้านล่าง)"],
+    tr: ["Ayrı çubuklar (üstte)", "Ayrı çubuklar (altta)"],
+    uk: ["Окремі панелі (зверху)", "Окремі панелі (знизу)"],
+    ur: ["الگ پٹیاں (اوپر)", "الگ پٹیاں (نیچے)"],
+    vi: ["Thanh tách rời (trên)", "Thanh tách rời (dưới)"],
+    "zh-CN": ["分离布局（顶部）", "分离布局（底部）"],
+    "zh-HK": ["分離佈局（頂部）", "分離佈局（底部）"],
+    "zh-TW": ["分離配置（頂部）", "分離配置（底部）"]
+  };
 
   // src/shared/i18n/expanded-release.ts
   var expandedRelease = {
@@ -17077,7 +18220,7 @@
   function featureCopy(language) {
     const a = catalogs[resolveLanguage(language)] || english;
     const split = split_layout_default[resolveLanguage(language)] || split_layout_default.en;
-    return { presets: { original: split[0], "split-bottom": split[1], composer: dockLabels[resolveLanguage(language)], "top-left": a[23], "top-right": a[25], left: a[26], right: a[27], "bottom-left": a[28], "bottom-right": a[30] }, layout: a[0], desktop: a[1], narrow: a[2], auto: a[3], placement: a[4], arrangement: a[5], arrangements: a.slice(6, 10), seekFirst: a[10], circleSide: a[11], left: a[12], right: a[13], reset: a[14], drag: a[15], ready: a[16], notify: a[17], desktopShortcuts: a[18], speedReset: a[19], volumeUp: a[20], volumeDown: a[21], mute: a[22], anchors: a.slice(23, 31), saved: a[31], swap: a[32] };
+    return { presets: { free: nextCopy(language).free, original: split[0], "split-bottom": split[1], composer: dockLabels[resolveLanguage(language)], "top-left": a[23], "top-right": a[25], left: a[26], right: a[27], "bottom-left": a[28], "bottom-right": a[30] }, layout: a[0], desktop: a[1], narrow: a[2], auto: a[3], placement: a[4], arrangement: a[5], arrangements: a.slice(6, 10), seekFirst: a[10], circleSide: a[11], left: a[12], right: a[13], reset: a[14], drag: a[15], ready: a[16], notify: a[17], desktopShortcuts: a[18], speedReset: a[19], volumeUp: a[20], volumeDown: a[21], mute: a[22], anchors: a.slice(23, 31), saved: a[31], swap: a[32] };
   }
   var seekCommands = {
     en: "Seek backward|Seek forward",
@@ -17109,7 +18252,7 @@
   Object.assign(seekCommands, Object.fromEntries(Object.entries(chatgpt_features_default).map(([code, copy]) => [code, copy.seekCommands.join("|")])));
   function commandLabels(language, step) {
     const t = getTranslations(language), c = featureCopy(language), r = getReleaseCopy(language);
-    return { "play-pause": t.content.shortcutsPopover.playPause, "seek-back": step === undefined ? seekCommands[resolveLanguage(language)].split("|")[0] : t.content.shortcutsPopover.back.replace("{s}", String(step)), "seek-forward": step === undefined ? seekCommands[resolveLanguage(language)].split("|")[1] : t.content.shortcutsPopover.forward.replace("{s}", String(step)), "speed-decrease": t.shortcuts.speedDecrease.action, "speed-increase": t.shortcuts.speedIncrease.action, "speed-reset": c.speedReset, "volume-increase": c.volumeUp, "volume-decrease": c.volumeDown, "toggle-mute": c.mute, "download-audio": t.content.tooltips.download, "toggle-collapse": `${t.content.tooltips.collapse} / ${t.content.tooltips.expand}`, "toggle-floating-ui": r.visibilityShortcut, "reset-layout": c.reset, "open-help": t.content.tooltips.shortcuts, "open-settings": t.popup.header.openOptions };
+    return { "stop-audio": nextCopy(language).stop, "regenerate-audio": nextCopy(language).regenerate, "toggle-dictation": nextCopy(language).dictation, "play-pause": t.content.shortcutsPopover.playPause, "seek-back": step === undefined ? seekCommands[resolveLanguage(language)].split("|")[0] : t.content.shortcutsPopover.back.replace("{s}", String(step)), "seek-forward": step === undefined ? seekCommands[resolveLanguage(language)].split("|")[1] : t.content.shortcutsPopover.forward.replace("{s}", String(step)), "speed-decrease": t.shortcuts.speedDecrease.action, "speed-increase": t.shortcuts.speedIncrease.action, "speed-reset": c.speedReset, "volume-increase": c.volumeUp, "volume-decrease": c.volumeDown, "toggle-mute": c.mute, "download-audio": t.content.tooltips.download, "toggle-collapse": `${t.content.tooltips.collapse} / ${t.content.tooltips.expand}`, "toggle-floating-ui": r.visibilityShortcut, "reset-layout": c.reset, "open-help": t.content.tooltips.shortcuts, "open-settings": t.popup.header.openOptions };
   }
   // src/shared/i18n/chatgpt-donations.json
   var chatgpt_donations_default = {
@@ -19157,12 +20300,14 @@
     const t = getTranslations(settings.language), r = getReleaseCopy(settings.language);
     const c = featureCopy(settings.language), copy = tourCopy(settings.language);
     const direction = languageDirection(settings.language);
+    const next = nextCopy(settings.language);
     const steps = [
       { title: r.quickStart, body: r.nativeHelp, icons: ["volume-2"], caption: t.content.tooltips.readAloud },
-      { title: t.popup.tabs.controls, body: r.stepControl, icons: ["play", "rotate-ccw", "rotate-cw"], caption: "0:24 ━━━━━●━━━━ 1:30" },
+      { title: t.popup.tabs.controls, body: r.stepControl + " · " + next.stop + " · " + next.autoplay, icons: ["play", "square", "rotate-ccw", "rotate-cw"], caption: "0:24 ━━━━━●━━━━ 1:30" },
       { title: t.popup.quickControls.playbackSpeed, body: t.options.general.speedDesc + " " + t.options.general.volumeDesc, icons: ["play", "volume-2"], caption: "0.5×   1×   1.5×   2×   3×" },
       { title: t.content.tooltips.download, body: c.ready + ". " + r.sourceFormat, icons: ["download", "check"], caption: c.ready },
-      { title: c.layout, body: polishCopy(settings.language).layoutDescription + " " + r.hideHint, icons: ["grip-vertical", "minimize-2", "circle-help"], caption: c.saved }
+      { title: c.layout, body: polishCopy(settings.language).layoutDescription + " " + next.free + ": " + next.move + " " + r.hideHint, icons: ["grip-vertical", "minimize-2", "circle-help"], caption: c.saved },
+      ...!standalone ? [{ title: next.dictation, body: next.dictationHelp, icons: ["mic"], caption: t.options.nav.shortcuts }] : []
     ];
     const shadow = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
@@ -19395,6 +20540,28 @@
     notify.textContent = c.notify;
     notify.append(checkbox);
     dialog.append(notify);
+    const auto = document.createElement("label"), toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = settings.autoReadResponses === true;
+    toggle.onchange = () => {
+      settings = { ...settings, autoReadResponses: toggle.checked };
+    };
+    auto.textContent = nextCopy(settings.language).autoplay;
+    auto.append(toggle);
+    dialog.append(auto);
+    const mic = document.createElement("button");
+    mic.type = "button";
+    mic.textContent = nextCopy(settings.language).dictation;
+    mic.onclick = () => {
+      dialog.close();
+      toggleDictation();
+    };
+    dialog.append(mic);
+    for (const text of [nextCopy(settings.language).voiceQuestion, nextCopy(settings.language).voiceAnswer]) {
+      const p = document.createElement("p");
+      p.textContent = text;
+      dialog.append(p);
+    }
     for (const profile of ["desktop", "narrow"]) {
       const h = document.createElement("h3");
       h.textContent = c[profile];
@@ -19436,8 +20603,8 @@
   }
 
   // src/content/layout-geometry.ts
-  var FULL_CONTROLS_LENGTH = 356;
-  var COMPACT_CONTROLS_LENGTH = 224;
+  var FULL_CONTROLS_LENGTH = 400;
+  var COMPACT_CONTROLS_LENGTH = 268;
   var intersects = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
   var fits = (r, v) => r.x >= v.x - 0.5 && r.y >= v.y - 0.5 && r.x + r.width <= v.x + v.width + 0.5 && r.y + r.height <= v.y + v.height + 0.5;
   var distanceToRect = (x, y, r) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.width), Math.max(r.y - y, 0, y - r.y - r.height));
@@ -19459,7 +20626,7 @@
       const result = resolveGeometry(p, area, expanded, composer, rtl, narrow, environment, controlsLength);
       if (!result)
         return null;
-      const parts = expanded ? [result.seek, result.controls, result.circle, ...result.surface ? [result.surface] : []] : [result.circle];
+      const parts = expanded ? [result.seek, result.controls, result.circle, ...p.preset === "free" && result.surface ? [result.surface] : []] : [result.circle];
       const collision = environment.actions?.find((o) => parts.some((r) => intersects(r, { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16 })));
       if (!collision)
         return result;
@@ -19472,10 +20639,25 @@
     return null;
   }
   function resolveGeometry(p, v, expanded, composer, rtl, narrow, environment, controlsLength) {
-    const gap = 6, thick = 48, seekLength = 244;
+    const gap = 6, thick = 48, seekLength = 220;
     let compactControls = controlsLength === COMPACT_CONTROLS_LENGTH;
     let a, b, circle, circleVisual, verticalSeek = false, verticalControls = false, surface;
-    if (p.preset === "composer") {
+    if (p.preset === "free") {
+      if (narrow)
+        return null;
+      const width = Math.min(FULL_CONTROLS_LENGTH + 8, v.width);
+      if (width < COMPACT_CONTROLS_LENGTH + 8 || v.height < 100)
+        return null;
+      compactControls = width - 8 < FULL_CONTROLS_LENGTH;
+      const position = p.position || { x: 0.5, y: 0.3 };
+      const x = v.x + (v.width - width) * position.x;
+      const y = v.y + (v.height - 100) * position.y;
+      const handleLeft = position.x < 0.5;
+      surface = rect(x, y, width, 100);
+      a = rect(x + (handleLeft ? 48 : 4), y + (p.seekFirst ? 2 : 50), width - 52, 48);
+      b = rect(x + 4, y + (p.seekFirst ? 50 : 2), width - 8, 48);
+      circle = rect(handleLeft ? x + 4 : x + width - 48, a.y + 2, 44, 44);
+    } else if (p.preset === "composer") {
       if (!composer || composer.width < 232)
         return null;
       const width = composer.width, stacked = narrow, dockControlsLength = width < 600 ? COMPACT_CONTROLS_LENGTH : controlsLength;
@@ -19594,7 +20776,7 @@
       const result = { seek, controls, circle, verticalSeek, verticalControls, compactControls };
       return (expanded ? [seek, controls, circle] : [circle]).every((r) => fits(r, v)) ? result : null;
     }
-    const result = { seek: a, controls: b, circle, circleVisual, verticalSeek, verticalControls, compactControls, surface, attachedToComposer: !!surface };
+    const result = { seek: a, controls: b, circle, circleVisual, verticalSeek, verticalControls, compactControls, surface, attachedToComposer: p.preset === "composer" };
     return (expanded ? [a, b, circle, ...surface ? [surface] : []] : [circle]).every((r) => fits(r, v)) ? result : null;
   }
 
@@ -19649,6 +20831,7 @@
     overlay = null;
     cancelDrag = null;
     dragging = false;
+    keyboardDraft = null;
     motion = 220;
     previous = "";
     lastExpanded = false;
@@ -19706,6 +20889,42 @@
         } catch {}
       });
       this.installDrag(circle);
+      circle.addEventListener("keydown", (event) => {
+        if (layoutProfile(innerWidth) !== "desktop" || this.preferences.desktop.preset !== "free")
+          return;
+        if (event.key === "Escape" && this.keyboardDraft) {
+          event.preventDefault();
+          this.keyboardDraft = null;
+          this.changed();
+          return;
+        }
+        if (event.key === "Enter" && this.keyboardDraft) {
+          event.preventDefault();
+          const profile = this.keyboardDraft;
+          this.keyboardDraft = null;
+          this.save({ ...this.preferences, desktop: profile });
+          return;
+        }
+        const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        if (!delta[event.key])
+          return;
+        event.preventDefault();
+        const profile = this.keyboardDraft || this.preferences.desktop, g = this.geometry(profile, true);
+        if (!g)
+          return;
+        const [dx, dy] = delta[event.key], step = event.shiftKey ? 10 : 1;
+        const next = this.freeAt(g.circle.x + 22 + dx * step, g.circle.y + 22 + dy * step, profile.seekFirst, g);
+        if (next) {
+          this.keyboardDraft = next;
+          this.changed();
+        }
+      });
+      circle.addEventListener("blur", () => {
+        if (this.keyboardDraft) {
+          this.keyboardDraft = null;
+          this.changed();
+        }
+      });
       for (const pill of [seek, controls]) {
         const grip = document.createElement("button");
         grip.type = "button";
@@ -19713,6 +20932,12 @@
         grip.innerHTML = getLucideSvg("grip-vertical");
         pill.prepend(grip);
         this.installDrag(grip, pill);
+        grip.addEventListener("click", (event) => {
+          if (event.detail !== 0)
+            return;
+          const key = layoutProfile(innerWidth), current = this.preferences[key];
+          this.save({ ...this.preferences, [key]: { ...current, seekFirst: !current.seekFirst } });
+        });
       }
       this.extras.className = "cgpt-ra-extras";
       this.extras.id = "cgpt-ra-extras";
@@ -19749,6 +20974,9 @@
       this.motion = 280;
       await this.save(defaultLayout());
     }
+    get usesComposerDock() {
+      return this.preferences[layoutProfile(innerWidth)].preset === "composer";
+    }
     setPageVisible(visible) {
       this.layer.hidden = !visible;
       if (!visible) {
@@ -19784,24 +21012,13 @@
       return { x: (v?.offsetLeft || 0) + left, y: (v?.offsetTop || 0) + top, width: Math.max(44, (v?.width || innerWidth) - left - right), height: Math.max(44, (v?.height || innerHeight) - top - bottom) };
     }
     obstacles() {
-      return Array.from(document.querySelectorAll('header, [role="banner"], nav[aria-label], [data-testid="page-header"], [data-testid="app-shell-sidebar"], #app-shell-sidebar')).filter((e) => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]')).map(visibleBounds).filter((r) => !!r && r.width <= innerWidth && (r.height < innerHeight * 0.7 || r.width < innerWidth * 0.45));
+      return Array.from(document.querySelectorAll('header, [role="banner"], nav[aria-label], [data-testid="page-header"], [data-testid="app-shell-sidebar"], #app-shell-sidebar')).filter((e) => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], pre, code')).map(visibleBounds).filter((r) => !!r && r.width <= innerWidth && (r.height < innerHeight * 0.7 || r.width < innerWidth * 0.45));
     }
-    nativeActions(nearComposer = false) {
+    nativeActions() {
       const actions = Array.from(document.querySelectorAll('header button, [role="banner"] button, [data-testid="page-header"] button, [data-testid="conversation-header"] button, #conversation-header-actions button, [data-testid="share-chat-button"], [data-testid="conversation-options-button"]')).filter((e) => !e.closest('[id^="cgpt-ra"], article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], form, [contenteditable]')).map(visibleBounds).filter((r) => !!r);
-      if (nearComposer && this.composer) {
-        const c = bounds(this.composer);
-        const vicinity = { x: c.x - 8, y: c.y - 112, width: c.width + 16, height: 120 };
-        for (const el of document.querySelectorAll('button, [role="button"]')) {
-          if (el.closest('[id^="cgpt-ra"], [role="menu"], [role="dialog"], dialog, [contenteditable]'))
-            continue;
-          const r = visibleBounds(el);
-          if (r && intersects(r, vicinity))
-            actions.push(r);
-        }
-      }
       return actions;
     }
-    geometry(p, expanded) {
+    geometry(p, expanded, unchecked = false) {
       const viewport = this.viewport(), obstacles = this.obstacles(), area = { ...viewport };
       for (const o of obstacles) {
         if (o.width > viewport.width * 0.45 && o.y < area.y + 90 && o.y + o.height < area.y + area.height / 2) {
@@ -19818,24 +21035,42 @@
       const c = this.composer ? bounds(this.composer) : undefined;
       const native = this.composer && getComputedStyle(this.composer);
       const radius = (value) => value?.endsWith("%") ? (parseFloat(value) || 0) * (c?.width || 0) / 100 : parseFloat(value || "") || 0;
-      const environment = { actions: this.nativeActions(p.preset === "composer"), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
+      const environment = { actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
       let result = dockGeometry(p, area, expanded, c, languageDirection(this.language()) === "rtl", layoutProfile(innerWidth) === "narrow", environment);
       if (c && expanded && p.preset.startsWith("bottom") && (!result || [result.seek, result.controls, result.circle].some((r) => intersects(r, c)))) {
         result = dockGeometry(p, { ...area, height: c.y - area.y - 8 }, expanded, c, false, false, environment);
       }
       if (!result)
         return null;
-      const parts = expanded ? [result.seek, result.controls, result.circle] : [result.circle];
+      if (unchecked)
+        return result;
+      const parts = expanded ? [result.seek, result.controls, result.circle, ...p.preset === "free" && result.surface ? [result.surface] : []] : [result.circle];
       if (parts.some((r) => !fits(r, viewport) || obstacles.some((o) => intersects(r, o)) || c && intersects(r, c)))
         return null;
       return result;
     }
+    freeAt(x, y, seekFirst, previous) {
+      const viewport = this.viewport();
+      if (x < viewport.x || y < viewport.y || x > viewport.x + viewport.width || y > viewport.y + viewport.height)
+        return null;
+      const start = this.geometry({ preset: "free", seekFirst, position: { x: 0, y: 0 } }, true, true);
+      const end = this.geometry({ preset: "free", seekFirst, position: { x: 1, y: 1 } }, true, true);
+      if (!start?.surface || !end?.surface)
+        return null;
+      const clamp = (n) => Math.max(0, Math.min(1, n));
+      const offsetX = previous?.surface ? previous.circle.x - previous.surface.x : x < viewport.x + viewport.width / 2 ? 4 : start.surface.width - 48;
+      const offsetY = seekFirst ? 4 : 52;
+      const profile = { preset: "free", seekFirst, position: {
+        x: clamp((x - offsetX - 22 - start.surface.x) / Math.max(1, end.surface.x - start.surface.x)),
+        y: clamp((y - offsetY - 22 - start.surface.y) / Math.max(1, end.surface.y - start.surface.y))
+      } };
+      return this.geometry(profile, true) ? profile : null;
+    }
     compactGeometry(profile, expanded) {
       const v = this.viewport(), obstacles = this.obstacles(), c = this.composer && bounds(this.composer);
-      const actions = this.nativeActions(profile.preset === "composer");
       const bottoms = [c ? c.y - 8 : v.y + v.height, v.y + v.height, v.y + 100];
       for (const bottom of bottoms) {
-        const g = dockGeometry({ ...profile, preset: "composer" }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === "rtl", true, { actions });
+        const g = dockGeometry({ ...profile, preset: "composer" }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === "rtl", true);
         if (!g)
           continue;
         const parts = expanded ? [g.surface, g.circle] : [g.circle];
@@ -19854,7 +21089,7 @@
       }
       if (this.dragging)
         return;
-      const key = layoutProfile(innerWidth), profile = this.preferences[key];
+      const key = layoutProfile(innerWidth), profile = key === "desktop" && this.keyboardDraft || this.preferences[key];
       const geometry = this.geometry(profile, expanded) || this.compactGeometry(profile, expanded);
       const composerStyle = composer && getComputedStyle(composer);
       const nativeShadow = composerStyle?.boxShadow;
@@ -19873,6 +21108,7 @@
         el.style.transform = "";
       }
       if (!geometry) {
+        this.previous = "";
         this.seek.classList.add("cgpt-ra-fit-hidden");
         this.controls.classList.add("cgpt-ra-fit-hidden");
         this.surface.hidden = true;
@@ -19893,7 +21129,7 @@
       const duration = expanded !== this.lastExpanded ? 200 : this.motion;
       this.previous = signature;
       this.motion = 220;
-      const docked = !!geometry.surface;
+      const docked = !!geometry.surface, free = profile.preset === "free" && !geometry.circleVisual;
       for (const el of [this.seek, this.controls]) {
         el.classList.remove("cgpt-ra-fit-hidden");
         el.classList.toggle("cgpt-ra-in-dock", docked);
@@ -19902,12 +21138,15 @@
       this.seek.classList.toggle("cgpt-ra-vertical", geometry.verticalSeek);
       this.controls.classList.toggle("cgpt-ra-vertical", geometry.verticalControls);
       this.controls.classList.toggle("cgpt-ra-compact-controls", !!geometry.compactControls);
+      this.controls.classList.toggle("cgpt-ra-tight-controls", !geometry.verticalControls && geometry.controls.width < 268);
       this.more.title = getTranslations(this.language()).popup.tabs.controls;
       this.more.setAttribute("aria-label", this.more.title);
       this.circle.dataset.preset = profile.preset;
-      this.circle.classList.toggle("cgpt-ra-dock-toggle", docked);
+      this.circle.classList.toggle("cgpt-ra-dock-toggle", docked && !free);
+      this.circle.classList.toggle("cgpt-ra-free-toggle", free && expanded);
+      this.surface.classList.toggle("cgpt-ra-free-surface", free);
       this.circle.classList.toggle("cgpt-ra-logo", !expanded);
-      setIcon(this.circle, expanded ? docked ? "chevron-down" : "minimize-2" : "chatgpt-audio");
+      setIcon(this.circle, expanded ? docked && !free ? "chevron-down" : "minimize-2" : "chatgpt-audio");
       if (geometry.circleVisual) {
         this.circle.style.setProperty("--toggle-top", geometry.circleVisual.y - geometry.circle.y + "px");
       }
@@ -19918,7 +21157,7 @@
       this.join.hidden = this.surface.hidden || !expanded || !geometry.attachedToComposer;
       if (geometry.surface) {
         this.place(this.surface, geometry.surface);
-        const style = composerStyle;
+        const style = free ? null : composerStyle;
         this.surface.style.background = style && style.backgroundColor !== "rgba(0, 0, 0, 0)" ? style.backgroundColor : getComputedStyle(this.controls).getPropertyValue("--cgpt-ra-bg");
         if (geometry.attachedToComposer)
           this.paintJoin(this.join, geometry.surface, this.surface.style.background);
@@ -19926,16 +21165,16 @@
         this.surface.style.borderWidth = style?.borderLeftWidth || "";
         this.surface.style.borderStyle = style?.borderLeftStyle || "";
         this.surface.style.borderBottomWidth = geometry.attachedToComposer ? "0" : style?.borderLeftWidth || "";
-        this.surface.style.boxShadow = nativeShadow || "none";
+        this.surface.style.boxShadow = free ? "0 2px 12px #0002" : nativeShadow || "none";
         this.surface.style.clipPath = geometry.attachedToComposer ? "inset(-8px -8px 0)" : "none";
         this.circle.style.setProperty("--dock-border", style?.borderLeftColor || "var(--cgpt-ra-border)");
         this.circle.style.setProperty("--dock-border-width", style?.borderLeftWidth || "1px");
         this.circle.style.setProperty("--dock-border-style", style?.borderLeftStyle || "solid");
         this.circle.style.setProperty("--dock-shadow", nativeShadow || "none");
         this.circle.style.setProperty("--dock-background", this.surface.style.background);
-        this.surface.style.borderTopLeftRadius = corners?.[0] || "28px";
-        this.surface.style.borderTopRightRadius = corners?.[1] || "28px";
-        this.surface.style.borderBottomLeftRadius = this.surface.style.borderBottomRightRadius = geometry.attachedToComposer ? "0" : "24px";
+        this.surface.style.borderTopLeftRadius = free ? "20px" : corners?.[0] || "28px";
+        this.surface.style.borderTopRightRadius = free ? "20px" : corners?.[1] || "28px";
+        this.surface.style.borderBottomLeftRadius = this.surface.style.borderBottomRightRadius = geometry.attachedToComposer ? "0" : free ? "20px" : "24px";
       }
       this.surface.classList.toggle("cgpt-ra-dock-closed", !expanded);
       if (animate) {
@@ -19944,7 +21183,7 @@
           if (el.hidden || !after.width || !old.width)
             return;
           let from = { transform: "translate(" + (old.x - after.x) + "px," + (old.y - after.y) + "px) scale(" + old.width / after.width + "," + old.height / after.height + ")", transformOrigin: "0 0" };
-          if (docked && expanded !== this.lastExpanded && el !== this.circle) {
+          if (docked && !free && expanded !== this.lastExpanded && el !== this.circle) {
             const travel = geometry.surface.height;
             el.animate(expanded ? [{ transform: "translateY(" + travel + "px)", clipPath: "inset(0 0 100% 0)" }, { transform: "translateY(0)", clipPath: "inset(0)" }] : [{ transform: "translateY(0)", clipPath: "inset(0)", visibility: "visible" }, { transform: "translateY(" + travel + "px)", clipPath: "inset(0 0 100% 0)", visibility: "visible" }], { duration, easing: "cubic-bezier(.2,.8,.2,1)" });
           } else {
@@ -19959,6 +21198,9 @@
         grip.setAttribute("aria-label", copy.drag);
       }
       this.circle.title = this.circle.getAttribute("aria-label") + " · " + copy.drag;
+      if (profile.preset === "free")
+        this.circle.title += " · " + nextCopy(this.language()).move;
+      this.circle.setAttribute("aria-description", profile.preset === "free" ? nextCopy(this.language()).move : copy.drag);
       this.positionPopovers();
     }
     reducedMotion() {
@@ -19970,6 +21212,10 @@
           el.style.setProperty(key, value + "px");
     }
     positionPopovers() {
+      if (this.controls.querySelector(".cgpt-open")) {
+        this.controls.getAnimations().forEach((animation) => animation.cancel());
+        this.controls.style.transform = "";
+      }
       const v = this.viewport();
       this.more.setAttribute("aria-expanded", String(this.extras.classList.contains("cgpt-open")));
       for (const pop of this.controls.querySelectorAll(".cgpt-ra-extras, .cgpt-ra-popover, .cgpt-ra-volume-popover")) {
@@ -19978,6 +21224,18 @@
         pop.style.maxWidth = v.width + "px";
         pop.style.maxHeight = Math.min(v.height, placeAbove ? above : below) + "px";
         const w = pop.offsetWidth || 180, h = pop.offsetHeight || 200;
+        if (pop === this.extras && !this.controls.classList.contains("cgpt-ra-vertical")) {
+          const parts = [bounds(this.seek), bounds(this.controls), bounds(this.circle)];
+          const x = Math.max(v.x, Math.min(v.x + v.width - w, trigger.left));
+          const top = { x, y: Math.min(...parts.map((r) => r.y)) - h - 8, width: w, height: h };
+          const bottom = { ...top, y: Math.max(...parts.map((r) => r.y + r.height)) + 8 };
+          const target = [top, bottom].find((r) => fits(r, v) && (!this.composer || !intersects(r, bounds(this.composer))));
+          if (target) {
+            pop.style.left = target.x + "px";
+            pop.style.top = target.y + "px";
+            continue;
+          }
+        }
         if (pop === this.extras && this.controls.classList.contains("cgpt-ra-vertical")) {
           const rail = bounds(this.controls);
           const y = Math.max(v.y, Math.min(v.y + v.height - h, trigger.top));
@@ -20051,6 +21309,7 @@
           return;
         this.cancelDrag?.();
         suppressClick = false;
+        this.keyboardDraft = null;
         const key = layoutProfile(innerWidth), current = this.preferences[key];
         if (!pill && key === "narrow")
           return;
@@ -20096,751 +21355,774 @@
               preview.inert = true;
               const shadow = preview.attachShadow({ mode: "closed" });
               const style = document.createElement("style");
-              style.textContent = `/*\r
- * ChatGPT Audio Controls Styles\r
- * Extension-owned player styles. Native composer styling is never overridden.\r
- */\r
-\r
-#cgpt-ra-support-prompt,\r
-#cgpt-ra-left,\r
-#cgpt-ra-right,\r
-#cgpt-ra-floating-toggle {\r
-    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));\r
-    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));\r
-    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));\r
-    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));\r
-    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));\r
-    --cgpt-ra-text: var(--text-primary, #ffffff);\r
-    --cgpt-ra-muted: var(--text-tertiary, #afafaf);\r
-    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));\r
-    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\r
-    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\r
-}\r
-\r
-html.light #cgpt-ra-support-prompt,\r
-[data-theme='light'] #cgpt-ra-support-prompt,\r
-html.light #cgpt-ra-left,\r
-html.light #cgpt-ra-right,\r
-html.light #cgpt-ra-floating-toggle,\r
-[data-theme='light'] #cgpt-ra-left,\r
-[data-theme='light'] #cgpt-ra-right,\r
-[data-theme='light'] #cgpt-ra-floating-toggle {\r
-    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));\r
-    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));\r
-    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));\r
-    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));\r
-    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));\r
-    --cgpt-ra-text: var(--text-primary, #0d0d0d);\r
-    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);\r
-    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));\r
-    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\r
-    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\r
-}\r
-\r
-/*\r
- * ChatGPT defines these theme variables on the [data-chat-theme] subtree.\r
- * Reuse them only on our own elements; no rule here targets native ChatGPT\r
- * controls or writes variables on :root/body.\r
- */\r
-[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);\r
-    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);\r
-    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);\r
-    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);\r
-    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);\r
-    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);\r
-    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r
-    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);\r
-    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);\r
-}\r
-\r
-#cgpt-ra-left,\r
-#cgpt-ra-right {\r
-    box-sizing: border-box;\r
-    position: fixed;\r
-    z-index: 9999;\r
-    border: 1px solid var(--cgpt-ra-border);\r
-    background: var(--cgpt-ra-bg);\r
-    color: var(--cgpt-ra-text);\r
-    /* Fixed popovers must use the viewport, not a filter-created containing block. */\r
-    backdrop-filter: none;\r
-    -webkit-backdrop-filter: none;\r
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);\r
-    opacity: 1 !important;\r
-    transition: opacity .18s ease, visibility .18s ease;\r
-}\r
-\r
-/*\r
- * Fused left player layout (Height 48px, Radius 24px)\r
- */\r
-#cgpt-ra-left {\r
-    min-width: 240px;\r
-    max-width: 430px;\r
-    height: 48px;\r
-    display: block;\r
-    padding: 0 14px;\r
-    border-radius: 24px;\r
-    overflow: visible;\r
-}\r
-\r
-/* Transport controls live in the right rail beside speed/volume controls. */\r
-.cgpt-ra-transport-row {\r
-    position: static;\r
-    z-index: auto;\r
-    height: 36px;\r
-    display: flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-    gap: 2px;\r
-    padding: 0;\r
-    margin: 0;\r
-    border: 0;\r
-    border-radius: 0;\r
-    background: transparent;\r
-    box-shadow: none;\r
-}\r
-\r
-.cgpt-ra-transport-row > * {\r
-    position: relative;\r
-    z-index: 1;\r
-}\r
-\r
-/* Buttons in transport row: 36px size, play button 40px primary */\r
-.cgpt-ra-transport-row .cgpt-ra-icon-btn {\r
-    width: 36px;\r
-    height: 36px;\r
-    flex: 0 0 36px;\r
-    border-radius: 50%;\r
-}\r
-\r
-.cgpt-ra-play {\r
-    width: 44px !important;\r
-    height: 44px !important;\r
-    flex: 0 0 44px !important;\r
-    border-radius: 50% !important;\r
-    background-color: var(--cgpt-ra-accent) !important;\r
-    color: var(--cgpt-ra-accent-text) !important;\r
-    box-shadow: none !important;\r
-    display: inline-flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-}\r
-\r
-.cgpt-ra-play:hover {\r
-    filter: brightness(1.08);\r
-}\r
-\r
-.cgpt-ra-play svg {\r
-    stroke: currentColor;\r
-    fill: currentColor;\r
-}\r
-\r
-.cgpt-ra-seek10 {\r
-    position: relative;\r
-}\r
-\r
-.cgpt-ra-seek10 .cgpt-ra-lucide {\r
-    width: 22px;\r
-    height: 22px;\r
-}\r
-\r
-.cgpt-ra-seek10 .cgpt-ra-ten {\r
-    position: absolute;\r
-    inset: 0;\r
-    display: grid;\r
-    place-items: center;\r
-    padding-top: 2px;\r
-    font-size: 9px;\r
-    font-weight: 700;\r
-    font-family: system-ui, sans-serif;\r
-    pointer-events: none;\r
-}\r
-\r
-.cgpt-ra-progress-row {\r
-    height: 46px;\r
-    display: grid;\r
-    grid-template-columns: 70px minmax(0, 1fr);\r
-    align-items: center;\r
-    gap: 10px;\r
-    padding: 0;\r
-    margin: 0;\r
-    border: 0;\r
-}\r
-\r
-/* Right rail (Height 48px, Radius 24px) */\r
-#cgpt-ra-right {\r
-    width: max-content;\r
-    min-width: 0;\r
-    height: 48px;\r
-    display: inline-flex;\r
-    align-items: center;\r
-    gap: 4px;\r
-    padding: 5px 8px;\r
-    border-radius: 24px;\r
-    white-space: nowrap;\r
-}\r
-\r
-/* Right rail ordering */\r
-.cgpt-ra-speed-wrap { order: 1; }\r
-.cgpt-ra-volume-wrap { order: 2; }\r
-.cgpt-ra-download { order: 3; margin-left: 2px; }\r
-.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }\r
-.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }\r
-\r
-/* Floating Mini Toggle Button (shown when collapsed / idle) */\r
-#cgpt-ra-floating-toggle {\r
-    box-sizing: border-box;\r
-    position: fixed;\r
-    z-index: 9999;\r
-    width: 42px;\r
-    height: 42px;\r
-    border-radius: 50%;\r
-    border: 1px solid var(--cgpt-ra-border);\r
-    background: var(--cgpt-ra-bg);\r
-    color: var(--cgpt-ra-text);\r
-    backdrop-filter: blur(16px);\r
-    -webkit-backdrop-filter: blur(16px);\r
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);\r
-    display: flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-    cursor: pointer;\r
-    padding: 0;\r
-    transition: transform .15s ease, background .15s ease, opacity .15s ease;\r
-}\r
-\r
-#cgpt-ra-floating-toggle:hover {\r
-    transform: scale(1.08);\r
-    border-color: var(--cgpt-ra-accent);\r
-}\r
-\r
-#cgpt-ra-floating-toggle img,\r
-#cgpt-ra-floating-toggle svg {\r
-    width: 24px;\r
-    height: 24px;\r
-    display: block;\r
-}\r
-\r
-#cgpt-ra-floating-toggle.cgpt-ra-hidden {\r
-    display: none !important;\r
-}\r
-\r
-#cgpt-ra-left.cgpt-ra-collapsed,\r
-#cgpt-ra-right.cgpt-ra-collapsed {\r
-    opacity: 0 !important;\r
-    visibility: hidden;\r
-    pointer-events: none !important;\r
-    /* Do not create a containing block for viewport-positioned popovers. */\r
-}\r
-\r
-/* Disabled controls */\r
-#cgpt-ra-left.cgpt-ra-compact {\r
-    min-width: 0;\r
-    box-sizing: border-box;\r
-    border-radius: 24px;\r
-}\r
-#cgpt-ra-right.cgpt-ra-compact {\r
-    min-width: 0;\r
-    box-sizing: border-box;\r
-    height: auto;\r
-    min-height: 48px;\r
-    flex-wrap: wrap;\r
-    justify-content: center;\r
-    border-radius: 24px;\r
-    padding: 5px;\r
-}\r
-#cgpt-ra-status {\r
-    position: fixed;\r
-    z-index: 10001;\r
-    bottom: 16px;\r
-    left: 50%;\r
-    transform: translateX(-50%);\r
-    max-width: min(540px, calc(100vw - 32px));\r
-    padding: 12px 16px;\r
-    border-radius: 10px;\r
-    background: #202938;\r
-    color: #fff;\r
-    box-shadow: 0 2px 12px #0004;\r
-    font: 14px/1.5 system-ui, sans-serif;\r
-}\r
-#cgpt-ra-status[hidden] { display: none; }\r
-\r
-#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,\r
-#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,\r
-#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,\r
-#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {\r
-    pointer-events: none !important;\r
-}\r
-\r
-.cgpt-ra-icon-btn {\r
-    position: relative;\r
-    width: 36px;\r
-    height: 36px;\r
-    flex: 0 0 36px;\r
-    display: inline-flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-    border: 0;\r
-    border-radius: 50%;\r
-    background: transparent;\r
-    color: inherit;\r
-    cursor: pointer;\r
-    padding: 0;\r
-    font-size: 17px;\r
-    transition: background .12s ease, opacity .12s ease;\r
-}\r
-\r
-.cgpt-ra-icon-btn:hover {\r
-    background: var(--cgpt-ra-bg-surface-hover);\r
-}\r
-\r
-.cgpt-ra-icon-btn:disabled {\r
-    opacity: 0.38;\r
-    cursor: default;\r
-    background: transparent;\r
-}\r
-\r
-.cgpt-ra-lucide {\r
-    display: block;\r
-    width: 19px;\r
-    height: 19px;\r
-    flex: 0 0 19px;\r
-    overflow: visible;\r
-    pointer-events: none;\r
-}\r
-\r
-.cgpt-ra-icon-btn svg {\r
-    stroke: currentColor;\r
-}\r
-\r
-.cgpt-ra-time {\r
-    min-width: 0;\r
-    color: var(--cgpt-ra-muted);\r
-    font-size: 10.5px;\r
-    line-height: 1;\r
-    font-variant-numeric: tabular-nums;\r
-    white-space: nowrap;\r
-    text-align: left;\r
-}\r
-\r
-.cgpt-ra-seek-wrap {\r
-    min-width: 0;\r
-    display: flex;\r
-    align-items: center;\r
-    padding: 0;\r
-}\r
-\r
-/*\r
- * Sleek seeker range track:\r
- * - 2px visual track normally\r
- * - 4px track on hover / focus\r
- */\r
-.cgpt-ra-range {\r
-    -webkit-appearance: none;\r
-    appearance: none;\r
-    width: 100%;\r
-    height: 18px;\r
-    margin: 0;\r
-    padding: 0;\r
-    border: 0;\r
-    outline: 0;\r
-    cursor: pointer;\r
-    color: var(--cgpt-ra-text);\r
-    background: transparent;\r
-}\r
-\r
-.cgpt-ra-range::-webkit-slider-runnable-track {\r
-    height: 2px;\r
-    border: 0;\r
-    border-radius: 999px;\r
-    background: var(--cgpt-ra-border);\r
-    transition: height .12s ease, background .12s ease;\r
-}\r
-\r
-.cgpt-ra-range:hover::-webkit-slider-runnable-track,\r
-.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {\r
-    height: 4px;\r
-    background: var(--cgpt-ra-accent);\r
-}\r
-\r
-.cgpt-ra-range::-webkit-slider-thumb {\r
-    -webkit-appearance: none;\r
-    appearance: none;\r
-    width: 10px;\r
-    height: 10px;\r
-    margin-top: -4px;\r
-    border: 0;\r
-    border-radius: 50%;\r
-    background: var(--cgpt-ra-text);\r
-    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);\r
-    transition: width .12s ease, height .12s ease, margin-top .12s ease;\r
-}\r
-\r
-.cgpt-ra-range:hover::-webkit-slider-thumb,\r
-.cgpt-ra-range:focus-visible::-webkit-slider-thumb {\r
-    width: 11px;\r
-    height: 11px;\r
-    margin-top: -3.5px;\r
-    background: var(--cgpt-ra-accent);\r
-}\r
-\r
-.cgpt-ra-range::-moz-range-track {\r
-    height: 2px;\r
-    border: 0;\r
-    border-radius: 999px;\r
-    background: var(--cgpt-ra-border);\r
-    transition: height .12s ease, background .12s ease;\r
-}\r
-\r
-.cgpt-ra-range:hover::-moz-range-track,\r
-.cgpt-ra-range:focus-visible::-moz-range-track {\r
-    height: 4px;\r
-    background: var(--cgpt-ra-accent);\r
-}\r
-\r
-.cgpt-ra-range::-moz-range-progress {\r
-    height: 2px;\r
-    border: 0;\r
-    border-radius: 999px;\r
-    background: var(--cgpt-ra-accent);\r
-}\r
-\r
-.cgpt-ra-range::-moz-range-thumb {\r
-    width: 10px;\r
-    height: 10px;\r
-    border: 0;\r
-    border-radius: 50%;\r
-    background: var(--cgpt-ra-text);\r
-}\r
-\r
-.cgpt-ra-range:disabled {\r
-    opacity: .35;\r
-    cursor: default;\r
-}\r
-\r
-.cgpt-ra-speed-wrap,\r
-.cgpt-ra-volume-wrap,\r
-.cgpt-ra-help-wrap {\r
-    position: relative;\r
-}\r
-\r
-.cgpt-ra-speed-btn {\r
-    width: auto;\r
-    min-width: 48px;\r
-    height: 36px;\r
-    padding: 0 10px;\r
-    border-radius: 18px;\r
-    font-size: 12.5px;\r
-    font-weight: 600;\r
-    font-family: system-ui, sans-serif;\r
-}\r
-\r
-.cgpt-ra-popover {\r
-    position: absolute;\r
-    right: 0;\r
-    bottom: calc(100% + 9px);\r
-    display: none;\r
-    border: 1px solid var(--cgpt-ra-border);\r
-    border-radius: 12px;\r
-    background: var(--cgpt-ra-bg-surface);\r
-    color: var(--cgpt-ra-text);\r
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\r
-    overflow: hidden;\r
-    z-index: 10002;\r
-}\r
-\r
-.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,\r
-.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {\r
-    display: block;\r
-}\r
-\r
-.cgpt-ra-speed-menu {\r
-    min-width: 90px;\r
-    padding: 5px;\r
-}\r
-\r
-.cgpt-ra-speed-option {\r
-    width: 100%;\r
-    height: 30px;\r
-    display: flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-    border: 0;\r
-    border-radius: 7px;\r
-    background: transparent;\r
-    color: inherit;\r
-    cursor: pointer;\r
-    font-size: 12px;\r
-}\r
-\r
-.cgpt-ra-speed-option:hover,\r
-.cgpt-ra-speed-option.cgpt-selected {\r
-    background: var(--cgpt-ra-bg-surface-hover);\r
-}\r
-\r
-/* Vertical Volume Popover */\r
-.cgpt-ra-volume-popover {\r
-    position: absolute;\r
-    left: 50%;\r
-    bottom: calc(100% + 6px);\r
-    transform: translateX(-50%);\r
-    width: 44px;\r
-    height: 165px;\r
-    display: flex;\r
-    opacity: 0;\r
-    visibility: hidden;\r
-    pointer-events: none;\r
-    flex-direction: column;\r
-    align-items: center;\r
-    justify-content: flex-start;\r
-    gap: 0;\r
-    padding: 6px 5px 6px;\r
-    border: 1px solid var(--cgpt-ra-border);\r
-    border-radius: 22px;\r
-    background: var(--cgpt-ra-bg-surface);\r
-    color: var(--cgpt-ra-text);\r
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\r
-    transition: opacity .12s ease, visibility .12s ease;\r
-    z-index: 10002;\r
-}\r
-\r
-.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {\r
-    opacity: 1;\r
-    visibility: visible;\r
-    pointer-events: auto;\r
-}\r
-\r
-.cgpt-ra-volume-popover input[type="range"] {\r
-    position: absolute;\r
-    top: 56px;\r
-    left: 50%;\r
-    width: 96px;\r
-    height: 18px;\r
-    margin: 0;\r
-    transform: translate(-50%, -50%) rotate(-90deg);\r
-    cursor: pointer;\r
-}\r
-\r
-.cgpt-ra-volume-value {\r
-    position: absolute;\r
-    left: 4px;\r
-    right: 4px;\r
-    bottom: 6px;\r
-    height: 24px;\r
-    display: flex;\r
-    align-items: center;\r
-    justify-content: center;\r
-    border-top: 1px solid var(--cgpt-ra-border);\r
-    font-size: 9.5px;\r
-    font-weight: 600;\r
-    font-family: system-ui, sans-serif;\r
-    line-height: 1;\r
-    color: inherit;\r
-    opacity: .80;\r
-    text-align: center;\r
-}\r
-\r
-.cgpt-ra-help {\r
-    width: 300px;\r
-    padding: 12px 14px;\r
-    font-family: system-ui, sans-serif;\r
-}\r
-\r
-.cgpt-ra-help-title {\r
-    margin-bottom: 8px;\r
-    font-size: 12px;\r
-    font-weight: 700;\r
-}\r
-\r
-.cgpt-ra-shortcut-row {\r
-    display: flex;\r
-    justify-content: space-between;\r
-    gap: 20px;\r
-    padding: 4px 0;\r
-    font-size: 11px;\r
-}\r
-\r
-.cgpt-ra-shortcut-key {\r
-    color: inherit;\r
-    opacity: .65;\r
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\r
-    white-space: nowrap;\r
-}\r
-\r
-.cgpt-ra-download-busy svg {\r
-    animation: cgpt-ra-spin .8s linear infinite;\r
-}\r
-\r
-@keyframes cgpt-ra-spin {\r
-    to { transform: rotate(360deg); }\r
-}\r
-/* Keep Pause available while a retained source is loading. */\r
-.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }\r
-\r
-\r
-/* Geometry and previews share 48px capsules and 44px interaction targets. */\r
-#cgpt-ra-left, #cgpt-ra-right {\r
-  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;\r
-  display: flex; gap: 0; align-items: center; box-sizing: border-box;\r
-  backdrop-filter: none; -webkit-backdrop-filter: none;\r
-  box-shadow: 0 1px 5px #0000000d; transition: none;\r
-  font-family: inherit;\r
-}\r
-#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }\r
-#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }\r
-#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }\r
-#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }\r
-#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }\r
-#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {\r
-  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;\r
-  padding: 10px; box-sizing: border-box; margin: 0;\r
-}\r
-#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }\r
-#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }\r
-.cgpt-ra-extras { display: contents; }\r
-#cgpt-ra-right .cgpt-ra-more { display: none; }\r
-#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }\r
-#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }\r
-#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }\r
-#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }\r
-#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }\r
-#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }\r
-#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }\r
-.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }\r
-.cgpt-ra-grip svg { width: 16px; height: 16px; }\r
-.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }\r
-.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }\r
-#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }\r
-#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }\r
-#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }\r
-#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }\r
-#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }\r
-#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }\r
-#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }\r
-#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }\r
-#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }\r
-.cgpt-ra-volume-popover input[type="range"] { height: 44px; }\r
-#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }\r
-#cgpt-ra-dock[hidden] { display: none; }\r
-#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }\r
-.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }\r
-.cgpt-ra-dock-join[hidden] { display: none; }\r
-.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }\r
-.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }\r
-.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }\r
-.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }\r
-.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }\r
-.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\r
-#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }\r
-#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }\r
-#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }\r
-#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }\r
-#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }\r
-.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }\r
-.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\r
-#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }\r
-#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }\r
-#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }\r
-#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }\r
-#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }\r
-#cgpt-ra-settings-dialog::backdrop { background: #0007; }\r
-\r
-@media (prefers-reduced-motion: reduce) {\r
-  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }\r
-}\r
-\r
-/* One owned stacking context keeps native ChatGPT menus above the player. */\r
-#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }\r
-#cgpt-ra-layer[hidden] { display: none !important; }\r
-#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }\r
-#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }\r
-#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }\r
-#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }\r
-#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }\r
-#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }\r
-#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }\r
-#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }\r
-#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }\r
-#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }\r
-.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\r
-.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\r
-.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }\r
-#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }\r
-#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }\r
-#cgpt-ra-ready-toast button:hover { background: #16804a12; }\r
-#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }\r
-#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }\r
-#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }\r
-.cgpt-ra-toast-success { display: flex; }\r
-html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }\r
-\r
-#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }\r
-\r
-/* Optional, non-modal support requests. No page or composer styles are changed. */\r
-#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }\r
-#cgpt-ra-support-prompt * { box-sizing:border-box; }\r
-#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }\r
-#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }\r
-#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }\r
-#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }\r
-#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }\r
-#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\r
-#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }\r
-#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }\r
-#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }\r
-#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }\r
-.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }\r
-#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }\r
-#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\r
-#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}\r
-#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}\r
-#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}\r
-#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}\r
-#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}\r
-.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}\r
-@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}\r
-@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}\r
-.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}\r
-#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}\r
-\r
-.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}\r
+              style.textContent = `/*
+ * ChatGPT Audio Controls Styles
+ * Extension-owned player styles. Native composer styling is never overridden.
+ */
+
+#cgpt-ra-support-prompt,
+#cgpt-ra-dock.cgpt-ra-free-surface,
+#cgpt-ra-left,
+#cgpt-ra-right,
+#cgpt-ra-floating-toggle {
+    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));
+    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));
+    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));
+    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));
+    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));
+    --cgpt-ra-text: var(--text-primary, #ffffff);
+    --cgpt-ra-muted: var(--text-tertiary, #afafaf);
+    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));
+    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));
+    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));
+}
+
+html.light #cgpt-ra-support-prompt,
+[data-theme='light'] #cgpt-ra-support-prompt,
+html.light #cgpt-ra-dock.cgpt-ra-free-surface,
+[data-theme='light'] #cgpt-ra-dock.cgpt-ra-free-surface,
+html.light #cgpt-ra-left,
+html.light #cgpt-ra-right,
+html.light #cgpt-ra-floating-toggle,
+[data-theme='light'] #cgpt-ra-left,
+[data-theme='light'] #cgpt-ra-right,
+[data-theme='light'] #cgpt-ra-floating-toggle {
+    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));
+    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));
+    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));
+    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));
+    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));
+    --cgpt-ra-text: var(--text-primary, #0d0d0d);
+    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);
+    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));
+    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));
+    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));
+}
+
+/*
+ * ChatGPT defines these theme variables on the [data-chat-theme] subtree.
+ * Reuse them only on our own elements; no rule here targets native ChatGPT
+ * controls or writes variables on :root/body.
+ */
+[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);
+    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);
+    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);
+    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);
+    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);
+    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);
+    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);
+}
+
+[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {
+    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);
+    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);
+}
+
+#cgpt-ra-left,
+#cgpt-ra-right {
+    box-sizing: border-box;
+    position: fixed;
+    z-index: 9999;
+    border: 1px solid var(--cgpt-ra-border);
+    background: var(--cgpt-ra-bg);
+    color: var(--cgpt-ra-text);
+    /* Fixed popovers must use the viewport, not a filter-created containing block. */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);
+    opacity: 1 !important;
+    transition: opacity .18s ease, visibility .18s ease;
+}
+
+/*
+ * Fused left player layout (Height 48px, Radius 24px)
+ */
+#cgpt-ra-left {
+    min-width: 240px;
+    max-width: 430px;
+    height: 48px;
+    display: block;
+    padding: 0 14px;
+    border-radius: 24px;
+    overflow: visible;
+}
+
+/* Transport controls live in the right rail beside speed/volume controls. */
+.cgpt-ra-transport-row {
+    position: static;
+    z-index: auto;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.cgpt-ra-transport-row > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* Buttons in transport row: 36px size, play button 40px primary */
+.cgpt-ra-transport-row .cgpt-ra-icon-btn {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 50%;
+}
+
+.cgpt-ra-play {
+    width: 44px !important;
+    height: 44px !important;
+    flex: 0 0 44px !important;
+    border-radius: 50% !important;
+    background-color: var(--cgpt-ra-accent) !important;
+    color: var(--cgpt-ra-accent-text) !important;
+    box-shadow: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cgpt-ra-play:hover {
+    filter: brightness(1.08);
+}
+
+.cgpt-ra-play svg {
+    stroke: currentColor;
+    fill: currentColor;
+}
+
+.cgpt-ra-seek10 {
+    position: relative;
+}
+
+.cgpt-ra-seek10 .cgpt-ra-lucide {
+    width: 22px;
+    height: 22px;
+}
+
+.cgpt-ra-seek10 .cgpt-ra-ten {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-top: 2px;
+    font-size: 9px;
+    font-weight: 700;
+    font-family: system-ui, sans-serif;
+    pointer-events: none;
+}
+
+.cgpt-ra-progress-row {
+    height: 46px;
+    display: grid;
+    grid-template-columns: 70px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+/* Right rail (Height 48px, Radius 24px) */
+#cgpt-ra-right {
+    width: max-content;
+    min-width: 0;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 24px;
+    white-space: nowrap;
+}
+
+/* Right rail ordering */
+.cgpt-ra-speed-wrap { order: 1; }
+.cgpt-ra-volume-wrap { order: 2; }
+.cgpt-ra-download { order: 3; margin-left: 2px; }
+.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }
+.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }
+
+/* Floating Mini Toggle Button (shown when collapsed / idle) */
+#cgpt-ra-floating-toggle {
+    box-sizing: border-box;
+    position: fixed;
+    z-index: 9999;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid var(--cgpt-ra-border);
+    background: var(--cgpt-ra-bg);
+    color: var(--cgpt-ra-text);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform .15s ease, background .15s ease, opacity .15s ease;
+}
+
+#cgpt-ra-floating-toggle:hover {
+    transform: scale(1.08);
+    border-color: var(--cgpt-ra-accent);
+}
+
+#cgpt-ra-floating-toggle img,
+#cgpt-ra-floating-toggle svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+}
+
+#cgpt-ra-floating-toggle.cgpt-ra-hidden {
+    display: none !important;
+}
+
+#cgpt-ra-left.cgpt-ra-collapsed,
+#cgpt-ra-right.cgpt-ra-collapsed {
+    opacity: 0 !important;
+    visibility: hidden;
+    pointer-events: none !important;
+    /* Do not create a containing block for viewport-positioned popovers. */
+}
+
+/* Disabled controls */
+#cgpt-ra-left.cgpt-ra-compact {
+    min-width: 0;
+    box-sizing: border-box;
+    border-radius: 24px;
+}
+#cgpt-ra-right.cgpt-ra-compact {
+    min-width: 0;
+    box-sizing: border-box;
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 24px;
+    padding: 5px;
+}
+#cgpt-ra-status {
+    position: fixed;
+    z-index: 10001;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(540px, calc(100vw - 32px));
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #202938;
+    color: #fff;
+    box-shadow: 0 2px 12px #0004;
+    font: 14px/1.5 system-ui, sans-serif;
+}
+#cgpt-ra-status[hidden] { display: none; }
+
+#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,
+#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,
+#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,
+#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {
+    pointer-events: none !important;
+}
+
+.cgpt-ra-icon-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    font-size: 17px;
+    transition: background .12s ease, opacity .12s ease;
+}
+
+.cgpt-ra-icon-btn:hover {
+    background: var(--cgpt-ra-bg-surface-hover);
+}
+
+.cgpt-ra-icon-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+    background: transparent;
+}
+
+.cgpt-ra-lucide {
+    display: block;
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.cgpt-ra-icon-btn svg {
+    stroke: currentColor;
+}
+
+.cgpt-ra-time {
+    min-width: 0;
+    color: var(--cgpt-ra-muted);
+    font-size: 10.5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.cgpt-ra-seek-wrap {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 0;
+}
+
+/*
+ * Sleek seeker range track:
+ * - 2px visual track normally
+ * - 4px track on hover / focus
+ */
+.cgpt-ra-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    cursor: pointer;
+    color: var(--cgpt-ra-text);
+    background: transparent;
+}
+
+.cgpt-ra-range::-webkit-slider-runnable-track {
+    height: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cgpt-ra-border);
+    transition: height .12s ease, background .12s ease;
+}
+
+.cgpt-ra-range:hover::-webkit-slider-runnable-track,
+.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--cgpt-ra-accent);
+}
+
+.cgpt-ra-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -4px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--cgpt-ra-text);
+    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);
+    transition: width .12s ease, height .12s ease, margin-top .12s ease;
+}
+
+.cgpt-ra-range:hover::-webkit-slider-thumb,
+.cgpt-ra-range:focus-visible::-webkit-slider-thumb {
+    width: 11px;
+    height: 11px;
+    margin-top: -3.5px;
+    background: var(--cgpt-ra-accent);
+}
+
+.cgpt-ra-range::-moz-range-track {
+    height: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cgpt-ra-border);
+    transition: height .12s ease, background .12s ease;
+}
+
+.cgpt-ra-range:hover::-moz-range-track,
+.cgpt-ra-range:focus-visible::-moz-range-track {
+    height: 4px;
+    background: var(--cgpt-ra-accent);
+}
+
+.cgpt-ra-range::-moz-range-progress {
+    height: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cgpt-ra-accent);
+}
+
+.cgpt-ra-range::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--cgpt-ra-text);
+}
+
+.cgpt-ra-range:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.cgpt-ra-speed-wrap,
+.cgpt-ra-volume-wrap,
+.cgpt-ra-help-wrap {
+    position: relative;
+}
+
+.cgpt-ra-speed-btn {
+    width: auto;
+    min-width: 48px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 18px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: system-ui, sans-serif;
+}
+
+.cgpt-ra-popover {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 9px);
+    display: none;
+    border: 1px solid var(--cgpt-ra-border);
+    border-radius: 12px;
+    background: var(--cgpt-ra-bg-surface);
+    color: var(--cgpt-ra-text);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+    overflow: hidden;
+    z-index: 10002;
+}
+
+.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,
+.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {
+    display: block;
+}
+
+.cgpt-ra-speed-menu {
+    min-width: 90px;
+    padding: 5px;
+}
+
+.cgpt-ra-speed-option {
+    width: 100%;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.cgpt-ra-speed-option:hover,
+.cgpt-ra-speed-option.cgpt-selected {
+    background: var(--cgpt-ra-bg-surface-hover);
+}
+
+/* Vertical Volume Popover */
+.cgpt-ra-volume-popover {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%);
+    width: 44px;
+    height: 165px;
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 6px 5px 6px;
+    border: 1px solid var(--cgpt-ra-border);
+    border-radius: 22px;
+    background: var(--cgpt-ra-bg-surface);
+    color: var(--cgpt-ra-text);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+    transition: opacity .12s ease, visibility .12s ease;
+    z-index: 10002;
+}
+
+.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.cgpt-ra-volume-popover input[type="range"] {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    width: 96px;
+    height: 18px;
+    margin: 0;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    cursor: pointer;
+}
+
+.cgpt-ra-volume-value {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 6px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid var(--cgpt-ra-border);
+    font-size: 9.5px;
+    font-weight: 600;
+    font-family: system-ui, sans-serif;
+    line-height: 1;
+    color: inherit;
+    opacity: .80;
+    text-align: center;
+}
+
+.cgpt-ra-help {
+    width: 300px;
+    padding: 12px 14px;
+    font-family: system-ui, sans-serif;
+}
+
+/* Compact help: wrap translated labels without a horizontal scroll area. */
+#cgpt-ra-right .cgpt-ra-help { width: 360px; padding: 8px 14px; white-space: normal; overflow-x: hidden; }
+#cgpt-ra-right .cgpt-ra-help .cgpt-ra-shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, auto); gap: 10px; padding: 2px 0; font-size: 12px; line-height: 1.4; }
+.cgpt-ra-help .cgpt-ra-shortcut-row > span { min-width: 0; overflow-wrap: anywhere; }
+.cgpt-ra-help .cgpt-ra-shortcut-key { white-space: normal; text-align: end; max-width: 150px; }
+.cgpt-ra-help p { font-size: 11px; line-height: 1.4; margin: 6px 0; }
+.cgpt-ra-help-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--cgpt-ra-border); }
+#cgpt-ra-right .cgpt-ra-help-links button { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 4px 0; color: var(--cgpt-ra-accent); font: inherit; font-size: 12px; line-height: 1.4; white-space: normal; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cgpt-ra-volume-feedback { position: absolute; bottom: 100%; inset-inline-start: 50%; transform: translateX(-50%); padding: 4px 7px; border: 1px solid var(--cgpt-ra-border); border-radius: 8px; background: var(--cgpt-ra-bg); color: var(--cgpt-ra-text); font-size: 12px; line-height: 1.4; pointer-events: none; direction: ltr; white-space: nowrap; }
+.cgpt-ra-volume-feedback[hidden] { display: none; }
+#cgpt-ra-floating-toggle.cgpt-ra-free-toggle { background: transparent; border-color: transparent; box-shadow: none; }
+#cgpt-ra-floating-toggle.cgpt-ra-free-toggle:is(:hover, :focus-visible) { background: var(--cgpt-ra-bg-surface-hover); }
+#cgpt-ra-dock.cgpt-ra-free-surface { border-bottom: 1px solid var(--cgpt-ra-border); }
+
+.cgpt-ra-help-title {
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cgpt-ra-shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 4px 0;
+    font-size: 11px;
+}
+
+.cgpt-ra-shortcut-key {
+    color: inherit;
+    opacity: .65;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap;
+}
+
+.cgpt-ra-download-busy svg {
+    animation: cgpt-ra-spin .8s linear infinite;
+}
+
+@keyframes cgpt-ra-spin {
+    to { transform: rotate(360deg); }
+}
+/* Keep Pause available while a retained source is loading. */
+.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }
+
+
+/* Geometry and previews share 48px capsules and 44px interaction targets. */
+#cgpt-ra-left, #cgpt-ra-right {
+  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;
+  display: flex; gap: 0; align-items: center; box-sizing: border-box;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 5px #0000000d; transition: none;
+  font-family: inherit;
+}
+#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }
+#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }
+#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }
+#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }
+#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }
+#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;
+  padding: 10px; box-sizing: border-box; margin: 0;
+}
+#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }
+#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }
+.cgpt-ra-extras { display: contents; }
+#cgpt-ra-right .cgpt-ra-more { display: none; }
+#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }
+/* On very narrow composers, the seek grip still swaps both pills. */
+#cgpt-ra-right.cgpt-ra-tight-controls > .cgpt-ra-grip { display: none; }
+#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }
+#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }
+#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }
+#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }
+#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }
+.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }
+.cgpt-ra-grip svg { width: 16px; height: 16px; }
+.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }
+.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }
+#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }
+#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }
+#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }
+#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }
+#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }
+#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }
+#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }
+#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }
+#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }
+.cgpt-ra-volume-popover input[type="range"] { height: 44px; }
+#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }
+#cgpt-ra-dock[hidden] { display: none; }
+#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }
+.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }
+.cgpt-ra-dock-join[hidden] { display: none; }
+.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }
+.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }
+.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }
+.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }
+.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }
+.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }
+#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }
+#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }
+#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }
+#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }
+.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }
+.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }
+#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }
+#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }
+#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }
+#cgpt-ra-settings-dialog::backdrop { background: #0007; }
+
+@media (prefers-reduced-motion: reduce) {
+  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }
+}
+
+/* One owned stacking context keeps native ChatGPT menus above the player. */
+#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#cgpt-ra-layer[hidden] { display: none !important; }
+#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }
+#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }
+#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }
+#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }
+#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }
+#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }
+#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }
+#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }
+#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }
+.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }
+.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }
+.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }
+#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }
+#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }
+#cgpt-ra-ready-toast button:hover { background: #16804a12; }
+#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }
+#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }
+.cgpt-ra-toast-success { display: flex; }
+html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }
+
+#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }
+#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }
+#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }
+
+/* Optional, non-modal support requests. No page or composer styles are changed. */
+#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }
+#cgpt-ra-support-prompt * { box-sizing:border-box; }
+#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }
+#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }
+#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }
+#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }
+#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }
+#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }
+#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }
+#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }
+#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }
+.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }
+#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }
+#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }
+#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }
+#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }
+#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }
+#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}
+#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}
+#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}
+#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}
+#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}
+.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}
+@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}
+.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}
+#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}
+
+.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}
+
+/* Keep these overrides after the shared popover rules. */
+#cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }
+#cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }
 `;
               previewContents = document.createElement("div");
               Object.assign(previewContents.style, { position: "relative", width: previewBounds.width + "px", height: previewBounds.height + "px", transformOrigin: "0 0" });
@@ -20860,7 +22142,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
               this.overlay.append(preview);
               liftPending = !this.reducedMotion();
             }
-            const profiles = pill ? [{ ...current, seekFirst: !current.seekFirst }] : PRESETS.map((preset) => ({ preset, seekFirst: current.seekFirst }));
+            const profiles = pill ? [{ ...current, seekFirst: !current.seekFirst }] : PRESETS.filter((preset) => preset !== "free").map((preset) => ({ preset, seekFirst: current.seekFirst }));
             for (const profile of profiles) {
               const geometry = this.geometry(profile, true);
               if (!geometry)
@@ -20885,7 +22167,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
                   outline.classList.add("cgpt-ra-target-detail");
                 this.place(outline, r);
                 const native = this.composer && getComputedStyle(this.composer);
-                outline.style.borderRadius = kind === "surface" ? (native?.borderTopLeftRadius || "28px") + " " + (native?.borderTopRightRadius || "28px") + " 0 0" : "24px";
+                outline.style.borderRadius = kind === "surface" ? geometry.attachedToComposer ? (native?.borderTopLeftRadius || "28px") + " " + (native?.borderTopRightRadius || "28px") + " 0 0" : "20px" : "24px";
                 element.append(outline);
               }
               const hit = pill ? pill === this.seek ? geometry.seek : geometry.controls : geometry.circle;
@@ -20904,6 +22186,23 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           e.preventDefault();
           const nearest = targets.map((target) => ({ target, distance: distanceToRect(e.clientX, e.clientY, target.hit) })).filter((t) => t.distance <= 24).sort((a, b) => a.distance - b.distance)[0]?.target;
           selected = nearest?.profile || null;
+          this.overlay?.querySelector(".cgpt-ra-free-target")?.remove();
+          if (!pill && !nearest) {
+            selected = this.freeAt(e.clientX, e.clientY, current.seekFirst);
+            const g = selected && this.geometry(selected, true);
+            if (g && this.overlay) {
+              const outline = document.createElement("div");
+              outline.className = "cgpt-ra-free-target";
+              for (const r of [g.surface, g.circle]) {
+                const part = document.createElement("div");
+                part.className = "cgpt-ra-drop-shape";
+                this.place(part, r);
+                part.style.borderRadius = r === g.surface ? "20px" : "24px";
+                outline.append(part);
+              }
+              this.overlay.append(outline);
+            }
+          }
           for (const target of targets)
             target.element.classList.toggle("cgpt-ra-drop-active", target === nearest);
           const pull = nearest && !this.reducedMotion() ? magneticOffset(e.clientX, e.clientY, nearest.hit) : null;
@@ -21069,7 +22368,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         return false;
       }
       const p = this.previous;
-      if (a.event === "seek")
+      if (a.event === "seek" || a.event === "stop")
         this.whole = false;
       if (p && ["progress", "pause", "ended"].includes(a.event) && p.advancing) {
         const elapsed = (a.now - p.now) / 1000, delta = a.position - p.position;
@@ -21105,7 +22404,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     ];
     return positions.find((p) => p.x >= view.x + pad && p.y >= view.y + pad && p.x + width <= view.x + view.width - pad && p.y + height <= view.y + view.height - pad && obstacles.every((r) => p.x + width + 8 <= r.x || r.x + r.width + 8 <= p.x || p.y + height + 8 <= r.y || r.y + r.height + 8 <= p.y));
   }
-  var visible = (el) => {
+  var visible2 = (el) => {
     const style = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
   };
@@ -21188,17 +22487,17 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     }
     unsafe() {
       const context = this.context();
-      return document.hidden || context.hidden || Date.now() - this.lastTyping < 3000 || Boolean(document.querySelector(".cgpt-ra-dragging")) || Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"],[role="menu"],[role="listbox"],[popover]:popover-open,.cgpt-open,#cgpt-ra-ready-toast')).some(visible);
+      return document.hidden || context.hidden || Date.now() - this.lastTyping < 3000 || Boolean(document.querySelector(".cgpt-ra-dragging")) || Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"],[role="menu"],[role="listbox"],[popover]:popover-open,.cgpt-open,#cgpt-ra-ready-toast')).some(visible2);
     }
     position(el) {
       const viewport = window.visualViewport;
       const view = { x: viewport?.offsetLeft || 0, y: viewport?.offsetTop || 0, width: viewport?.width || innerWidth, height: viewport?.height || innerHeight };
       el.style.width = `${Math.min(380, view.width - 24)}px`;
-      const controls = Array.from(document.querySelectorAll("#cgpt-ra-left,#cgpt-ra-right,#cgpt-ra-floating-toggle")).filter(visible);
+      const controls = Array.from(document.querySelectorAll("#cgpt-ra-left,#cgpt-ra-right,#cgpt-ra-floating-toggle")).filter(visible2);
       if (!controls.length)
         return false;
       const composer = this.context().composer;
-      const native = Array.from(document.querySelectorAll('header,nav,[role="navigation"]')).filter((e) => !e.closest("article,[data-message-author-role],[data-writing-block]") && visible(e));
+      const native = Array.from(document.querySelectorAll('header,nav,[role="navigation"]')).filter((e) => !e.closest("article,[data-message-author-role],[data-writing-block]") && visible2(e));
       const obstacles = [...controls, ...native, ...composer ? [composer] : []].map((el) => el.getBoundingClientRect());
       const anchor = controls[0].getBoundingClientRect();
       const position = promptPosition(view, el.getBoundingClientRect(), anchor, obstacles);
@@ -21354,7 +22653,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
 
   // src/shared/shortcuts.ts
   var VISIBILITY_COMMAND = "toggle-floating-ui";
-  var COMMANDS = ["play-pause", "seek-back", "seek-forward", "speed-decrease", "speed-increase", "speed-reset", "volume-increase", "volume-decrease", "toggle-mute", "download-audio", "toggle-collapse", VISIBILITY_COMMAND, "reset-layout", "open-help", "open-settings"];
+  var COMMANDS = ["play-pause", "stop-audio", "regenerate-audio", "toggle-dictation", "seek-back", "seek-forward", "speed-decrease", "speed-increase", "speed-reset", "volume-increase", "volume-decrease", "toggle-mute", "download-audio", "toggle-collapse", VISIBILITY_COMMAND, "reset-layout", "open-help", "open-settings"];
   var isPlayerCommand = (value) => typeof value === "string" && COMMANDS.includes(value);
   function matchesShortcut(event, shortcut) {
     const parts = shortcut.toLowerCase().split("+");
@@ -21408,11 +22707,13 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     wantsPlay = false;
     savedTime = 0;
     savedDuration = 0;
+    payloadDuration = 0;
     ready = false;
     advancing = false;
     playAnchor = 0;
     playTimer;
     playAttempt = 0;
+    stopped = false;
     constructor(retain, changed, failed, retained = () => {}, activity = () => {}) {
       this.retain = retain;
       this.changed = changed;
@@ -21432,10 +22733,19 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       return this.source;
     }
     get time() {
-      return this.owned && !this.ready ? this.savedTime : this.media?.currentTime || 0;
+      return this.stopped ? 0 : this.owned && !this.ready ? this.savedTime : this.media?.currentTime || 0;
     }
     get duration() {
-      return this.owned && !this.ready ? this.savedDuration : this.media?.duration || 0;
+      const value = this.media?.duration;
+      if (Number.isFinite(value) && value > 0)
+        this.savedDuration = value;
+      return this.payloadDuration || this.savedDuration;
+    }
+    get sessionId() {
+      return this.generation;
+    }
+    get isStopped() {
+      return this.stopped;
     }
     get loading() {
       return this.wantsPlay && (!this.advancing || Boolean(this.pending));
@@ -21446,11 +22756,18 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     get paused() {
       return !this.wantsPlay;
     }
-    attach(media) {
+    attach(media, explicitNativePlay = false) {
       if (this.isOwned(media))
         return;
       const source = media.src || media.currentSrc;
-      if (this.host === media && this.source === source && !this.owned)
+      if (this.stopped && this.host === media && (!source || this.source === source)) {
+        if (!explicitNativePlay || !source) {
+          media.pause();
+          return;
+        }
+        media.currentTime = 0;
+      }
+      if (this.host === media && this.source === source && !this.owned && !this.stopped)
         return;
       this.dispose(media);
       this.host = this.media = media;
@@ -21462,9 +22779,50 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       this.payload = this.retain(source, this.controller.signal);
       const generation = this.generation;
       this.payload.then((blob) => {
-        if (generation === this.generation && !this.controller?.signal.aborted && blob.size > 0)
+        if (generation === this.generation && !this.controller?.signal.aborted && blob.size > 0) {
           this.retained(true);
+          if (!this.duration)
+            this.measureDuration(blob, generation);
+        }
       }).catch(() => {});
+    }
+    measureDuration(blob, generation) {
+      const signal = this.controller.signal;
+      const probe = new Audio;
+      probe.preload = "metadata";
+      const url = URL.createObjectURL(blob);
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cleanup);
+        probe.removeEventListener("loadedmetadata", loaded);
+        probe.removeEventListener("durationchange", loaded);
+        probe.removeEventListener("error", cleanup);
+        probe.removeAttribute("src");
+        probe.load();
+        URL.revokeObjectURL(url);
+      };
+      const loaded = () => {
+        if (generation !== this.generation || signal.aborted) {
+          cleanup();
+          return;
+        }
+        if (!Number.isFinite(probe.duration) || probe.duration <= 0)
+          return;
+        this.payloadDuration = probe.duration;
+        cleanup();
+        this.changed(this.media);
+      };
+      const timer = setTimeout(cleanup, 15000);
+      signal.addEventListener("abort", cleanup, { once: true });
+      probe.addEventListener("loadedmetadata", loaded);
+      probe.addEventListener("durationchange", loaded);
+      probe.addEventListener("error", cleanup, { once: true });
+      try {
+        probe.src = url;
+        probe.load();
+      } catch {
+        cleanup();
+      }
     }
     watch(media) {
       const generation = this.generation;
@@ -21472,8 +22830,16 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const signal = this.controller?.signal;
       for (const name of ["play", "playing", "pause", "ended", "waiting", "timeupdate", "seeking", "seeked", "ratechange"]) {
         media.addEventListener(name, () => {
-          if (!current())
+          if (!current()) {
+            if (generation === this.generation && this.stopped && media === this.host && !media.paused)
+              media.pause();
             return;
+          }
+          if (this.stopped) {
+            if (!media.paused)
+              media.pause();
+            return;
+          }
           this.report(name === "timeupdate" ? "progress" : name === "pause" ? "pause" : name === "ended" ? "ended" : name === "seeking" ? "seek" : "boundary", media);
           if (["playing", "seeking", "seeked", "ratechange"].includes(name))
             return;
@@ -21511,6 +22877,9 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     toggle() {
       if (!this.media)
         return;
+      if (this.stopped)
+        this.seek(0);
+      this.stopped = false;
       const attempt = ++this.playAttempt;
       if (this.owned) {
         this.wantsPlay = !this.wantsPlay;
@@ -21541,9 +22910,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const host = this.media;
       this.report("pause");
       this.savedTime = host.currentTime || 0;
-      this.savedDuration = Number.isFinite(host.duration) ? host.duration : 0;
-      if (!this.savedDuration && host.buffered?.length)
-        this.savedDuration = host.buffered.end(host.buffered.length - 1);
+      if (Number.isFinite(host.duration) && host.duration > 0)
+        this.savedDuration = host.duration;
       const owned = new Audio;
       owned.preload = "auto";
       owned.playbackRate = host.playbackRate;
@@ -21559,6 +22927,26 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       this.changed(owned);
       host.pause();
       this.prepare();
+    }
+    stop() {
+      if (!this.media)
+        return;
+      if (!this.owned) {
+        this.wantsPlay = true;
+        this.toggle();
+      }
+      this.stopped = true;
+      this.playAttempt++;
+      this.wantsPlay = this.advancing = false;
+      clearTimeout(this.playTimer);
+      this.savedTime = this.playAnchor = 0;
+      this.report("stop");
+      this.media?.pause();
+      try {
+        if (this.media && this.ready)
+          this.media.currentTime = 0;
+      } catch {}
+      this.changed(this.media);
     }
     prepare() {
       const owned = this.owned;
@@ -21618,7 +23006,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         } catch {
           if (current()) {
             this.wantsPlay = false;
-            this.failed();
+            if (!this.stopped)
+              this.failed();
           }
         } finally {
           if (current()) {
@@ -21734,7 +23123,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       this.objectURL = this.source = "";
       this.pending = this.payload = null;
       this.ready = this.wantsPlay = this.advancing = false;
-      this.savedTime = this.savedDuration = 0;
+      this.stopped = false;
+      this.savedTime = this.savedDuration = this.payloadDuration = 0;
     }
   }
 
@@ -21923,24 +23313,6 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     }
   }
 
-  // src/shared/visibility.ts
-  function floatingVisibility(hidden, mode, session, expanded) {
-    const hideAll = hidden && mode === "all";
-    return { player: !hideAll && expanded, launcher: !hideAll && !expanded && (!hidden || session) };
-  }
-  function isPlayerPage(url) {
-    let path, hash;
-    try {
-      path = decodeURIComponent(url.pathname);
-      hash = decodeURIComponent(url.hash);
-    } catch {
-      return false;
-    }
-    if (/(?:^|[/#?&=])(settings|spaces|dots)(?:[/#?&=]|$)/i.test(path + hash))
-      return false;
-    return /^\/(?:new\/?)?$/.test(path) || /^\/(?:c|share)\/[^/]+\/?$/.test(path) || /^\/g\/[^/]+(?:\/(?:project|c\/[^/]+))?\/?$/.test(path) || /^\/codex(?:\/|$)/.test(path);
-  }
-
   // src/content/content.ts
   var standalone3 = true;
   (function() {
@@ -21959,6 +23331,10 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     let activeMedia = null;
     let settingsCache = null;
     let commandBindings = {};
+    window.addEventListener("message", (event) => {
+      if (event.source === window && event.data?.source === "chatgpt-audio-controls-settings-bridge" && event.data.type === "CGPT_RA_DICTATION_ERROR")
+        showStatus(nextCopy(settingsCache?.language).dictationUnavailable, true);
+    });
     let playerLayout = null;
     const readyToast = new ReadyToast;
     if (standalone3) {
@@ -21987,6 +23363,111 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     let volumeLabel = null;
     let downloadButton = null;
     let sliderDragging = false;
+    let retryIntent = 0;
+    let restartingReadControl = false;
+    const retryKey = "cgpt-ra-reload-read";
+    let reloadRead = null;
+    let freshSpeech = null;
+    function matchesFreshSpeech(url, message) {
+      return url.origin === location.origin && url.pathname === "/backend-api/synthesize" && url.searchParams.get("message_id") === message && url.searchParams.get("conversation_id") === location.pathname.split("/").filter(Boolean).at(-1);
+    }
+    try {
+      const value = sessionStorage.getItem(retryKey);
+      if (value) {
+        sessionStorage.removeItem(retryKey);
+        const item = JSON.parse(value);
+        if (performance.getEntriesByType("navigation").some((entry) => entry.type === "reload") && item?.path === location.pathname && typeof item.turn === "string" && typeof item.message === "string" && item.expires > Date.now() && item.expires <= Date.now() + 60000)
+          reloadRead = item;
+      }
+    } catch {}
+    const responseLifecycle = new ResponseLifecycle(() => {
+      if (getSavedSettings().floatingUiHidden !== true) {
+        userForcedCollapsed = false;
+        userForcedExpand = true;
+        scheduleLayoutSync();
+      }
+    }, () => {
+      userForcedExpand = false;
+      userForcedCollapsed = true;
+      scheduleLayoutSync();
+    });
+    const wordExperiment = false;
+    let wordResponse = null;
+    let wordIntent = null;
+    const wordPlayer = null;
+    let highlightFrame = null;
+    function scheduleHighlight() {
+      if (highlightFrame !== null)
+        return;
+      highlightFrame = requestAnimationFrame(() => {
+        highlightFrame = null;
+        wordPlayer?.update();
+      });
+    }
+    window.addEventListener("blur", () => responseLifecycle.interrupted());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden)
+        responseLifecycle.interrupted();
+    });
+    function syncResponses() {
+      if (wordExperiment && wordResponse && !pageAllowsPlayer()) {
+        wordPlayer?.cancel();
+        wordResponse = null;
+      }
+      const rows = observeResponses();
+      const foreground = !document.hidden && document.hasFocus() && pageAllowsPlayer();
+      responseLifecycle.scan(location.pathname, getSavedSettings().autoReadResponses === true, foreground, !!activeMedia && (!playback.paused || playback.loading), rows);
+      if (reloadRead) {
+        if (reloadRead.path !== location.pathname || Date.now() > reloadRead.expires || activeMedia) {
+          reloadRead = null;
+          return;
+        }
+        const row = rows.find((item) => item.id === reloadRead.turn);
+        if (foreground && row && !row.streaming && row.read && !row.read.disabled && selectionId(row.element) === reloadRead.message) {
+          freshSpeech = { message: reloadRead.message, confirmed: false, since: performance.now(), expires: Date.now() + 30000 };
+          reloadRead = null;
+          responseLifecycle.manual(row.element);
+          row.read.click();
+        }
+      }
+    }
+    window.addEventListener("submit", (event) => {
+      if (event.target instanceof Element && event.target.querySelector("[contenteditable], textarea"))
+        responseLifecycle.submitted();
+    }, true);
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
+        return;
+      const editor = event.target instanceof Element && event.target.closest('[contenteditable="true"], textarea');
+      if (editor && editor.closest("form") && (editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent)?.trim())
+        responseLifecycle.submitted();
+    }, true);
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element))
+        return;
+      const link = event.target.closest("a[href]");
+      if (event.isTrusted && link?.origin === location.origin && link.pathname !== location.pathname)
+        responseLifecycle.interrupted();
+      if (event.target.closest('[data-testid="send-button"], form button[type="submit"], form button[aria-label="Send message" i]'))
+        responseLifecycle.submitted();
+      if (event.target.closest('[data-testid="stop-button"]'))
+        responseLifecycle.interrupted();
+      if (!event.isTrusted)
+        return;
+      const button = event.target.closest("button");
+      const response = button && responseForReadButton(button);
+      if (response) {
+        retryIntent++;
+        reloadRead = null;
+        freshSpeech = null;
+        if (wordExperiment) {
+          const now = performance.now();
+          const ambiguous = wordIntent && now < wordIntent.until && wordIntent.response !== response;
+          wordIntent = { response: ambiguous ? null : response, until: now + 30000 };
+        }
+        responseLifecycle.manual(response);
+      }
+    }, true);
     const MAX_BLOB_MAP_ENTRIES = 4;
     const MAX_BLOB_MAP_BYTES = 64 * 1024 * 1024;
     const blobURLMap = new Map;
@@ -22143,6 +23624,14 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         const backBtn = rightRail.querySelector(".cgpt-ra-back");
         if (backBtn)
           backBtn.title = t.content.tooltips.back.replace("{s}", String(step));
+        const stopBtn = rightRail.querySelector(".cgpt-ra-stop");
+        if (stopBtn) {
+          const labels = nextCopy(settingsCache?.language);
+          stopBtn.title = labels.stop + `
+Shift + click · ` + labels.regenerate;
+          stopBtn.setAttribute("aria-label", labels.stop);
+          stopBtn.setAttribute("aria-description", "Shift + click · " + labels.regenerate);
+        }
         const playBtn = rightRail.querySelector(".cgpt-ra-play");
         if (playBtn) {
           playBtn.title = platformKeys(t.content.tooltips.playPause);
@@ -22155,8 +23644,10 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         if (speedBtn)
           speedBtn.title = t.content.tooltips.speed;
         const volBtn = rightRail.querySelector(".cgpt-ra-volume-btn");
-        if (volBtn)
-          volBtn.title = t.content.tooltips.volume;
+        if (volBtn) {
+          volBtn.title = `${t.content.tooltips.volume} · ${Math.round((activeMedia?.muted ? 0 : activeMedia?.volume ?? getSavedVolume()) * 100)}%`;
+          volBtn.setAttribute("aria-label", volBtn.title);
+        }
         const volSlider = rightRail.querySelector(".cgpt-ra-volume-slider");
         if (volSlider)
           volSlider.setAttribute("aria-label", t.content.tooltips.volumeSlider);
@@ -22201,6 +23692,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         `;
           const labels = commandLabels(settingsCache?.language, step);
           for (const command of COMMANDS) {
+            if (!commandBindings[command])
+              continue;
             const commandRow = document.createElement("div");
             commandRow.className = "cgpt-ra-shortcut-row";
             const label = document.createElement("span");
@@ -22211,9 +23704,14 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
             commandRow.append(label, key);
             helpPopover.append(commandRow);
           }
-          const scope = document.createElement("p");
-          scope.textContent = /Android/i.test(navigator.userAgent) ? featureCopy(settingsCache?.language).desktopShortcuts : recoveryCopy().shortcutScope;
-          helpPopover.append(scope);
+          if (/Android/i.test(navigator.userAgent)) {
+            const scope = document.createElement("p");
+            scope.textContent = featureCopy(settingsCache?.language).desktopShortcuts;
+            helpPopover.append(scope);
+          }
+          const links = document.createElement("div");
+          links.className = "cgpt-ra-help-links";
+          helpPopover.append(links);
           const tourButton = document.createElement("button");
           tourButton.type = "button";
           tourButton.textContent = tourCopy(settingsCache?.language).title;
@@ -22223,12 +23721,12 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
             else
               window.postMessage({ source: "chatgpt-audio-controls-settings-bridge", type: "CGPT_RA_OPEN_TOUR" }, "*");
           };
-          helpPopover.append(tourButton);
+          links.append(tourButton);
           const settingsButton = document.createElement("button");
           settingsButton.type = "button";
           settingsButton.textContent = t.popup.header.openOptions;
           settingsButton.onclick = () => dispatchAction("open-settings");
-          helpPopover.append(settingsButton);
+          links.append(settingsButton);
         }
         const collapseBtn = rightRail.querySelector(".cgpt-ra-collapse-btn");
         if (collapseBtn)
@@ -22245,6 +23743,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           return;
         }
         settingsCache = { ...DEFAULT_SETTINGS, ...event.data.settings };
+        syncResponses();
         commandBindings = Object.fromEntries(COMMANDS.map((c) => [c, typeof event.data.commands?.[c] === "string" ? event.data.commands[c].slice(0, 80) : ""]));
         if (!settingsCache.notifyDownloadReady)
           readyToast.clear();
@@ -22368,6 +23867,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       cache.lastBroadcast = now;
       const isPlaying = playback.playing;
       const current = playback.time;
+      if (wordExperiment)
+        scheduleHighlight();
       const duration = playback.duration;
       const speed = activeMedia?.playbackRate || getSavedSpeed();
       const volume = activeMedia ? activeMedia.volume : getSavedVolume();
@@ -22468,8 +23969,22 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       readyToast.clear();
       if (ready && pageAllowsPlayer() && getSavedSettings().notifyDownloadReady !== false)
         readyToast.show(featureCopy(settingsCache?.language).ready, getI18n().content.tooltips.download, recoveryCopy().dismiss, languageDirection(settingsCache?.language), () => void downloadCurrentAudio(), resolveLanguage(settingsCache?.language));
-    }, (activity) => supportPrompts.observe(activity));
+    }, (activity) => {
+      supportPrompts.observe(activity);
+      responseLifecycle.activity(activity);
+      if (wordExperiment && activity.event === "start") {
+        const response = responseLifecycle.response;
+        const manual = wordIntent?.response === response && wordIntent && performance.now() <= wordIntent.until;
+        wordResponse = responseLifecycle.isAutomatic(activity.session) || manual ? response : null;
+        wordIntent = null;
+      }
+      if (wordExperiment && activity.event === "dispose") {
+        wordResponse = null;
+        wordPlayer?.cancel();
+      }
+    });
     window.addEventListener("pagehide", () => {
+      responseLifecycle.reset();
       playback.dispose();
       activeMedia = null;
       blobURLMap.clear();
@@ -22513,12 +24028,22 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           return;
         const originalFetch = PAGE.fetch.bind(PAGE);
         async function wrappedFetch(...args) {
-          const inputURL = typeof args[0] === "string" ? args[0] : args[0]?.url || "";
+          const inputURL = typeof args[0] === "string" ? args[0] : args[0]?.url || args[0]?.href || "";
           const signal = args[1]?.signal || args[0]?.signal;
           const capture = looksLikeAudio(inputURL, "") && !signal?.aborted ? streamingAudio.begin(signal) : null;
           let response;
           try {
-            response = await originalFetch(...capture ? [args[0], { ...args[1], signal: capture.controller.signal }] : args);
+            const init = capture ? { ...args[1], signal: capture.controller.signal } : null;
+            if (init && restartingReadControl)
+              init.cache = "no-store";
+            const retry = freshSpeech;
+            const url = init && retry ? new URL(inputURL, location.href) : null;
+            const matches = retry && retry.expires > Date.now() && url && matchesFreshSpeech(url, retry.message);
+            if (init && matches)
+              init.cache = "no-store";
+            response = await originalFetch(...init ? [args[0], init] : args);
+            if (matches && retry === freshSpeech && response.ok && /^audio\//i.test(response.headers.get("content-type") || ""))
+              retry.confirmed = true;
           } catch (error) {
             if (capture)
               streamingAudio.complete(capture, Promise.reject(error));
@@ -22629,12 +24154,16 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const source = media.src || media.currentSrc || "";
       return blobURLMap.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
     }
-    function attachMedia(media, reason = "detected") {
+    function attachMedia(media, reason = "detected", explicitNativePlay = false) {
       if (!media || playback.isOwned(media) || typeof media.play !== "function" || !isReadAloudMedia(media))
         return;
       const source = media.src || media.currentSrc;
       const changed = activeMedia !== media || playback.url !== source;
-      playback.attach(media);
+      playback.attach(media, explicitNativePlay);
+      if (playback.media !== media)
+        return;
+      if (explicitNativePlay)
+        responseLifecycle.nativeReplay();
       if (changed) {
         streamingAudio.clearExcept(source);
         for (const url of blobURLMap.keys())
@@ -22695,9 +24224,23 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         const originalPlay = proto.play;
         const originalPause = proto.pause;
         proto.play = function(...args) {
-          const isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
-          if (isReadAloud)
-            attachMedia(this, "play() intercepted");
+          let isReadAloud = false;
+          try {
+            isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+            if (isReadAloud && freshSpeech) {
+              const retry = freshSpeech;
+              const fresh = retry.expires > Date.now() && (retry.confirmed || performance.getEntriesByType("resource").some((entry) => entry.startTime >= retry.since && entry.transferSize > 0 && matchesFreshSpeech(new URL(entry.name), retry.message)));
+              freshSpeech = null;
+              if (!fresh) {
+                showStatus(recoveryCopy().playError, true);
+                return Promise.reject(new DOMException("No fresh speech response", "AbortError"));
+              }
+            }
+            if (isReadAloud)
+              attachMedia(this, "play() intercepted", responseLifecycle.manualRequested);
+          } catch (error) {
+            warn("Controls could not attach; native playback continues", error);
+          }
           const result = originalPlay.apply(this, args);
           queueMicrotask(() => {
             try {
@@ -22706,9 +24249,11 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
               this.playbackRate = getSavedSpeed();
               this.defaultPlaybackRate = getSavedSpeed();
               this.volume = getSavedVolume();
-            } catch (_) {}
-            updateControls();
-            broadcastLiveAudioState(true);
+              updateControls();
+              broadcastLiveAudioState(true);
+            } catch (error) {
+              warn("Controls could not refresh; native playback continues", error);
+            }
           });
           return result;
         };
@@ -22768,6 +24313,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           ${getLucideSvg("play")}
         </button>
 
+        <button class="cgpt-ra-icon-btn cgpt-ra-stop cgpt-ra-media-control" disabled>${getLucideSvg("square")}</button>
         <button class="cgpt-ra-icon-btn cgpt-ra-seek10 cgpt-ra-back cgpt-ra-media-control"
                 disabled>
           ${getLucideSvg("rotate-ccw")}
@@ -22858,6 +24404,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       }
       rightRail.addEventListener("click", () => playerLayout?.positionPopovers());
       playButton?.addEventListener("click", togglePlayback);
+      rightRail.querySelector(".cgpt-ra-stop")?.addEventListener("click", (event) => dispatchAction(event.shiftKey ? "regenerate-audio" : "stop-audio"));
       installHoldSeek(rightRail.querySelector(".cgpt-ra-back"), -1);
       installHoldSeek(rightRail.querySelector(".cgpt-ra-forward"), 1);
       seekSlider?.addEventListener("pointerdown", () => {
@@ -22889,6 +24436,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         const delta = event.deltaY < 0 ? 0.05 : -0.05;
         const current = activeMedia ? activeMedia.volume : getSavedVolume();
         setVolume(clamp(current + delta, 0, 1));
+        showVolumeLevel();
       }, { passive: false });
       downloadButton?.addEventListener("click", downloadCurrentAudio);
       applyI18nLabels();
@@ -22930,18 +24478,58 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         return false;
       return !Array.from(document.querySelectorAll('dialog[open], [aria-modal="true"]')).some((el) => !el.closest('[id^="cgpt-ra"]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
     }
-    function getComposer() {
-      const editors = '#prompt-textarea, [data-testid="composer-text-input"], [data-composer-markdown][contenteditable="true"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]';
-      const isComposerEditor = (el) => !el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]') && el.getBoundingClientRect().height > 0;
+    function getLegacyDockComposer() {
       const candidates = document.querySelectorAll('[data-chatgpt-composer], [data-type="unified-composer"]');
-      const composer = Array.from(candidates).find((el) => isComposerEditor(el) && el.querySelector(editors));
-      const editor = composer?.querySelector(editors) || Array.from(document.querySelectorAll(editors)).find(isComposerEditor);
+      const composer = Array.from(candidates).find((el) => el.getBoundingClientRect().height > 0 && el.querySelector('[data-composer-markdown], #prompt-textarea, [data-testid="composer-text-input"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"]'));
+      const isComposerEditor = (el) => !el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block]') && el.getBoundingClientRect().height > 0;
+      const editor = Array.from(document.querySelectorAll('.ProseMirror[contenteditable="true"][aria-label="Ask ChatGPT"]')).find(isComposerEditor);
       if (editor) {
         for (let parent = editor.parentElement;parent && parent !== document.body; parent = parent.parentElement) {
           const style = getComputedStyle(parent), r = parent.getBoundingClientRect();
           if (r.width > 180 && (parent.classList.contains("cgpt-ra-composer-joined") || parseFloat(style.borderTopLeftRadius) >= 12) && style.backgroundColor !== "rgba(0, 0, 0, 0)")
             return parent;
         }
+      }
+      if (composer)
+        return composer;
+      const prompt = Array.from(document.querySelectorAll('#prompt-textarea, [data-testid="composer-text-input"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]')).find(isComposerEditor);
+      return prompt?.closest("form") || prompt?.parentElement || null;
+    }
+    function getComposer() {
+      if (playerLayout?.usesComposerDock)
+        return getLegacyDockComposer();
+      const editors = '#prompt-textarea, [data-testid="composer-text-input"], [data-composer-markdown][contenteditable="true"], .ProseMirror[contenteditable="true"], [aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]';
+      const isComposerEditor = (el) => {
+        if (el.closest('article, [data-message-author-role], [data-testid^="conversation-turn"], [data-writing-block], [aria-hidden="true"], [inert]'))
+          return false;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(el).visibility !== "visible")
+          return false;
+        for (let parent = el;parent; parent = parent.parentElement) {
+          const style = getComputedStyle(parent);
+          if (parent.hidden || style.display === "none" || style.opacity === "0" || style.contentVisibility === "hidden")
+            return false;
+        }
+        return true;
+      };
+      const candidates = document.querySelectorAll('[data-chatgpt-composer], [data-type="unified-composer"]');
+      const composer = Array.from(candidates).find((el) => isComposerEditor(el) && Array.from(el.querySelectorAll(editors)).some(isComposerEditor));
+      const rank = (el) => el.matches('#prompt-textarea, [data-testid="composer-text-input"]') ? 4 : el.matches("[data-composer-markdown]") ? 3 : el.matches('[aria-label="Ask ChatGPT"], textarea[placeholder*="Ask"]') ? 2 : 1;
+      const editor = Array.from((composer || document).querySelectorAll(editors)).filter(isComposerEditor).sort((a, b) => rank(b) - rank(a) || Number(b === document.activeElement) - Number(a === document.activeElement))[0];
+      if (editor) {
+        let painted = null;
+        for (let parent = editor.parentElement;parent && parent !== document.body; parent = parent.parentElement) {
+          const style = getComputedStyle(parent), r = parent.getBoundingClientRect();
+          if (r.width > 180 && parseFloat(style.borderTopLeftRadius) >= 12 && style.backgroundColor !== "rgba(0, 0, 0, 0)") {
+            painted ||= parent;
+            if (parent.querySelector('button, [role="button"]'))
+              return parent;
+          }
+          if (parent.matches('form, [data-chatgpt-composer], [data-type="unified-composer"]'))
+            break;
+        }
+        if (painted)
+          return painted;
       }
       if (composer)
         return composer;
@@ -23123,6 +24711,31 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       updateControls();
       broadcastLiveAudioState(true);
     }
+    let volumeFeedbackTimer;
+    function showVolumeLevel() {
+      if (!volumeWrap)
+        return;
+      clearTimeout(volumeFeedbackTimer);
+      const level = `${Math.round((activeMedia?.muted ? 0 : activeMedia?.volume ?? getSavedVolume()) * 100)}%`;
+      let feedback = volumeWrap.querySelector(".cgpt-ra-volume-feedback");
+      if (!feedback) {
+        feedback = document.createElement("span");
+        feedback.className = "cgpt-ra-volume-feedback";
+        feedback.setAttribute("role", "status");
+        feedback.setAttribute("aria-live", "polite");
+        volumeWrap.append(feedback);
+      }
+      feedback.textContent = level;
+      feedback.hidden = false;
+      const trigger = volumeWrap.getBoundingClientRect(), box = feedback.getBoundingClientRect(), view = window.visualViewport;
+      const left = (view?.offsetLeft || 0) + 8, top = (view?.offsetTop || 0) + 8;
+      feedback.style.left = Math.max(left, Math.min(left + (view?.width || innerWidth) - box.width - 16, trigger.x + (trigger.width - box.width) / 2)) + "px";
+      feedback.style.top = (trigger.top - box.height - 6 >= top ? trigger.top - box.height - 6 : Math.min(top + (view?.height || innerHeight) - box.height - 16, trigger.bottom + 6)) + "px";
+      volumeFeedbackTimer = setTimeout(() => {
+        if (feedback)
+          feedback.hidden = true;
+      }, 1500);
+    }
     function updateControls() {
       if (!leftRail || !rightRail)
         return;
@@ -23138,7 +24751,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         cache.currentTimeStr = formattedCur;
         currentLabel.textContent = formattedCur;
       }
-      const durationNum = Number.isFinite(playback.duration) ? playback.duration : info.seekable ? info.end : 0;
+      const durationNum = playback.duration;
       const formattedDur = durationNum > 0 ? formatTime(durationNum) : "--:--";
       if (durationLabel && cache.durationStr !== formattedDur) {
         cache.durationStr = formattedDur;
@@ -23188,6 +24801,10 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         if (volumeLabel)
           volumeLabel.textContent = `${Math.round((isMuted ? 0 : volume) * 100)}%`;
         const volumeButton = rightRail.querySelector(".cgpt-ra-volume-btn");
+        if (volumeButton) {
+          volumeButton.title = `${getI18n().content.tooltips.volume} · ${Math.round((isMuted ? 0 : volume) * 100)}%`;
+          volumeButton.setAttribute("aria-label", volumeButton.title);
+        }
         if (isMuted) {
           setIcon(volumeButton, "volume-x");
         } else if (volume < 0.5) {
@@ -23278,7 +24895,76 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       userForcedCollapsed = expanded;
       scheduleLayoutSync();
     }
+    function selectionId(response) {
+      return response.querySelector("[data-chatgpt-selection-message-id]")?.dataset.chatgptSelectionMessageId || response.dataset.messageId;
+    }
+    async function regenerateAudio() {
+      const id = responseLifecycle.messageId, path = location.pathname;
+      const findResponse = () => observeResponses().find((row) => row.id === id)?.element;
+      const target = findResponse();
+      if (!id || !target || path !== conversationPath || !pageAllowsPlayer()) {
+        showStatus(recoveryCopy().nativeHelp, true);
+        return;
+      }
+      if (target.matches("[data-chatgpt-assistant-response]")) {
+        const message = selectionId(target);
+        if (!message || !/\/c\/[^/]+\/?$/.test(path)) {
+          showStatus(recoveryCopy().nativeHelp, true);
+          return;
+        }
+        if (!window.confirm(nextCopy(settingsCache?.language).reloadAudio))
+          return;
+        try {
+          sessionStorage.setItem(retryKey, JSON.stringify({ path, turn: id, message, expires: Date.now() + 60000 }));
+        } catch {
+          showStatus(recoveryCopy().savedError, true);
+          return;
+        }
+        location.reload();
+        return;
+      }
+      const intent = ++retryIntent;
+      playback.dispose();
+      const generation = playback.sessionId;
+      activeMedia = null;
+      blobURLMap.clear();
+      blobURLBytes = 0;
+      streamingAudio.clearExcept();
+      updateControls();
+      broadcastLiveAudioState(true);
+      showStatus(recoveryCopy().pending);
+      const deadline = performance.now() + 2500;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (intent !== retryIntent || path !== location.pathname || generation !== playback.sessionId)
+          return;
+        const response = findResponse();
+        const read = response && readControl(response);
+        if (response && read && !read.disabled && read.getAttribute("aria-disabled") !== "true" && pageAllowsPlayer()) {
+          responseLifecycle.manual(response);
+          restartingReadControl = true;
+          try {
+            read.click();
+          } finally {
+            restartingReadControl = false;
+          }
+          window.setTimeout(() => {
+            if (intent === retryIntent && generation === playback.sessionId && path === location.pathname)
+              showStatus(recoveryCopy().nativeHelp, true);
+          }, 15000);
+          return;
+        }
+      } while (performance.now() < deadline);
+      showStatus(recoveryCopy().nativeHelp, true);
+    }
     function dispatchAction(command) {
+      if (command === "toggle-dictation" && standalone3) {
+        toggleDictation().then((result) => {
+          if (!result.ok)
+            showStatus(nextCopy(settingsCache?.language).dictationUnavailable, true);
+        });
+        return;
+      }
       const step = getSavedSettings().tapSeekSeconds || CONFIG.tapSeekSeconds;
       if (command === "toggle-collapse")
         return toggleCollapsed();
@@ -23304,8 +24990,17 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           });
         return;
       }
+      if (command === "stop-audio") {
+        retryIntent++;
+        playback.stop();
+        return;
+      }
       if (!activeMedia)
         return;
+      if (command === "regenerate-audio") {
+        regenerateAudio();
+        return;
+      }
       if (command === "play-pause")
         togglePlayback();
       if (command === "seek-back")
@@ -23372,11 +25067,13 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         themeObserver.observe(el, { attributes: true, attributeFilter: ["class", "data-theme", "data-chat-theme", "style"] });
     }
     function startObserver() {
+      syncResponses();
       const observer = new MutationObserver(() => {
         if (observerTimeout)
           return;
         observerTimeout = window.setTimeout(() => {
           observerTimeout = null;
+          syncResponses();
           bindThemeObservers();
           scheduleThemeSync();
           scheduleLayoutSync();
@@ -23386,20 +25083,47 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["open", "aria-modal", "aria-hidden"]
+        attributeFilter: ["open", "aria-modal", "aria-hidden", "disabled", "aria-disabled", "aria-label", "aria-pressed", "data-message-id", "data-is-streaming", "data-talvt-turn-state", "data-final-response", "data-turn-key"]
       });
-      window.addEventListener("popstate", scheduleLayoutSync);
+      const resetResponse = () => {
+        responseLifecycle.reset();
+        if (wordExperiment) {
+          wordPlayer?.cancel();
+          wordResponse = null;
+          wordIntent = null;
+        }
+        syncResponses();
+      };
+      window.addEventListener("popstate", () => {
+        if (location.pathname !== conversationPath && !responseLifecycle.adoptsConversation(location.pathname))
+          resetResponse();
+        else
+          syncResponses();
+        scheduleLayoutSync();
+      });
       window.addEventListener("hashchange", scheduleLayoutSync);
       for (const method of ["pushState", "replaceState"]) {
         const original = history[method];
         history[method] = function(...args) {
+          const previous = location.pathname;
           const result = original.apply(this, args);
+          if (previous !== location.pathname) {
+            retryIntent++;
+            if (responseLifecycle.adoptsConversation(location.pathname)) {
+              conversationPath = location.pathname;
+              syncResponses();
+            } else
+              resetResponse();
+          }
           scheduleLayoutSync();
           return result;
         };
       }
       bindThemeObservers();
-      window.addEventListener("focus", scheduleThemeSync);
+      window.addEventListener("focus", () => {
+        scheduleThemeSync();
+        syncResponses();
+      });
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
           bindThemeObservers();
@@ -23442,4 +25166,4 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
   })();
 })();
 
-(function addPlayerStyle(){const root=document.documentElement;if(!root){requestAnimationFrame(addPlayerStyle);return;}const style=document.createElement('style');style.id='cgpt-ra-userscript-style';style.textContent="/*\r\n * ChatGPT Audio Controls Styles\r\n * Extension-owned player styles. Native composer styling is never overridden.\r\n */\r\n\r\n#cgpt-ra-support-prompt,\r\n#cgpt-ra-left,\r\n#cgpt-ra-right,\r\n#cgpt-ra-floating-toggle {\r\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));\r\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));\r\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));\r\n    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));\r\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));\r\n    --cgpt-ra-text: var(--text-primary, #ffffff);\r\n    --cgpt-ra-muted: var(--text-tertiary, #afafaf);\r\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));\r\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\r\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\r\n}\r\n\r\nhtml.light #cgpt-ra-support-prompt,\r\n[data-theme='light'] #cgpt-ra-support-prompt,\r\nhtml.light #cgpt-ra-left,\r\nhtml.light #cgpt-ra-right,\r\nhtml.light #cgpt-ra-floating-toggle,\r\n[data-theme='light'] #cgpt-ra-left,\r\n[data-theme='light'] #cgpt-ra-right,\r\n[data-theme='light'] #cgpt-ra-floating-toggle {\r\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));\r\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));\r\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));\r\n    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));\r\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));\r\n    --cgpt-ra-text: var(--text-primary, #0d0d0d);\r\n    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);\r\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));\r\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\r\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\r\n}\r\n\r\n/*\r\n * ChatGPT defines these theme variables on the [data-chat-theme] subtree.\r\n * Reuse them only on our own elements; no rule here targets native ChatGPT\r\n * controls or writes variables on :root/body.\r\n */\r\n[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);\r\n    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);\r\n    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);\r\n    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);\r\n    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);\r\n    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);\r\n    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\r\n    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);\r\n    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);\r\n}\r\n\r\n#cgpt-ra-left,\r\n#cgpt-ra-right {\r\n    box-sizing: border-box;\r\n    position: fixed;\r\n    z-index: 9999;\r\n    border: 1px solid var(--cgpt-ra-border);\r\n    background: var(--cgpt-ra-bg);\r\n    color: var(--cgpt-ra-text);\r\n    /* Fixed popovers must use the viewport, not a filter-created containing block. */\r\n    backdrop-filter: none;\r\n    -webkit-backdrop-filter: none;\r\n    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);\r\n    opacity: 1 !important;\r\n    transition: opacity .18s ease, visibility .18s ease;\r\n}\r\n\r\n/*\r\n * Fused left player layout (Height 48px, Radius 24px)\r\n */\r\n#cgpt-ra-left {\r\n    min-width: 240px;\r\n    max-width: 430px;\r\n    height: 48px;\r\n    display: block;\r\n    padding: 0 14px;\r\n    border-radius: 24px;\r\n    overflow: visible;\r\n}\r\n\r\n/* Transport controls live in the right rail beside speed/volume controls. */\r\n.cgpt-ra-transport-row {\r\n    position: static;\r\n    z-index: auto;\r\n    height: 36px;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    gap: 2px;\r\n    padding: 0;\r\n    margin: 0;\r\n    border: 0;\r\n    border-radius: 0;\r\n    background: transparent;\r\n    box-shadow: none;\r\n}\r\n\r\n.cgpt-ra-transport-row > * {\r\n    position: relative;\r\n    z-index: 1;\r\n}\r\n\r\n/* Buttons in transport row: 36px size, play button 40px primary */\r\n.cgpt-ra-transport-row .cgpt-ra-icon-btn {\r\n    width: 36px;\r\n    height: 36px;\r\n    flex: 0 0 36px;\r\n    border-radius: 50%;\r\n}\r\n\r\n.cgpt-ra-play {\r\n    width: 44px !important;\r\n    height: 44px !important;\r\n    flex: 0 0 44px !important;\r\n    border-radius: 50% !important;\r\n    background-color: var(--cgpt-ra-accent) !important;\r\n    color: var(--cgpt-ra-accent-text) !important;\r\n    box-shadow: none !important;\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n}\r\n\r\n.cgpt-ra-play:hover {\r\n    filter: brightness(1.08);\r\n}\r\n\r\n.cgpt-ra-play svg {\r\n    stroke: currentColor;\r\n    fill: currentColor;\r\n}\r\n\r\n.cgpt-ra-seek10 {\r\n    position: relative;\r\n}\r\n\r\n.cgpt-ra-seek10 .cgpt-ra-lucide {\r\n    width: 22px;\r\n    height: 22px;\r\n}\r\n\r\n.cgpt-ra-seek10 .cgpt-ra-ten {\r\n    position: absolute;\r\n    inset: 0;\r\n    display: grid;\r\n    place-items: center;\r\n    padding-top: 2px;\r\n    font-size: 9px;\r\n    font-weight: 700;\r\n    font-family: system-ui, sans-serif;\r\n    pointer-events: none;\r\n}\r\n\r\n.cgpt-ra-progress-row {\r\n    height: 46px;\r\n    display: grid;\r\n    grid-template-columns: 70px minmax(0, 1fr);\r\n    align-items: center;\r\n    gap: 10px;\r\n    padding: 0;\r\n    margin: 0;\r\n    border: 0;\r\n}\r\n\r\n/* Right rail (Height 48px, Radius 24px) */\r\n#cgpt-ra-right {\r\n    width: max-content;\r\n    min-width: 0;\r\n    height: 48px;\r\n    display: inline-flex;\r\n    align-items: center;\r\n    gap: 4px;\r\n    padding: 5px 8px;\r\n    border-radius: 24px;\r\n    white-space: nowrap;\r\n}\r\n\r\n/* Right rail ordering */\r\n.cgpt-ra-speed-wrap { order: 1; }\r\n.cgpt-ra-volume-wrap { order: 2; }\r\n.cgpt-ra-download { order: 3; margin-left: 2px; }\r\n.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }\r\n.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }\r\n\r\n/* Floating Mini Toggle Button (shown when collapsed / idle) */\r\n#cgpt-ra-floating-toggle {\r\n    box-sizing: border-box;\r\n    position: fixed;\r\n    z-index: 9999;\r\n    width: 42px;\r\n    height: 42px;\r\n    border-radius: 50%;\r\n    border: 1px solid var(--cgpt-ra-border);\r\n    background: var(--cgpt-ra-bg);\r\n    color: var(--cgpt-ra-text);\r\n    backdrop-filter: blur(16px);\r\n    -webkit-backdrop-filter: blur(16px);\r\n    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    cursor: pointer;\r\n    padding: 0;\r\n    transition: transform .15s ease, background .15s ease, opacity .15s ease;\r\n}\r\n\r\n#cgpt-ra-floating-toggle:hover {\r\n    transform: scale(1.08);\r\n    border-color: var(--cgpt-ra-accent);\r\n}\r\n\r\n#cgpt-ra-floating-toggle img,\r\n#cgpt-ra-floating-toggle svg {\r\n    width: 24px;\r\n    height: 24px;\r\n    display: block;\r\n}\r\n\r\n#cgpt-ra-floating-toggle.cgpt-ra-hidden {\r\n    display: none !important;\r\n}\r\n\r\n#cgpt-ra-left.cgpt-ra-collapsed,\r\n#cgpt-ra-right.cgpt-ra-collapsed {\r\n    opacity: 0 !important;\r\n    visibility: hidden;\r\n    pointer-events: none !important;\r\n    /* Do not create a containing block for viewport-positioned popovers. */\r\n}\r\n\r\n/* Disabled controls */\r\n#cgpt-ra-left.cgpt-ra-compact {\r\n    min-width: 0;\r\n    box-sizing: border-box;\r\n    border-radius: 24px;\r\n}\r\n#cgpt-ra-right.cgpt-ra-compact {\r\n    min-width: 0;\r\n    box-sizing: border-box;\r\n    height: auto;\r\n    min-height: 48px;\r\n    flex-wrap: wrap;\r\n    justify-content: center;\r\n    border-radius: 24px;\r\n    padding: 5px;\r\n}\r\n#cgpt-ra-status {\r\n    position: fixed;\r\n    z-index: 10001;\r\n    bottom: 16px;\r\n    left: 50%;\r\n    transform: translateX(-50%);\r\n    max-width: min(540px, calc(100vw - 32px));\r\n    padding: 12px 16px;\r\n    border-radius: 10px;\r\n    background: #202938;\r\n    color: #fff;\r\n    box-shadow: 0 2px 12px #0004;\r\n    font: 14px/1.5 system-ui, sans-serif;\r\n}\r\n#cgpt-ra-status[hidden] { display: none; }\r\n\r\n#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,\r\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,\r\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,\r\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {\r\n    pointer-events: none !important;\r\n}\r\n\r\n.cgpt-ra-icon-btn {\r\n    position: relative;\r\n    width: 36px;\r\n    height: 36px;\r\n    flex: 0 0 36px;\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    border: 0;\r\n    border-radius: 50%;\r\n    background: transparent;\r\n    color: inherit;\r\n    cursor: pointer;\r\n    padding: 0;\r\n    font-size: 17px;\r\n    transition: background .12s ease, opacity .12s ease;\r\n}\r\n\r\n.cgpt-ra-icon-btn:hover {\r\n    background: var(--cgpt-ra-bg-surface-hover);\r\n}\r\n\r\n.cgpt-ra-icon-btn:disabled {\r\n    opacity: 0.38;\r\n    cursor: default;\r\n    background: transparent;\r\n}\r\n\r\n.cgpt-ra-lucide {\r\n    display: block;\r\n    width: 19px;\r\n    height: 19px;\r\n    flex: 0 0 19px;\r\n    overflow: visible;\r\n    pointer-events: none;\r\n}\r\n\r\n.cgpt-ra-icon-btn svg {\r\n    stroke: currentColor;\r\n}\r\n\r\n.cgpt-ra-time {\r\n    min-width: 0;\r\n    color: var(--cgpt-ra-muted);\r\n    font-size: 10.5px;\r\n    line-height: 1;\r\n    font-variant-numeric: tabular-nums;\r\n    white-space: nowrap;\r\n    text-align: left;\r\n}\r\n\r\n.cgpt-ra-seek-wrap {\r\n    min-width: 0;\r\n    display: flex;\r\n    align-items: center;\r\n    padding: 0;\r\n}\r\n\r\n/*\r\n * Sleek seeker range track:\r\n * - 2px visual track normally\r\n * - 4px track on hover / focus\r\n */\r\n.cgpt-ra-range {\r\n    -webkit-appearance: none;\r\n    appearance: none;\r\n    width: 100%;\r\n    height: 18px;\r\n    margin: 0;\r\n    padding: 0;\r\n    border: 0;\r\n    outline: 0;\r\n    cursor: pointer;\r\n    color: var(--cgpt-ra-text);\r\n    background: transparent;\r\n}\r\n\r\n.cgpt-ra-range::-webkit-slider-runnable-track {\r\n    height: 2px;\r\n    border: 0;\r\n    border-radius: 999px;\r\n    background: var(--cgpt-ra-border);\r\n    transition: height .12s ease, background .12s ease;\r\n}\r\n\r\n.cgpt-ra-range:hover::-webkit-slider-runnable-track,\r\n.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {\r\n    height: 4px;\r\n    background: var(--cgpt-ra-accent);\r\n}\r\n\r\n.cgpt-ra-range::-webkit-slider-thumb {\r\n    -webkit-appearance: none;\r\n    appearance: none;\r\n    width: 10px;\r\n    height: 10px;\r\n    margin-top: -4px;\r\n    border: 0;\r\n    border-radius: 50%;\r\n    background: var(--cgpt-ra-text);\r\n    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);\r\n    transition: width .12s ease, height .12s ease, margin-top .12s ease;\r\n}\r\n\r\n.cgpt-ra-range:hover::-webkit-slider-thumb,\r\n.cgpt-ra-range:focus-visible::-webkit-slider-thumb {\r\n    width: 11px;\r\n    height: 11px;\r\n    margin-top: -3.5px;\r\n    background: var(--cgpt-ra-accent);\r\n}\r\n\r\n.cgpt-ra-range::-moz-range-track {\r\n    height: 2px;\r\n    border: 0;\r\n    border-radius: 999px;\r\n    background: var(--cgpt-ra-border);\r\n    transition: height .12s ease, background .12s ease;\r\n}\r\n\r\n.cgpt-ra-range:hover::-moz-range-track,\r\n.cgpt-ra-range:focus-visible::-moz-range-track {\r\n    height: 4px;\r\n    background: var(--cgpt-ra-accent);\r\n}\r\n\r\n.cgpt-ra-range::-moz-range-progress {\r\n    height: 2px;\r\n    border: 0;\r\n    border-radius: 999px;\r\n    background: var(--cgpt-ra-accent);\r\n}\r\n\r\n.cgpt-ra-range::-moz-range-thumb {\r\n    width: 10px;\r\n    height: 10px;\r\n    border: 0;\r\n    border-radius: 50%;\r\n    background: var(--cgpt-ra-text);\r\n}\r\n\r\n.cgpt-ra-range:disabled {\r\n    opacity: .35;\r\n    cursor: default;\r\n}\r\n\r\n.cgpt-ra-speed-wrap,\r\n.cgpt-ra-volume-wrap,\r\n.cgpt-ra-help-wrap {\r\n    position: relative;\r\n}\r\n\r\n.cgpt-ra-speed-btn {\r\n    width: auto;\r\n    min-width: 48px;\r\n    height: 36px;\r\n    padding: 0 10px;\r\n    border-radius: 18px;\r\n    font-size: 12.5px;\r\n    font-weight: 600;\r\n    font-family: system-ui, sans-serif;\r\n}\r\n\r\n.cgpt-ra-popover {\r\n    position: absolute;\r\n    right: 0;\r\n    bottom: calc(100% + 9px);\r\n    display: none;\r\n    border: 1px solid var(--cgpt-ra-border);\r\n    border-radius: 12px;\r\n    background: var(--cgpt-ra-bg-surface);\r\n    color: var(--cgpt-ra-text);\r\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\r\n    overflow: hidden;\r\n    z-index: 10002;\r\n}\r\n\r\n.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,\r\n.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {\r\n    display: block;\r\n}\r\n\r\n.cgpt-ra-speed-menu {\r\n    min-width: 90px;\r\n    padding: 5px;\r\n}\r\n\r\n.cgpt-ra-speed-option {\r\n    width: 100%;\r\n    height: 30px;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    border: 0;\r\n    border-radius: 7px;\r\n    background: transparent;\r\n    color: inherit;\r\n    cursor: pointer;\r\n    font-size: 12px;\r\n}\r\n\r\n.cgpt-ra-speed-option:hover,\r\n.cgpt-ra-speed-option.cgpt-selected {\r\n    background: var(--cgpt-ra-bg-surface-hover);\r\n}\r\n\r\n/* Vertical Volume Popover */\r\n.cgpt-ra-volume-popover {\r\n    position: absolute;\r\n    left: 50%;\r\n    bottom: calc(100% + 6px);\r\n    transform: translateX(-50%);\r\n    width: 44px;\r\n    height: 165px;\r\n    display: flex;\r\n    opacity: 0;\r\n    visibility: hidden;\r\n    pointer-events: none;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    justify-content: flex-start;\r\n    gap: 0;\r\n    padding: 6px 5px 6px;\r\n    border: 1px solid var(--cgpt-ra-border);\r\n    border-radius: 22px;\r\n    background: var(--cgpt-ra-bg-surface);\r\n    color: var(--cgpt-ra-text);\r\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\r\n    transition: opacity .12s ease, visibility .12s ease;\r\n    z-index: 10002;\r\n}\r\n\r\n.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {\r\n    opacity: 1;\r\n    visibility: visible;\r\n    pointer-events: auto;\r\n}\r\n\r\n.cgpt-ra-volume-popover input[type=\"range\"] {\r\n    position: absolute;\r\n    top: 56px;\r\n    left: 50%;\r\n    width: 96px;\r\n    height: 18px;\r\n    margin: 0;\r\n    transform: translate(-50%, -50%) rotate(-90deg);\r\n    cursor: pointer;\r\n}\r\n\r\n.cgpt-ra-volume-value {\r\n    position: absolute;\r\n    left: 4px;\r\n    right: 4px;\r\n    bottom: 6px;\r\n    height: 24px;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    border-top: 1px solid var(--cgpt-ra-border);\r\n    font-size: 9.5px;\r\n    font-weight: 600;\r\n    font-family: system-ui, sans-serif;\r\n    line-height: 1;\r\n    color: inherit;\r\n    opacity: .80;\r\n    text-align: center;\r\n}\r\n\r\n.cgpt-ra-help {\r\n    width: 300px;\r\n    padding: 12px 14px;\r\n    font-family: system-ui, sans-serif;\r\n}\r\n\r\n.cgpt-ra-help-title {\r\n    margin-bottom: 8px;\r\n    font-size: 12px;\r\n    font-weight: 700;\r\n}\r\n\r\n.cgpt-ra-shortcut-row {\r\n    display: flex;\r\n    justify-content: space-between;\r\n    gap: 20px;\r\n    padding: 4px 0;\r\n    font-size: 11px;\r\n}\r\n\r\n.cgpt-ra-shortcut-key {\r\n    color: inherit;\r\n    opacity: .65;\r\n    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\r\n    white-space: nowrap;\r\n}\r\n\r\n.cgpt-ra-download-busy svg {\r\n    animation: cgpt-ra-spin .8s linear infinite;\r\n}\r\n\r\n@keyframes cgpt-ra-spin {\r\n    to { transform: rotate(360deg); }\r\n}\r\n/* Keep Pause available while a retained source is loading. */\r\n.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }\r\n\r\n\r\n/* Geometry and previews share 48px capsules and 44px interaction targets. */\r\n#cgpt-ra-left, #cgpt-ra-right {\r\n  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;\r\n  display: flex; gap: 0; align-items: center; box-sizing: border-box;\r\n  backdrop-filter: none; -webkit-backdrop-filter: none;\r\n  box-shadow: 0 1px 5px #0000000d; transition: none;\r\n  font-family: inherit;\r\n}\r\n#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }\r\n#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }\r\n#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }\r\n#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }\r\n#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }\r\n#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {\r\n  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;\r\n  padding: 10px; box-sizing: border-box; margin: 0;\r\n}\r\n#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }\r\n#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }\r\n.cgpt-ra-extras { display: contents; }\r\n#cgpt-ra-right .cgpt-ra-more { display: none; }\r\n#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }\r\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }\r\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }\r\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }\r\n#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }\r\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }\r\n#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }\r\n.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }\r\n.cgpt-ra-grip svg { width: 16px; height: 16px; }\r\n.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }\r\n.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }\r\n#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }\r\n#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }\r\n#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }\r\n#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }\r\n#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }\r\n#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }\r\n#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }\r\n#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }\r\n#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }\r\n.cgpt-ra-volume-popover input[type=\"range\"] { height: 44px; }\r\n#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }\r\n#cgpt-ra-dock[hidden] { display: none; }\r\n#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }\r\n.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }\r\n.cgpt-ra-dock-join[hidden] { display: none; }\r\n.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }\r\n.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }\r\n.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }\r\n.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }\r\n.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }\r\n.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\r\n#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }\r\n#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }\r\n#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }\r\n#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }\r\n#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }\r\n.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }\r\n.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\r\n#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }\r\n#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }\r\n#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }\r\n#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }\r\n#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }\r\n#cgpt-ra-settings-dialog::backdrop { background: #0007; }\r\n\r\n@media (prefers-reduced-motion: reduce) {\r\n  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }\r\n}\r\n\r\n/* One owned stacking context keeps native ChatGPT menus above the player. */\r\n#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }\r\n#cgpt-ra-layer[hidden] { display: none !important; }\r\n#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }\r\n#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }\r\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }\r\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }\r\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }\r\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }\r\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }\r\n#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }\r\n#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }\r\n#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }\r\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\r\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\r\n.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }\r\n#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }\r\n#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }\r\n#cgpt-ra-ready-toast button:hover { background: #16804a12; }\r\n#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }\r\n#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }\r\n#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }\r\n.cgpt-ra-toast-success { display: flex; }\r\nhtml.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }\r\n\r\n#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }\r\n\r\n/* Optional, non-modal support requests. No page or composer styles are changed. */\r\n#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }\r\n#cgpt-ra-support-prompt * { box-sizing:border-box; }\r\n#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }\r\n#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }\r\n#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }\r\n#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }\r\n#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }\r\n#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\r\n#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }\r\n#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }\r\n#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }\r\n#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }\r\n.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }\r\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }\r\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\r\n#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}\r\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}\r\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}\r\n#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}\r\n#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}\r\n.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}\r\n@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}\r\n@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}\r\n.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}\r\n#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}\r\n\r\n.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}\r\n";const mount=()=>{if(!style.isConnected)root.append(style);};mount();new MutationObserver(mount).observe(root,{childList:true,subtree:true});})();
+(function addPlayerStyle(){const root=document.documentElement;if(!root){requestAnimationFrame(addPlayerStyle);return;}const style=document.createElement('style');style.id='cgpt-ra-userscript-style';style.textContent="/*\n * ChatGPT Audio Controls Styles\n * Extension-owned player styles. Native composer styling is never overridden.\n */\n\n#cgpt-ra-support-prompt,\n#cgpt-ra-dock.cgpt-ra-free-surface,\n#cgpt-ra-left,\n#cgpt-ra-right,\n#cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));\n    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));\n    --cgpt-ra-text: var(--text-primary, #ffffff);\n    --cgpt-ra-muted: var(--text-tertiary, #afafaf);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\nhtml.light #cgpt-ra-support-prompt,\n[data-theme='light'] #cgpt-ra-support-prompt,\nhtml.light #cgpt-ra-dock.cgpt-ra-free-surface,\n[data-theme='light'] #cgpt-ra-dock.cgpt-ra-free-surface,\nhtml.light #cgpt-ra-left,\nhtml.light #cgpt-ra-right,\nhtml.light #cgpt-ra-floating-toggle,\n[data-theme='light'] #cgpt-ra-left,\n[data-theme='light'] #cgpt-ra-right,\n[data-theme='light'] #cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));\n    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));\n    --cgpt-ra-text: var(--text-primary, #0d0d0d);\n    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\n/*\n * ChatGPT defines these theme variables on the [data-chat-theme] subtree.\n * Reuse them only on our own elements; no rule here targets native ChatGPT\n * controls or writes variables on :root/body.\n */\n[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);\n    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);\n    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);\n    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);\n    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);\n    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);\n    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);\n    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);\n}\n\n#cgpt-ra-left,\n#cgpt-ra-right {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    /* Fixed popovers must use the viewport, not a filter-created containing block. */\n    backdrop-filter: none;\n    -webkit-backdrop-filter: none;\n    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);\n    opacity: 1 !important;\n    transition: opacity .18s ease, visibility .18s ease;\n}\n\n/*\n * Fused left player layout (Height 48px, Radius 24px)\n */\n#cgpt-ra-left {\n    min-width: 240px;\n    max-width: 430px;\n    height: 48px;\n    display: block;\n    padding: 0 14px;\n    border-radius: 24px;\n    overflow: visible;\n}\n\n/* Transport controls live in the right rail beside speed/volume controls. */\n.cgpt-ra-transport-row {\n    position: static;\n    z-index: auto;\n    height: 36px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    gap: 2px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n    border-radius: 0;\n    background: transparent;\n    box-shadow: none;\n}\n\n.cgpt-ra-transport-row > * {\n    position: relative;\n    z-index: 1;\n}\n\n/* Buttons in transport row: 36px size, play button 40px primary */\n.cgpt-ra-transport-row .cgpt-ra-icon-btn {\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    border-radius: 50%;\n}\n\n.cgpt-ra-play {\n    width: 44px !important;\n    height: 44px !important;\n    flex: 0 0 44px !important;\n    border-radius: 50% !important;\n    background-color: var(--cgpt-ra-accent) !important;\n    color: var(--cgpt-ra-accent-text) !important;\n    box-shadow: none !important;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.cgpt-ra-play:hover {\n    filter: brightness(1.08);\n}\n\n.cgpt-ra-play svg {\n    stroke: currentColor;\n    fill: currentColor;\n}\n\n.cgpt-ra-seek10 {\n    position: relative;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-lucide {\n    width: 22px;\n    height: 22px;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-ten {\n    position: absolute;\n    inset: 0;\n    display: grid;\n    place-items: center;\n    padding-top: 2px;\n    font-size: 9px;\n    font-weight: 700;\n    font-family: system-ui, sans-serif;\n    pointer-events: none;\n}\n\n.cgpt-ra-progress-row {\n    height: 46px;\n    display: grid;\n    grid-template-columns: 70px minmax(0, 1fr);\n    align-items: center;\n    gap: 10px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n}\n\n/* Right rail (Height 48px, Radius 24px) */\n#cgpt-ra-right {\n    width: max-content;\n    min-width: 0;\n    height: 48px;\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    padding: 5px 8px;\n    border-radius: 24px;\n    white-space: nowrap;\n}\n\n/* Right rail ordering */\n.cgpt-ra-speed-wrap { order: 1; }\n.cgpt-ra-volume-wrap { order: 2; }\n.cgpt-ra-download { order: 3; margin-left: 2px; }\n.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }\n.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }\n\n/* Floating Mini Toggle Button (shown when collapsed / idle) */\n#cgpt-ra-floating-toggle {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    width: 42px;\n    height: 42px;\n    border-radius: 50%;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    backdrop-filter: blur(16px);\n    -webkit-backdrop-filter: blur(16px);\n    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    cursor: pointer;\n    padding: 0;\n    transition: transform .15s ease, background .15s ease, opacity .15s ease;\n}\n\n#cgpt-ra-floating-toggle:hover {\n    transform: scale(1.08);\n    border-color: var(--cgpt-ra-accent);\n}\n\n#cgpt-ra-floating-toggle img,\n#cgpt-ra-floating-toggle svg {\n    width: 24px;\n    height: 24px;\n    display: block;\n}\n\n#cgpt-ra-floating-toggle.cgpt-ra-hidden {\n    display: none !important;\n}\n\n#cgpt-ra-left.cgpt-ra-collapsed,\n#cgpt-ra-right.cgpt-ra-collapsed {\n    opacity: 0 !important;\n    visibility: hidden;\n    pointer-events: none !important;\n    /* Do not create a containing block for viewport-positioned popovers. */\n}\n\n/* Disabled controls */\n#cgpt-ra-left.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    border-radius: 24px;\n}\n#cgpt-ra-right.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    height: auto;\n    min-height: 48px;\n    flex-wrap: wrap;\n    justify-content: center;\n    border-radius: 24px;\n    padding: 5px;\n}\n#cgpt-ra-status {\n    position: fixed;\n    z-index: 10001;\n    bottom: 16px;\n    left: 50%;\n    transform: translateX(-50%);\n    max-width: min(540px, calc(100vw - 32px));\n    padding: 12px 16px;\n    border-radius: 10px;\n    background: #202938;\n    color: #fff;\n    box-shadow: 0 2px 12px #0004;\n    font: 14px/1.5 system-ui, sans-serif;\n}\n#cgpt-ra-status[hidden] { display: none; }\n\n#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {\n    pointer-events: none !important;\n}\n\n.cgpt-ra-icon-btn {\n    position: relative;\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 50%;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    padding: 0;\n    font-size: 17px;\n    transition: background .12s ease, opacity .12s ease;\n}\n\n.cgpt-ra-icon-btn:hover {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n.cgpt-ra-icon-btn:disabled {\n    opacity: 0.38;\n    cursor: default;\n    background: transparent;\n}\n\n.cgpt-ra-lucide {\n    display: block;\n    width: 19px;\n    height: 19px;\n    flex: 0 0 19px;\n    overflow: visible;\n    pointer-events: none;\n}\n\n.cgpt-ra-icon-btn svg {\n    stroke: currentColor;\n}\n\n.cgpt-ra-time {\n    min-width: 0;\n    color: var(--cgpt-ra-muted);\n    font-size: 10.5px;\n    line-height: 1;\n    font-variant-numeric: tabular-nums;\n    white-space: nowrap;\n    text-align: left;\n}\n\n.cgpt-ra-seek-wrap {\n    min-width: 0;\n    display: flex;\n    align-items: center;\n    padding: 0;\n}\n\n/*\n * Sleek seeker range track:\n * - 2px visual track normally\n * - 4px track on hover / focus\n */\n.cgpt-ra-range {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 100%;\n    height: 18px;\n    margin: 0;\n    padding: 0;\n    border: 0;\n    outline: 0;\n    cursor: pointer;\n    color: var(--cgpt-ra-text);\n    background: transparent;\n}\n\n.cgpt-ra-range::-webkit-slider-runnable-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-runnable-track,\n.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-webkit-slider-thumb {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 10px;\n    height: 10px;\n    margin-top: -4px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);\n    transition: width .12s ease, height .12s ease, margin-top .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-thumb,\n.cgpt-ra-range:focus-visible::-webkit-slider-thumb {\n    width: 11px;\n    height: 11px;\n    margin-top: -3.5px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-moz-range-track,\n.cgpt-ra-range:focus-visible::-moz-range-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-progress {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-thumb {\n    width: 10px;\n    height: 10px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n}\n\n.cgpt-ra-range:disabled {\n    opacity: .35;\n    cursor: default;\n}\n\n.cgpt-ra-speed-wrap,\n.cgpt-ra-volume-wrap,\n.cgpt-ra-help-wrap {\n    position: relative;\n}\n\n.cgpt-ra-speed-btn {\n    width: auto;\n    min-width: 48px;\n    height: 36px;\n    padding: 0 10px;\n    border-radius: 18px;\n    font-size: 12.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n}\n\n.cgpt-ra-popover {\n    position: absolute;\n    right: 0;\n    bottom: calc(100% + 9px);\n    display: none;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 12px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    overflow: hidden;\n    z-index: 10002;\n}\n\n.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,\n.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {\n    display: block;\n}\n\n.cgpt-ra-speed-menu {\n    min-width: 90px;\n    padding: 5px;\n}\n\n.cgpt-ra-speed-option {\n    width: 100%;\n    height: 30px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 7px;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    font-size: 12px;\n}\n\n.cgpt-ra-speed-option:hover,\n.cgpt-ra-speed-option.cgpt-selected {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n/* Vertical Volume Popover */\n.cgpt-ra-volume-popover {\n    position: absolute;\n    left: 50%;\n    bottom: calc(100% + 6px);\n    transform: translateX(-50%);\n    width: 44px;\n    height: 165px;\n    display: flex;\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    flex-direction: column;\n    align-items: center;\n    justify-content: flex-start;\n    gap: 0;\n    padding: 6px 5px 6px;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 22px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    transition: opacity .12s ease, visibility .12s ease;\n    z-index: 10002;\n}\n\n.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {\n    opacity: 1;\n    visibility: visible;\n    pointer-events: auto;\n}\n\n.cgpt-ra-volume-popover input[type=\"range\"] {\n    position: absolute;\n    top: 56px;\n    left: 50%;\n    width: 96px;\n    height: 18px;\n    margin: 0;\n    transform: translate(-50%, -50%) rotate(-90deg);\n    cursor: pointer;\n}\n\n.cgpt-ra-volume-value {\n    position: absolute;\n    left: 4px;\n    right: 4px;\n    bottom: 6px;\n    height: 24px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-top: 1px solid var(--cgpt-ra-border);\n    font-size: 9.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n    line-height: 1;\n    color: inherit;\n    opacity: .80;\n    text-align: center;\n}\n\n.cgpt-ra-help {\n    width: 300px;\n    padding: 12px 14px;\n    font-family: system-ui, sans-serif;\n}\n\n/* Compact help: wrap translated labels without a horizontal scroll area. */\n#cgpt-ra-right .cgpt-ra-help { width: 360px; padding: 8px 14px; white-space: normal; overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-help .cgpt-ra-shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, auto); gap: 10px; padding: 2px 0; font-size: 12px; line-height: 1.4; }\n.cgpt-ra-help .cgpt-ra-shortcut-row > span { min-width: 0; overflow-wrap: anywhere; }\n.cgpt-ra-help .cgpt-ra-shortcut-key { white-space: normal; text-align: end; max-width: 150px; }\n.cgpt-ra-help p { font-size: 11px; line-height: 1.4; margin: 6px 0; }\n.cgpt-ra-help-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--cgpt-ra-border); }\n#cgpt-ra-right .cgpt-ra-help-links button { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 4px 0; color: var(--cgpt-ra-accent); font: inherit; font-size: 12px; line-height: 1.4; white-space: normal; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }\n.cgpt-ra-volume-feedback { position: absolute; bottom: 100%; inset-inline-start: 50%; transform: translateX(-50%); padding: 4px 7px; border: 1px solid var(--cgpt-ra-border); border-radius: 8px; background: var(--cgpt-ra-bg); color: var(--cgpt-ra-text); font-size: 12px; line-height: 1.4; pointer-events: none; direction: ltr; white-space: nowrap; }\n.cgpt-ra-volume-feedback[hidden] { display: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle { background: transparent; border-color: transparent; box-shadow: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle:is(:hover, :focus-visible) { background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-dock.cgpt-ra-free-surface { border-bottom: 1px solid var(--cgpt-ra-border); }\n\n.cgpt-ra-help-title {\n    margin-bottom: 8px;\n    font-size: 12px;\n    font-weight: 700;\n}\n\n.cgpt-ra-shortcut-row {\n    display: flex;\n    justify-content: space-between;\n    gap: 20px;\n    padding: 4px 0;\n    font-size: 11px;\n}\n\n.cgpt-ra-shortcut-key {\n    color: inherit;\n    opacity: .65;\n    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n    white-space: nowrap;\n}\n\n.cgpt-ra-download-busy svg {\n    animation: cgpt-ra-spin .8s linear infinite;\n}\n\n@keyframes cgpt-ra-spin {\n    to { transform: rotate(360deg); }\n}\n/* Keep Pause available while a retained source is loading. */\n.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }\n\n\n/* Geometry and previews share 48px capsules and 44px interaction targets. */\n#cgpt-ra-left, #cgpt-ra-right {\n  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;\n  display: flex; gap: 0; align-items: center; box-sizing: border-box;\n  backdrop-filter: none; -webkit-backdrop-filter: none;\n  box-shadow: 0 1px 5px #0000000d; transition: none;\n  font-family: inherit;\n}\n#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }\n#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }\n#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }\n#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }\n#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }\n#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {\n  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;\n  padding: 10px; box-sizing: border-box; margin: 0;\n}\n#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }\n#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }\n.cgpt-ra-extras { display: contents; }\n#cgpt-ra-right .cgpt-ra-more { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }\n/* On very narrow composers, the seek grip still swaps both pills. */\n#cgpt-ra-right.cgpt-ra-tight-controls > .cgpt-ra-grip { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }\n#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }\n#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }\n.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }\n.cgpt-ra-grip svg { width: 16px; height: 16px; }\n.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }\n.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }\n#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }\n#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }\n#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }\n#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }\n#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }\n#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }\n#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }\n.cgpt-ra-volume-popover input[type=\"range\"] { height: 44px; }\n#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }\n#cgpt-ra-dock[hidden] { display: none; }\n#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }\n.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }\n.cgpt-ra-dock-join[hidden] { display: none; }\n.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }\n.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }\n.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }\n.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }\n#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }\n#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }\n#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }\n#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }\n.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }\n.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }\n#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }\n#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }\n#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }\n#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }\n#cgpt-ra-settings-dialog::backdrop { background: #0007; }\n\n@media (prefers-reduced-motion: reduce) {\n  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }\n}\n\n/* One owned stacking context keeps native ChatGPT menus above the player. */\n#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }\n#cgpt-ra-layer[hidden] { display: none !important; }\n#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }\n#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }\n#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }\n#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }\n#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }\n#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }\n#cgpt-ra-ready-toast button:hover { background: #16804a12; }\n#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }\n#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }\n#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }\n.cgpt-ra-toast-success { display: flex; }\nhtml.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }\n\n#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }\n\n/* Optional, non-modal support requests. No page or composer styles are changed. */\n#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }\n#cgpt-ra-support-prompt * { box-sizing:border-box; }\n#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }\n#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }\n#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }\n#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }\n#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }\n#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }\n#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }\n#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }\n.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}\n#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}\n#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}\n.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}\n@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}\n@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}\n.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}\n#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}\n\n.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}\n\n/* Keep these overrides after the shared popover rules. */\n#cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }\n";const mount=()=>{if(!style.isConnected)root.append(style);};mount();new MutationObserver(mount).observe(root,{childList:true,subtree:true});})();

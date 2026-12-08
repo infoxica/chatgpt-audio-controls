@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "ஒலியை நிறுத்து"
+  },
+  "command_regenerate_audio": {
+    "message": "இந்தப் பதிலுக்கான ஒலியை மீண்டும் உருவாக்கு"
+  },
+  "command_toggle_dictation": {
+    "message": "குரல் தட்டச்சைத் தொடங்கு / முடி"
+  },
   "command_play_pause": {
     "message": "இயக்கு / இடைநிறுத்து"
   },

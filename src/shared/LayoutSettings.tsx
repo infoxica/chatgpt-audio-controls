@@ -4,6 +4,13 @@ import { PRESETS, defaultLayout, LayoutPreferences, LayoutProfile, readLayout, w
 import { featureCopy } from './i18n/features';
 import { getReleaseCopy } from './i18n/release-copy';
 import { ExtensionSettings } from './types';
+import { nextCopy } from './i18n/next';
+export function PlaybackAutomationSettings({ settings, onUpdateSettings, surface = 'popup' }: { surface?: 'popup' | 'dashboard'; settings: ExtensionSettings; onUpdateSettings: (value: Partial<ExtensionSettings>) => void }) {
+  const copy = nextCopy(settings.language);
+  return <section className={`${surface === 'dashboard' ? 'card' : 'section-card'} release-ui`}>
+    <label className="toggle-row"><span>{copy.autoplay}</span><input className="settings-switch" role="switch" type="checkbox" checked={settings.autoReadResponses} onChange={e => onUpdateSettings({autoReadResponses: e.target.checked})} /></label>
+  </section>;
+}
 export function LayoutSettings({ language, surface = 'popup' }: { language?: string; surface?: 'popup' | 'dashboard' }) {
   const [layout, setLayout] = useState(defaultLayout), [profile, setProfile] = useState<'desktop' | 'narrow'>('desktop'), [error, setError] = useState(false);
   const c = featureCopy(language);
@@ -34,6 +41,7 @@ export function LayoutSettings({ language, surface = 'popup' }: { language?: str
     <label>{c.placement}<select aria-label={c.placement} value={p.preset} onChange={e => update({ preset: e.target.value as LayoutProfile['preset'] })}>
       {(profile === 'narrow' ? ['composer'] as const : PRESETS).map(preset => <option key={preset} value={preset}>{c.presets[preset]}</option>)}
     </select></label>
+    {p.preset === 'free' && <p className="card-desc">{nextCopy(language).move}</p>}
     <label className="toggle-row">{c.seekFirst}<input className="settings-switch" role="switch" type="checkbox" checked={p.seekFirst} onChange={e => update({ seekFirst: e.target.checked })} /></label>
     <button className="btn-outline btn-danger" onClick={() => void save(defaultLayout())}>{c.reset}</button>
     {error ? <p role="alert">{getReleaseCopy(language).savedError}</p> : <p className="card-desc">{c.saved}</p>}

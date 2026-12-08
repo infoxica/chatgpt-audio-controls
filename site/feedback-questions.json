@@ -1,0 +1,538 @@
+{
+  "en": {
+    "bug": "What went wrong?",
+    "goal": "What were you trying to do?",
+    "result": "What happened, and what did you expect?",
+    "agree": "I accept the feedback terms.",
+    "early": "Audio stops early",
+    "start": "Audio won’t start"
+  },
+  "zh-CN": {
+    "bug": "哪里出了问题？",
+    "goal": "你想完成什么操作？",
+    "result": "发生了什么？你原本期待什么结果？",
+    "agree": "我同意以下政策中的反馈条款：",
+    "early": "音频提前停止",
+    "start": "无法开始播放"
+  },
+  "zh-TW": {
+    "bug": "哪裡出了問題？",
+    "goal": "你想完成什麼操作？",
+    "result": "發生了什麼？你原本期待什麼結果？",
+    "agree": "我同意以下政策中的意見回饋條款：",
+    "early": "音訊提早停止",
+    "start": "無法開始播放"
+  },
+  "vi": {
+    "bug": "Bạn gặp lỗi ở đâu?",
+    "goal": "Bạn muốn làm gì?",
+    "result": "Điều gì đã xảy ra và bạn mong đợi kết quả nào?",
+    "agree": "Tôi đồng ý với điều khoản gửi phản hồi trong",
+    "early": "Âm thanh dừng giữa chừng",
+    "start": "Không phát được âm thanh"
+  },
+  "th": {
+    "bug": "พบปัญหาตรงไหน",
+    "goal": "คุณต้องการทำอะไร",
+    "result": "เกิดอะไรขึ้น และคุณคาดหวังผลอย่างไร",
+    "agree": "ฉันยอมรับเงื่อนไขการส่งความคิดเห็นใน",
+    "early": "เสียงหยุดก่อนจบ",
+    "start": "เริ่มเล่นเสียงไม่ได้"
+  },
+  "es": {
+    "bug": "¿Qué falló?",
+    "goal": "¿Qué querías hacer?",
+    "result": "¿Qué pasó y qué esperabas que ocurriera?",
+    "agree": "Acepto las condiciones de envío descritas en",
+    "early": "El audio se detiene antes de terminar",
+    "start": "El audio no empieza"
+  },
+  "pt-BR": {
+    "bug": "O que falhou?",
+    "goal": "O que você queria fazer?",
+    "result": "O que aconteceu e o que você esperava?",
+    "agree": "Aceito os termos de envio de feedback descritos em",
+    "early": "O áudio para antes do fim",
+    "start": "O áudio não começa"
+  },
+  "pt-PT": {
+    "bug": "O que falhou?",
+    "goal": "O que pretendia fazer?",
+    "result": "O que aconteceu e que resultado esperava?",
+    "agree": "Aceito as condições de envio descritas em",
+    "early": "O áudio para antes do fim",
+    "start": "O áudio não começa"
+  },
+  "ru": {
+    "bug": "Что не работало?",
+    "goal": "Что вы хотели сделать?",
+    "result": "Что произошло и какого результата вы ожидали?",
+    "agree": "Я принимаю условия отправки отзывов в разделе",
+    "early": "Аудио обрывается",
+    "start": "Воспроизведение не начинается"
+  },
+  "hi": {
+    "bug": "समस्या कहाँ आई?",
+    "goal": "आप क्या करना चाहते थे?",
+    "result": "क्या हुआ और आपको क्या उम्मीद थी?",
+    "agree": "मैं फ़ीडबैक भेजने की शर्तों से सहमत हूँ। विवरण:",
+    "early": "ऑडियो बीच में रुक जाता है",
+    "start": "ऑडियो शुरू नहीं होता"
+  },
+  "fr": {
+    "bug": "Qu’est-ce qui a mal fonctionné ?",
+    "goal": "Que souhaitiez-vous faire ?",
+    "result": "Que s’est-il passé et à quoi vous attendiez-vous ?",
+    "agree": "J’accepte les conditions d’envoi décrites dans la rubrique",
+    "early": "La lecture s’arrête avant la fin",
+    "start": "La lecture ne démarre pas"
+  },
+  "de": {
+    "bug": "Was hat nicht funktioniert?",
+    "goal": "Was wollten Sie tun?",
+    "result": "Was ist passiert und was hatten Sie erwartet?",
+    "agree": "Ich akzeptiere die Bedingungen für Feedback unter",
+    "early": "Die Wiedergabe bricht ab",
+    "start": "Die Wiedergabe startet nicht"
+  },
+  "ja": {
+    "bug": "どの機能で問題がありましたか？",
+    "goal": "何をしようとしていましたか？",
+    "result": "実際に起きたことと、期待していた結果を教えてください。",
+    "agree": "次のページに記載されたフィードバックの送信条件に同意します：",
+    "early": "音声が途中で止まる",
+    "start": "音声が再生されない"
+  },
+  "ko": {
+    "bug": "어느 기능에 문제가 있었나요?",
+    "goal": "무엇을 하려고 하셨나요?",
+    "result": "어떤 결과를 기대했고 실제로는 어떻게 되었나요?",
+    "agree": "다음 페이지의 의견 제출 조건에 동의합니다.",
+    "early": "음성이 중간에 멈춤",
+    "start": "재생이 시작되지 않음"
+  },
+  "id": {
+    "bug": "Apa yang bermasalah?",
+    "goal": "Apa yang ingin Anda lakukan?",
+    "result": "Apa yang terjadi dan hasil apa yang Anda harapkan?",
+    "agree": "Saya menyetujui ketentuan pengiriman masukan di",
+    "early": "Audio berhenti sebelum selesai",
+    "start": "Audio tidak mulai diputar"
+  },
+  "it": {
+    "bug": "Che cosa non ha funzionato?",
+    "goal": "Che cosa volevi fare?",
+    "result": "Che cosa è successo e che cosa ti aspettavi?",
+    "agree": "Accetto le condizioni per l’invio di feedback indicate in",
+    "early": "La lettura si interrompe",
+    "start": "La lettura non parte"
+  },
+  "tr": {
+    "bug": "Hangi özellikte sorun yaşadınız?",
+    "goal": "Ne yapmak istiyordunuz?",
+    "result": "Ne oldu ve ne olmasını bekliyordunuz?",
+    "agree": "Şu bölümdeki geri bildirim koşullarını kabul ediyorum:",
+    "early": "Ses yarıda kesiliyor",
+    "start": "Ses başlamıyor"
+  },
+  "bn": {
+    "bug": "কোথায় সমস্যা হয়েছে?",
+    "goal": "আপনি কী করতে চেয়েছিলেন?",
+    "result": "কী ঘটেছে আর আপনি কী আশা করেছিলেন?",
+    "agree": "আমি মতামত পাঠানোর শর্তে সম্মত। বিস্তারিত:",
+    "early": "অডিও মাঝপথে থেমে যায়",
+    "start": "অডিও শুরু হয় না"
+  },
+  "mr": {
+    "bug": "कशात अडचण आली?",
+    "goal": "तुम्हाला काय करायचे होते?",
+    "result": "काय झाले आणि तुम्हाला काय अपेक्षित होते?",
+    "agree": "मी अभिप्राय पाठवण्याच्या अटी मान्य करतो. तपशील:",
+    "early": "ऑडिओ मध्येच थांबतो",
+    "start": "ऑडिओ सुरू होत नाही"
+  },
+  "te": {
+    "bug": "ఏది పనిచేయలేదు?",
+    "goal": "మీరు ఏం చేయాలనుకున్నారు?",
+    "result": "ఏం జరిగింది? ఏం జరుగుతుందని ఆశించారు?",
+    "agree": "అభిప్రాయం పంపే నిబంధనలకు అంగీకరిస్తున్నాను. వివరాలు:",
+    "early": "ఆడియో మధ్యలో ఆగిపోతోంది",
+    "start": "ఆడియో మొదలవడం లేదు"
+  },
+  "ta": {
+    "bug": "எது வேலை செய்யவில்லை?",
+    "goal": "நீங்கள் என்ன செய்ய விரும்பினீர்கள்?",
+    "result": "என்ன நடந்தது? என்ன நடக்கும் என்று எதிர்பார்த்தீர்கள்?",
+    "agree": "கருத்து அனுப்பும் விதிமுறைகளை ஏற்கிறேன். விவரங்கள்:",
+    "early": "ஒலி இடையில் நின்றுவிடுகிறது",
+    "start": "ஒலி தொடங்கவில்லை"
+  },
+  "ar": {
+    "bug": "أين واجهت المشكلة؟",
+    "goal": "ما الذي أردت فعله؟",
+    "result": "ماذا حدث، وماذا توقعت أن يحدث؟",
+    "agree": "أوافق على شروط إرسال الملاحظات الموضحة في",
+    "early": "يتوقف الصوت قبل النهاية",
+    "start": "لا يبدأ تشغيل الصوت"
+  },
+  "fa": {
+    "bug": "کدام بخش مشکل داشت؟",
+    "goal": "می‌خواستید چه کاری انجام دهید؟",
+    "result": "چه اتفاقی افتاد و چه انتظاری داشتید؟",
+    "agree": "شرایط ارسال بازخورد را در این بخش می‌پذیرم:",
+    "early": "صدا نیمه‌کاره قطع می‌شود",
+    "start": "پخش صدا شروع نمی‌شود"
+  },
+  "he": {
+    "bug": "מה לא עבד?",
+    "goal": "מה ניסית לעשות?",
+    "result": "מה קרה ומה ציפית שיקרה?",
+    "agree": "אני מסכים לתנאים לשליחת משוב המפורטים כאן:",
+    "early": "השמע נפסק באמצע",
+    "start": "השמע לא מתחיל"
+  },
+  "pl": {
+    "bug": "Co nie zadziałało?",
+    "goal": "Co chcesz zrobić?",
+    "result": "Co się stało i jaki miał być wynik?",
+    "agree": "Akceptuję warunki przesyłania opinii opisane w sekcji",
+    "early": "Odtwarzanie urywa się",
+    "start": "Odtwarzanie się nie zaczyna"
+  },
+  "hu": {
+    "bug": "Mi nem működött?",
+    "goal": "Mit szeretett volna tenni?",
+    "result": "Mi történt, és mire számított?",
+    "agree": "Elfogadom a visszajelzés küldésének feltételeit. Részletek:",
+    "early": "A lejátszás idő előtt leáll",
+    "start": "A lejátszás nem indul el"
+  },
+  "sv": {
+    "bug": "Vad fungerade inte?",
+    "goal": "Vad ville du göra?",
+    "result": "Vad hände och vad förväntade du dig?",
+    "agree": "Jag godkänner villkoren för att skicka synpunkter under",
+    "early": "Ljudet stannar för tidigt",
+    "start": "Ljudet startar inte"
+  },
+  "cs": {
+    "bug": "Co nefungovalo?",
+    "goal": "Co jste chtěli udělat?",
+    "result": "Co se stalo a jaký výsledek jste očekávali?",
+    "agree": "Souhlasím s podmínkami odeslání zpětné vazby v části",
+    "early": "Přehrávání předčasně skončí",
+    "start": "Přehrávání se nespustí"
+  },
+  "uk": {
+    "bug": "Що не працювало?",
+    "goal": "Що ви хотіли зробити?",
+    "result": "Що сталося та якого результату ви очікували?",
+    "agree": "Я приймаю умови надсилання відгуків у розділі",
+    "early": "Аудіо обривається",
+    "start": "Відтворення не починається"
+  },
+  "ca": {
+    "bug": "Què ha fallat?",
+    "goal": "Què volies fer?",
+    "result": "Què ha passat i què esperaves que passés?",
+    "agree": "Accepto les condicions d’enviament descrites a",
+    "early": "L’àudio s’atura abans d’acabar",
+    "start": "L’àudio no comença"
+  },
+  "el": {
+    "bug": "Τι δεν λειτούργησε;",
+    "goal": "Τι θέλατε να κάνετε;",
+    "result": "Τι συνέβη και τι περιμένατε να συμβεί;",
+    "agree": "Αποδέχομαι τους όρους υποβολής σχολίων στην ενότητα",
+    "early": "Ο ήχος σταματά πρόωρα",
+    "start": "Ο ήχος δεν ξεκινά"
+  },
+  "ro": {
+    "bug": "Ce nu a funcționat?",
+    "goal": "Ce doreai să faci?",
+    "result": "Ce s-a întâmplat și la ce te așteptai?",
+    "agree": "Accept condițiile de trimitere a feedbackului descrise în secțiunea",
+    "early": "Redarea se oprește prea devreme",
+    "start": "Redarea nu pornește"
+  },
+  "nb": {
+    "bug": "Hva fungerte ikke?",
+    "goal": "Hva prøvde du å gjøre?",
+    "result": "Hva skjedde, og hva forventet du?",
+    "agree": "Jeg godtar vilkårene for å sende tilbakemelding under",
+    "early": "Lyden stopper før slutten",
+    "start": "Lyden starter ikke"
+  },
+  "am": {
+    "bug": "ምን አልሰራም?",
+    "goal": "ምን ማድረግ ፈልገው ነበር?",
+    "result": "ምን ተፈጠረ? ምን ጠብቀው ነበር?",
+    "agree": "በሚከተለው ክፍል የተገለጹትን የአስተያየት መላኪያ ውሎች እቀበላለሁ፦",
+    "early": "ድምፁ ሳያልቅ ይቆማል",
+    "start": "ድምፁ አይጀምርም"
+  },
+  "bg": {
+    "bug": "Какво не проработи?",
+    "goal": "Какво искахте да направите?",
+    "result": "Какво се случи и какво очаквахте?",
+    "agree": "Приемам условията за изпращане на отзиви в раздел",
+    "early": "Звукът спира преди края",
+    "start": "Звукът не тръгва"
+  },
+  "bs": {
+    "bug": "Šta nije radilo?",
+    "goal": "Šta ste željeli uraditi?",
+    "result": "Šta se dogodilo i šta ste očekivali?",
+    "agree": "Prihvatam uslove slanja povratnih informacija navedene u odjeljku",
+    "early": "Zvuk se prekida prije kraja",
+    "start": "Zvuk se ne pokreće"
+  },
+  "da": {
+    "bug": "Hvad virkede ikke?",
+    "goal": "Hvad ville du gøre?",
+    "result": "Hvad skete der, og hvad havde du forventet?",
+    "agree": "Jeg accepterer vilkårene for indsendelse af feedback under",
+    "early": "Lyden stopper før tid",
+    "start": "Lyden starter ikke"
+  },
+  "et": {
+    "bug": "Mis ei töötanud?",
+    "goal": "Mida soovisid teha?",
+    "result": "Mis juhtus ja millist tulemust ootasid?",
+    "agree": "Nõustun tagasiside saatmise tingimustega jaotises",
+    "early": "Heli katkeb enne lõppu",
+    "start": "Heli ei käivitu"
+  },
+  "fil": {
+    "bug": "Aling bahagi ang hindi gumana?",
+    "goal": "Ano ang gusto mong gawin?",
+    "result": "Ano ang nangyari at ano ang inaasahan mo?",
+    "agree": "Sumasang-ayon ako sa mga tuntunin sa pagpapadala ng feedback sa",
+    "early": "Napuputol ang audio",
+    "start": "Hindi nagsisimula ang audio"
+  },
+  "fi": {
+    "bug": "Mikä ei toiminut?",
+    "goal": "Mitä halusit tehdä?",
+    "result": "Mitä tapahtui ja mitä odotit tapahtuvan?",
+    "agree": "Hyväksyn palautteen lähetysehdot kohdassa",
+    "early": "Ääni katkeaa kesken",
+    "start": "Ääni ei käynnisty"
+  },
+  "gu": {
+    "bug": "ક્યાં સમસ્યા આવી?",
+    "goal": "તમે શું કરવા માગતા હતા?",
+    "result": "શું થયું અને તમારી શું અપેક્ષા હતી?",
+    "agree": "હું પ્રતિસાદ મોકલવાની શરતો સ્વીકારું છું. વિગતો:",
+    "early": "ઑડિયો વચ્ચે અટકી જાય છે",
+    "start": "ઑડિયો શરૂ થતો નથી"
+  },
+  "hr": {
+    "bug": "Što nije radilo?",
+    "goal": "Što ste željeli učiniti?",
+    "result": "Što se dogodilo i što ste očekivali?",
+    "agree": "Prihvaćam uvjete slanja povratnih informacija navedene u odjeljku",
+    "early": "Zvuk se prekida prije kraja",
+    "start": "Zvuk se ne pokreće"
+  },
+  "hy": {
+    "bug": "Ի՞նչը չաշխատեց։",
+    "goal": "Ի՞նչ էիք փորձում անել։",
+    "result": "Ի՞նչ տեղի ունեցավ և ի՞նչ արդյունք էիք ակնկալում։",
+    "agree": "Ընդունում եմ կարծիք ուղարկելու պայմանները։ Մանրամասները՝",
+    "early": "Ձայնը կիսատ է մնում",
+    "start": "Նվագարկումը չի սկսվում"
+  },
+  "is": {
+    "bug": "Hvað virkaði ekki?",
+    "goal": "Hvað vildir þú gera?",
+    "result": "Hvað gerðist og hverju bjóstu við?",
+    "agree": "Ég samþykki skilmála um sendingu ábendinga í kaflanum",
+    "early": "Hljóðið stöðvast of snemma",
+    "start": "Spilun hefst ekki"
+  },
+  "ka": {
+    "bug": "რა არ მუშაობდა?",
+    "goal": "რის გაკეთებას ცდილობდით?",
+    "result": "რა მოხდა და რა შედეგს ელოდით?",
+    "agree": "ვეთანხმები გამოხმაურების გაგზავნის პირობებს. იხილეთ:",
+    "early": "ხმა ნაადრევად წყდება",
+    "start": "დაკვრა არ იწყება"
+  },
+  "kk": {
+    "bug": "Не жұмыс істемеді?",
+    "goal": "Не істегіңіз келді?",
+    "result": "Не болды және қандай нәтиже күттіңіз?",
+    "agree": "Пікір жіберу шарттарын қабылдаймын. Толығырақ:",
+    "early": "Дыбыс ортасында тоқтайды",
+    "start": "Дыбыс қосылмайды"
+  },
+  "kn": {
+    "bug": "ಯಾವುದು ಕೆಲಸ ಮಾಡಲಿಲ್ಲ?",
+    "goal": "ನೀವು ಏನು ಮಾಡಲು ಬಯಸಿದ್ದಿರಿ?",
+    "result": "ಏನಾಯಿತು ಮತ್ತು ನೀವು ಏನನ್ನು ನಿರೀಕ್ಷಿಸಿದ್ದಿರಿ?",
+    "agree": "ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸುವ ಷರತ್ತುಗಳನ್ನು ಒಪ್ಪುತ್ತೇನೆ. ವಿವರಗಳು:",
+    "early": "ಆಡಿಯೊ ಮಧ್ಯದಲ್ಲೇ ನಿಲ್ಲುತ್ತದೆ",
+    "start": "ಆಡಿಯೊ ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ"
+  },
+  "lt": {
+    "bug": "Kas neveikė?",
+    "goal": "Ką norėjote padaryti?",
+    "result": "Kas nutiko ir kokio rezultato tikėjotės?",
+    "agree": "Sutinku su atsiliepimų teikimo sąlygomis, nurodytomis skiltyje",
+    "early": "Garsas nutrūksta per anksti",
+    "start": "Nepavyksta paleisti garso"
+  },
+  "lv": {
+    "bug": "Kas nedarbojās?",
+    "goal": "Ko vēlējāties izdarīt?",
+    "result": "Kas notika un kādu rezultātu gaidījāt?",
+    "agree": "Piekrītu atsauksmju iesniegšanas noteikumiem sadaļā",
+    "early": "Atskaņošana apstājas pirms beigām",
+    "start": "Atskaņošana nesākas"
+  },
+  "mk": {
+    "bug": "Што не работеше?",
+    "goal": "Што сакавте да направите?",
+    "result": "Што се случи и што очекувавте?",
+    "agree": "Ги прифаќам условите за испраќање повратни информации наведени во",
+    "early": "Звукот запира пред крајот",
+    "start": "Звукот не започнува"
+  },
+  "ml": {
+    "bug": "ഏത് ഭാഗത്താണ് പ്രശ്നം?",
+    "goal": "എന്താണ് ചെയ്യാൻ ശ്രമിച്ചത്?",
+    "result": "എന്താണ് സംഭവിച്ചത്? എന്താണ് പ്രതീക്ഷിച്ചത്?",
+    "agree": "അഭിപ്രായം അയയ്ക്കുന്നതിനുള്ള നിബന്ധനകൾ അംഗീകരിക്കുന്നു. വിശദാംശങ്ങൾ:",
+    "early": "ഓഡിയോ ഇടയ്ക്ക് നിൽക്കുന്നു",
+    "start": "ഓഡിയോ തുടങ്ങുന്നില്ല"
+  },
+  "mn": {
+    "bug": "Юу ажиллаагүй вэ?",
+    "goal": "Та юу хийхийг хүссэн бэ?",
+    "result": "Юу болсон, ямар үр дүн хүлээж байсан бэ?",
+    "agree": "Санал илгээх нөхцөлийг зөвшөөрч байна. Дэлгэрэнгүй:",
+    "early": "Дуу дундаасаа зогсдог",
+    "start": "Дуу тоглож эхлэхгүй байна"
+  },
+  "ms": {
+    "bug": "Apakah yang tidak berfungsi?",
+    "goal": "Apakah yang ingin anda lakukan?",
+    "result": "Apakah yang berlaku dan apakah hasil yang anda jangkakan?",
+    "agree": "Saya bersetuju dengan syarat penghantaran maklum balas dalam",
+    "early": "Audio terhenti sebelum tamat",
+    "start": "Audio tidak mula dimainkan"
+  },
+  "my": {
+    "bug": "ဘယ်အပိုင်းက အလုပ်မလုပ်တာလဲ။",
+    "goal": "ဘာလုပ်ချင်တာလဲ။",
+    "result": "ဘာဖြစ်ခဲ့ပြီး ဘာဖြစ်ဖို့ မျှော်လင့်ခဲ့ပါသလဲ။",
+    "agree": "အကြံပြုချက်ပေးပို့ရန် သတ်မှတ်ချက်များကို သဘောတူပါသည်။ အသေးစိတ် -",
+    "early": "အသံက အဆုံးမရောက်ခင် ရပ်သွားသည်",
+    "start": "အသံ စမဖွင့်နိုင်ပါ"
+  },
+  "nl": {
+    "bug": "Wat werkte niet?",
+    "goal": "Wat wilde je doen?",
+    "result": "Wat gebeurde er en wat had je verwacht?",
+    "agree": "Ik ga akkoord met de voorwaarden voor feedback onder",
+    "early": "De audio stopt te vroeg",
+    "start": "De audio start niet"
+  },
+  "pa": {
+    "bug": "ਕਿੱਥੇ ਸਮੱਸਿਆ ਆਈ?",
+    "goal": "ਤੁਸੀਂ ਕੀ ਕਰਨਾ ਚਾਹੁੰਦੇ ਸੀ?",
+    "result": "ਕੀ ਹੋਇਆ ਅਤੇ ਤੁਹਾਨੂੰ ਕੀ ਉਮੀਦ ਸੀ?",
+    "agree": "ਮੈਂ ਫੀਡਬੈਕ ਭੇਜਣ ਦੀਆਂ ਸ਼ਰਤਾਂ ਨਾਲ ਸਹਿਮਤ ਹਾਂ। ਵੇਰਵਾ:",
+    "early": "ਆਡੀਓ ਵਿਚਕਾਰ ਰੁਕ ਜਾਂਦਾ ਹੈ",
+    "start": "ਆਡੀਓ ਸ਼ੁਰੂ ਨਹੀਂ ਹੁੰਦਾ"
+  },
+  "sk": {
+    "bug": "Čo nefungovalo?",
+    "goal": "Čo ste chceli urobiť?",
+    "result": "Čo sa stalo a aký výsledok ste očakávali?",
+    "agree": "Súhlasím s podmienkami odoslania spätnej väzby v časti",
+    "early": "Prehrávanie sa predčasne zastaví",
+    "start": "Prehrávanie sa nespustí"
+  },
+  "sl": {
+    "bug": "Kaj ni delovalo?",
+    "goal": "Kaj ste želeli narediti?",
+    "result": "Kaj se je zgodilo in kaj ste pričakovali?",
+    "agree": "Strinjam se s pogoji za pošiljanje povratnih informacij v razdelku",
+    "early": "Zvok se prekine pred koncem",
+    "start": "Predvajanje se ne začne"
+  },
+  "so": {
+    "bug": "Maxaa shaqayn waayay?",
+    "goal": "Maxaad rabtay inaad samayso?",
+    "result": "Maxaa dhacay, maxaadse filaysay?",
+    "agree": "Waxaan aqbalay shuruudaha dirista ra’yi-celinta ee ku qoran",
+    "early": "Codku wuu joogsadaa ka hor dhammaadka",
+    "start": "Codku ma bilaabmo"
+  },
+  "sq": {
+    "bug": "Çfarë nuk funksionoi?",
+    "goal": "Çfarë doje të bëje?",
+    "result": "Çfarë ndodhi dhe çfarë prisje?",
+    "agree": "Pranoj kushtet e dërgimit të komenteve të përshkruara te",
+    "early": "Audioja ndalon para fundit",
+    "start": "Audioja nuk nis"
+  },
+  "sr": {
+    "bug": "Шта није радило?",
+    "goal": "Шта сте желели да урадите?",
+    "result": "Шта се догодило и шта сте очекивали?",
+    "agree": "Прихватам услове слања повратних информација наведене у одељку",
+    "early": "Звук се прекида пре краја",
+    "start": "Репродукција не почиње"
+  },
+  "sw": {
+    "bug": "Ni nini hakikufanya kazi?",
+    "goal": "Ulitaka kufanya nini?",
+    "result": "Nini kilitokea na ulitarajia nini?",
+    "agree": "Ninakubali masharti ya kutuma maoni yaliyo katika",
+    "early": "Sauti hukatika kabla ya mwisho",
+    "start": "Sauti haianzi"
+  },
+  "ur": {
+    "bug": "کس چیز میں مسئلہ تھا؟",
+    "goal": "آپ کیا کرنا چاہتے تھے؟",
+    "result": "کیا ہوا اور آپ کو کیا توقع تھی؟",
+    "agree": "میں رائے بھیجنے کی شرائط قبول کرتا ہوں۔ تفصیلات:",
+    "early": "آڈیو بیچ میں رک جاتی ہے",
+    "start": "آڈیو شروع نہیں ہوتی"
+  },
+  "hi-Latn": {
+    "bug": "Kis cheez mein dikkat aayi?",
+    "goal": "Aap kya karna chahte the?",
+    "result": "Kya hua aur aapko kya ummeed thi?",
+    "agree": "Main feedback bhejne ki shartein sweekar karta hoon. Jaankari:",
+    "early": "Audio beech mein ruk jaata hai",
+    "start": "Audio shuru nahi hota"
+  },
+  "es-419": {
+    "bug": "¿Qué falló?",
+    "goal": "¿Qué querías hacer?",
+    "result": "¿Qué pasó y qué esperabas que ocurriera?",
+    "agree": "Acepto las condiciones de envío descritas en",
+    "early": "El audio se detiene antes de terminar",
+    "start": "El audio no empieza"
+  },
+  "fr-CA": {
+    "bug": "Qu’est-ce qui a mal fonctionné ?",
+    "goal": "Que souhaitiez-vous faire ?",
+    "result": "Que s’est-il passé et à quoi vous attendiez-vous ?",
+    "agree": "J’accepte les conditions d’envoi décrites dans la rubrique",
+    "early": "La lecture s’arrête avant la fin",
+    "start": "La lecture ne démarre pas"
+  },
+  "zh-HK": {
+    "bug": "哪裡出了問題？",
+    "goal": "你想完成什麼操作？",
+    "result": "發生了什麼？你原本期待什麼結果？",
+    "agree": "我同意以下政策中的意見回饋條款：",
+    "early": "音訊提早停止",
+    "start": "無法開始播放"
+  }
+}

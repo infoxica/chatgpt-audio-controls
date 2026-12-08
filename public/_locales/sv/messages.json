@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Stoppa ljud"
+  },
+  "command_regenerate_audio": {
+    "message": "Begär nytt ljud för det här svaret"
+  },
+  "command_toggle_dictation": {
+    "message": "Starta / avsluta diktering"
+  },
   "command_play_pause": {
     "message": "Spela / Pausa"
   },

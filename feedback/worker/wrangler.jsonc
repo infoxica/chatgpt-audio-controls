@@ -19,6 +19,7 @@
     "RATING_MODE": "weighted",
     "EDGE_STATS_ENABLED": "false"
   },
+  "send_email": [{ "name": "CONTACT_EMAIL" }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -41,6 +42,7 @@
         "RATING_MODE": "weighted",
         "EDGE_STATS_ENABLED": "false"
       },
+      "send_email": [{ "name": "CONTACT_EMAIL" }],
       "d1_databases": [
         {
           "binding": "DB",
@@ -87,6 +89,7 @@
         "RATING_MODE": "weighted",
         "EDGE_STATS_ENABLED": "false"
       },
+      "send_email": [{ "name": "CONTACT_EMAIL" }],
       "d1_databases": [
         {
           "binding": "DB",

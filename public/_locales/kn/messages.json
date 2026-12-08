@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "ಆಡಿಯೊ ನಿಲ್ಲಿಸಿ"
+  },
+  "command_regenerate_audio": {
+    "message": "ಈ ಉತ್ತರದ ಆಡಿಯೊವನ್ನು ಮತ್ತೆ ರಚಿಸಿ"
+  },
+  "command_toggle_dictation": {
+    "message": "ಡಿಕ್ಟೇಶನ್ ಪ್ರಾರಂಭಿಸಿ / ಮುಗಿಸಿ"
+  },
   "command_play_pause": {
     "message": "ಆಡಿಯೊವನ್ನು ಪ್ಲೇ ಮಾಡಿ / ಆಡಿಯೊವನ್ನು ವಿರಾಮಗೊಳಿಸಿ"
   },

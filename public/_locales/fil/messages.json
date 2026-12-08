@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Ihinto ang audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Gumawa ulit ng audio para sa sagot na ito"
+  },
+  "command_toggle_dictation": {
+    "message": "Simulan / tapusin ang pagdidikta"
+  },
   "command_play_pause": {
     "message": "I-play ang audio / I-pause ang audio"
   },

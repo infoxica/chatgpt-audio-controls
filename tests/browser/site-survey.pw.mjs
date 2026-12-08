@@ -218,7 +218,8 @@ test('hierarchical navigation and discovery artifacts cover every localized page
   await expect(page.locator('.breadcrumbs [aria-current=page]')).toHaveText('Installation');
   await page.setViewportSize({width:320,height:740});
   await page.locator('.mobile-navigation button').click();
-  await expect(page.getByRole('menuitem')).toHaveCount(12);
+  await expect(page.getByRole('menuitem')).toHaveCount(13);
+  await expect(page.getByRole('menuitem',{name:'Contact',exact:true})).toHaveAttribute('href','/contact/');
   expect(await page.getByRole('menu').evaluate(el=>{
     const box=el.getBoundingClientRect();return box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight;
   })).toBe(true);
@@ -284,6 +285,8 @@ test('desktop mega navigation opens on hover and preserves pointer and keyboard 
   await expect(guides).toHaveAttribute('aria-expanded','false');
   await support.focus();
   await support.press('Enter');
+  await expect(page.locator('header').getByRole('link',{name:'Contact',exact:true})).toHaveCount(1);
+  await expect(page.locator('.contact-header')).toHaveAttribute('href','/contact/');
   await support.press('ArrowDown');
   await expect(page.locator('.mega-content').getByRole('link',{name:/^Help and troubleshooting/})).toBeFocused();
   await page.keyboard.press('Escape');
@@ -384,7 +387,12 @@ for (const [width, locale, columns] of [[320,'',2],[360,'de/',2],[390,'ar/',2],[
   await serveSite(context); await page.setViewportSize({width,height:800}); await page.goto(base+locale);
   const header=await page.locator('.top').boundingBox();expect(header.width).toBe(width);expect(header.height).toBeLessThanOrEqual(72);expect(header.x).toBe(0);
   const hamburger=await page.locator('.mobile-navigation button').boundingBox();expect(hamburger.x+hamburger.width).toBe(width-12);
+  await expect(page.locator('footer a[href="/contact/"]')).toBeVisible();
+  await expect(page.locator('.contact-header')).toHaveAttribute('href','/contact/');
   for(const selector of ['#locale-mobile','#theme-toggle','.donate-header','.mobile-navigation button']) { const r=await page.locator(selector).boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44); }
+  await page.locator('.mobile-navigation button').click();
+  await expect(page.locator('a.navigation-item[href="/contact/"]')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.locator('#locale-mobile').click();const modal=page.locator('.language-dialog');await expect(modal).toBeVisible();await expect(modal).toHaveAttribute('dir', /^(ar|ur)/.test(locale)?'rtl':'ltr');
   expect(await modal.boundingBox()).toMatchObject({x:0,y:0,width,height:800});
   expect(await modal.locator('.language-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);

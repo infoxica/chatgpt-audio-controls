@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Audio stoppen"
+  },
+  "command_regenerate_audio": {
+    "message": "Audio voor dit antwoord opnieuw aanvragen"
+  },
+  "command_toggle_dictation": {
+    "message": "Dicteren starten / afronden"
+  },
   "command_play_pause": {
     "message": "Audio afspelen / Audio pauzeren"
   },

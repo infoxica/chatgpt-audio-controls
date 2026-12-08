@@ -1,5 +1,5 @@
 export const VISIBILITY_COMMAND = 'toggle-floating-ui';
-export const COMMANDS = ['play-pause', 'seek-back', 'seek-forward', 'speed-decrease', 'speed-increase', 'speed-reset', 'volume-increase', 'volume-decrease', 'toggle-mute', 'download-audio', 'toggle-collapse', VISIBILITY_COMMAND, 'reset-layout', 'open-help', 'open-settings'] as const;
+export const COMMANDS = ['play-pause', 'stop-audio', 'regenerate-audio', 'toggle-dictation', 'seek-back', 'seek-forward', 'speed-decrease', 'speed-increase', 'speed-reset', 'volume-increase', 'volume-decrease', 'toggle-mute', 'download-audio', 'toggle-collapse', VISIBILITY_COMMAND, 'reset-layout', 'open-help', 'open-settings'] as const;
 export type PlayerCommand = typeof COMMANDS[number];
 export const isPlayerCommand = (value: unknown): value is PlayerCommand => typeof value === 'string' && (COMMANDS as readonly string[]).includes(value);
 export function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {

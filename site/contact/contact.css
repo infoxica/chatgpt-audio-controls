@@ -1,0 +1,122 @@
+.contact-main {
+  max-width: 650px;
+  margin: clamp(32px, 7vw, 80px) auto;
+  padding: 0 20px 64px;
+}
+.contact-main h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 0 0 12px;
+}
+.contact-main > p,
+.contact-main small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.contact-main form {
+  margin-top: 32px;
+}
+.contact-main fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.contact-main legend,
+.contact-main form > label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.contact-main form > label {
+  margin-top: 24px;
+}
+.topics,
+.message-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.topics label {
+  position: relative;
+  cursor: pointer;
+}
+.topics span,
+.contact-main form > button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.topics input {
+  position: absolute;
+  opacity: 0;
+}
+.topics input:checked + span {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.topics input:focus-visible + span,
+.contact-main :is(textarea, input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.contact-main :is(textarea, input[type="email"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 12px;
+}
+.contact-main textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.contact-main small {
+  font-size: 14px;
+}
+.message-meta {
+  justify-content: space-between;
+}
+.message-meta small:last-child {
+  white-space: nowrap;
+}
+.contact-main #verification {
+  margin-top: 22px;
+}
+.contact-main [role="status"] {
+  margin: 12px 0;
+}
+.contact-main form > button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--text);
+  color: var(--bg);
+}
+.contact-main form > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.contact-main [aria-invalid="true"] {
+  border-color: #dc6161;
+}
+
+.contact-main .contact-agreement { display:flex; gap:12px; align-items:baseline; font-weight:400; cursor:pointer; }
+.contact-agreement input { flex:none; }
+#email-error:not(:empty) { display:block; color:var(--text); }
+
+.feedback-reasons { display:grid; gap:4px; margin-block:12px 24px; }
+.feedback-reasons label { display:flex; align-items:center; gap:12px; min-height:44px; padding:7px 12px; border:1px solid var(--border); border-radius:10px; cursor:pointer; }
+.feedback-reasons label:has(:checked) { border-color:var(--accent); }
+#follow-up label { display:block; margin-bottom:6px; font-weight:600; }
+#follow-up select { width:100%; max-width:none; min-height:44px; color:var(--text); background:var(--surface); border:1px solid var(--border); padding:8px; border-radius:8px; }
+#challenge { margin-top:20px; }
+#form [hidden] { display:none; }

@@ -1,6 +1,6 @@
 import { ExtensionSettings, ShortcutItem } from "./types";
 
-export const EXTENSION_VERSION = "1.4.2";
+export const EXTENSION_VERSION = "1.5.0";
 
 export const SPEED_PRESETS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
@@ -11,6 +11,7 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
+  autoReadResponses: false,
   notifyDownloadReady: true,
   floatingUiHidden: false,
   floatingUiHideMode: "idle-only",
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 // Keep each preference under its own sync key so independent updates from the
 // popup and options page cannot overwrite one another.
 export const SETTING_STORAGE_KEYS: Record<keyof ExtensionSettings, string> = {
+  autoReadResponses: 'cgpt-ra-settings.autoReadResponses',
   notifyDownloadReady: 'cgpt-ra-settings.notifyDownloadReady',
   floatingUiHidden: "cgpt-ra-settings.floatingUiHidden",
   floatingUiHideMode: "cgpt-ra-settings.floatingUiHideMode",

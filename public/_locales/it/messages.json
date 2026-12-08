@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Interrompi audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Rigenera l’audio di questa risposta"
+  },
+  "command_toggle_dictation": {
+    "message": "Avvia / termina dettatura"
+  },
   "command_play_pause": {
     "message": "Riproduci / Pausa"
   },

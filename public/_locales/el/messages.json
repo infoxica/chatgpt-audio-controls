@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Διακοπή ήχου"
+  },
+  "command_regenerate_audio": {
+    "message": "Δημιουργία νέου ήχου για αυτή την απάντηση"
+  },
+  "command_toggle_dictation": {
+    "message": "Έναρξη / ολοκλήρωση υπαγόρευσης"
+  },
   "command_play_pause": {
     "message": "Αναπαραγωγή / Παύση"
   },

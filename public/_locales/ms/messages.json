@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Hentikan audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Jana semula audio untuk jawapan ini"
+  },
+  "command_toggle_dictation": {
+    "message": "Mula / tamatkan imlak"
+  },
   "command_play_pause": {
     "message": "Mainkan audio / Jeda audio"
   },

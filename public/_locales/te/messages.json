@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "ఆడియోను ఆపండి"
+  },
+  "command_regenerate_audio": {
+    "message": "ఈ సమాధానానికి ఆడియోను మళ్లీ రూపొందించండి"
+  },
+  "command_toggle_dictation": {
+    "message": "డిక్టేషన్ ప్రారంభించండి / ముగించండి"
+  },
   "command_play_pause": {
     "message": "ప్లే / విరామం"
   },

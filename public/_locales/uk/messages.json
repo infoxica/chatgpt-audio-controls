@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Зупинити аудіо"
+  },
+  "command_regenerate_audio": {
+    "message": "Озвучити цю відповідь заново"
+  },
+  "command_toggle_dictation": {
+    "message": "Почати / завершити диктування"
+  },
   "command_play_pause": {
     "message": "Відтворення / Пауза"
   },

@@ -73,14 +73,14 @@ export const en: TranslationSchema = {
       faqDesc: "Detailed technical guide, security, and support answers.",
     },
     general: {
-      languageTitle: "Language & Localization",
+      languageTitle: "Language",
       languageDesc: "Choose your preferred interface language or let the extension automatically detect your browser's language.",
       languageAuto: "Auto Detect (Browser Language)",
       languageDetected: "Detected",
       speedTitle: "Playback Speed Preferences",
       speedDesc: "Choose your default playback rate when opening ChatGPT or launching Read Aloud.",
       volumeTitle: "Default Volume Level",
-      volumeDesc: "Preset volume for Read Aloud speech streams.",
+      volumeDesc: "Volume when Read Aloud starts.",
       seekTitle: "Skip & Seek Step",
       seekDesc: "Number of seconds to skip on single tap of the -10s / +10s buttons or Alt + Left / Alt + Right.",
       secondsUnit: "seconds",
@@ -115,7 +115,7 @@ export const en: TranslationSchema = {
   content: {
     tooltips: {
       back: "Back {s} seconds — hold to scrub",
-      playPause: "Play / Pause (Space or K; Alt+P legacy)",
+      playPause: "Play / Pause (Space, K or Alt+P)",
       forward: "Forward {s} seconds — hold to scrub",
       speed: "Playback speed",
       volume: "Volume (Scroll to adjust)",

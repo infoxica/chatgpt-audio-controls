@@ -56,11 +56,6 @@ export const App: React.FC = () => {
               {section === "shortcuts" && t.options.headers.shortcutsTitle}
               {section === "faq" && t.options.headers.faqTitle}
             </h1>
-            <p>
-              {section === "settings" && t.options.headers.preferencesDesc}
-              {section === "shortcuts" && t.options.headers.shortcutsDesc}
-              {section === "faq" && t.options.headers.faqDesc}
-            </p>
           </div>
         </header>
 

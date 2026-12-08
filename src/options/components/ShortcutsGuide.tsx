@@ -52,9 +52,6 @@ export const ShortcutsGuide: React.FC<ShortcutsGuideProps> = ({ t, language }) =
           <Keyboard size={16} color="var(--accent)" />
           <span>{t.options.shortcutsGuide.title}</span>
         </div>
-        <p className="card-desc">
-          {t.options.shortcutsGuide.desc}
-        </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
           {shortcutEntries.map((s) => (

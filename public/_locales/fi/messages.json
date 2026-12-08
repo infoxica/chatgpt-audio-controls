@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Pysäytä ääni"
+  },
+  "command_regenerate_audio": {
+    "message": "Pyydä uusi äänite tästä vastauksesta"
+  },
+  "command_toggle_dictation": {
+    "message": "Aloita / lopeta sanelu"
+  },
   "command_play_pause": {
     "message": "Toista ääni / Keskeytä ääni"
   },

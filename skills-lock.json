@@ -1,0 +1,131 @@
+{
+  "skills": {
+    "articulate": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "dd663514c45d4de0fe6b3c5cd6ae245987d6c2ca432cd414b4d45d8e2e39596e",
+      "skillPath": "skills/articulate/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "blueprint": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "cafea977bab03ddd9b509c063defd422815dbf007a25a51e03c17c2bfa75f66c",
+      "skillPath": "skills/blueprint/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "evaluate": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "9db1d003893fc6945bacc49178e72598ebf6a56dc81d543aaf7c434b0f2fb1ba",
+      "skillPath": "skills/evaluate/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "fortify": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "1a180a359d90c2b154f980126f2db063565f29e4dceef019d9796461e4491978",
+      "skillPath": "skills/fortify/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "include": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "8fc7b76dadfd36a17ee021586a495f5c61695ac163260311d5b6588bed86eaeb",
+      "skillPath": "skills/include/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "intent": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "0fdacb868ee9bc552760ff1d8f92f045368936c96182ac244be7c24325dbb322",
+      "skillPath": "skills/intent/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "investigate": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "c5a2a46836956af00a607e51a7f579d94926bebe225cb074d466e71c09d64f2d",
+      "skillPath": "skills/investigate/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "journey": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "1a4fbc9efa0b05ca0ff46d07c578b3252de927eb59d52e10c33db03e878b0cd3",
+      "skillPath": "skills/journey/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "localize": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "1350f3f541a717961276714dc3a6cca13700cb26daf8c92827bf88dd2d99cab5",
+      "skillPath": "skills/localize/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "measure": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "ea8eb7208b1b4ed31b4d39f116c13de5eceda60e7a37dac68ebc00ef9b144450",
+      "skillPath": "skills/measure/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "organize": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "a3f96fc816efa02961a89fbb2f081998f706952ca3b4e1c9fa462f17c7888c5c",
+      "skillPath": "skills/organize/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "philosopher": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "2f6d541816485e7cce7f6e90845373ab4c2105820e20110d57cd58d495bc4f01",
+      "skillPath": "skills/philosopher/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "present": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "0d0faa3f788c4a763d05ea7281698f578a7a5fa8a05badfd0abe305fdfd1b38c",
+      "skillPath": "skills/present/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "specify": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "06396453c0df7191dce160a1ab3bcb2af9e9027694d39547a6cc92d5073ebb03",
+      "skillPath": "skills/specify/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "storytelling": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "ca9a655d7746ce59a1ffa13b31ed3b458a45b9d119fdd7bde8b457d504fbf152",
+      "skillPath": "skills/storytelling/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "strategize": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "ada5e36a16fb29d490725139b0c94893f83f8245a9c0262941f5e71210429d0b",
+      "skillPath": "skills/strategize/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "transpose": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "e55214c366c357e9476c680953a481f79c739d6567a500b60d86b34d92314c47",
+      "skillPath": "skills/transpose/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    },
+    "wireframe": {
+      "commit": "a789d78284a7406029ece73302be4f358cc1957d",
+      "computedHash": "d4e019dc3fe80ed0bc100d0b895c0bc23a98d137f9a2112a1232fa675da88b70",
+      "skillPath": "skills/wireframe/SKILL.md",
+      "source": "ghaida/intent",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

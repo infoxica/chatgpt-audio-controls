@@ -1,5 +1,6 @@
 {
   "en": {
+    "contact": "Contact",
     "product": "Product",
     "overview": "Overview",
     "guides": "Guides",
@@ -14,6 +15,7 @@
     "issueDescription": "Report a bug or suggest an improvement."
   },
   "zh-CN": {
+    "contact": "联系我们",
     "product": "产品",
     "overview": "概览",
     "guides": "指南",
@@ -28,6 +30,7 @@
     "issueDescription": "报告错误或提出改进建议。"
   },
   "zh-TW": {
+    "contact": "聯絡我們",
     "product": "產品",
     "overview": "概覽",
     "guides": "指南",
@@ -42,6 +45,7 @@
     "issueDescription": "回報錯誤或提出改進建議。"
   },
   "vi": {
+    "contact": "Liên hệ",
     "product": "Sản phẩm",
     "overview": "Tổng quan",
     "guides": "Hướng dẫn",
@@ -56,6 +60,7 @@
     "issueDescription": "Báo lỗi hoặc đề xuất cải tiến."
   },
   "th": {
+    "contact": "ติดต่อเรา",
     "product": "ผลิตภัณฑ์",
     "overview": "ภาพรวม",
     "guides": "คู่มือ",
@@ -70,6 +75,7 @@
     "issueDescription": "รายงานข้อผิดพลาดหรือเสนอการปรับปรุง"
   },
   "es": {
+    "contact": "Contacto",
     "product": "Producto",
     "overview": "Resumen",
     "guides": "Guías",
@@ -84,6 +90,7 @@
     "issueDescription": "Informa de un error o sugiere una mejora."
   },
   "pt-BR": {
+    "contact": "Contato",
     "product": "Produto",
     "overview": "Visão geral",
     "guides": "Guias",
@@ -98,6 +105,7 @@
     "issueDescription": "Relate um erro ou sugira uma melhoria."
   },
   "pt-PT": {
+    "contact": "Contacto",
     "product": "Produto",
     "overview": "Visão geral",
     "guides": "Guias",
@@ -112,6 +120,7 @@
     "issueDescription": "Comunique um erro ou sugira uma melhoria."
   },
   "ru": {
+    "contact": "Связаться",
     "product": "Продукт",
     "overview": "Обзор",
     "guides": "Руководства",
@@ -126,6 +135,7 @@
     "issueDescription": "Сообщите об ошибке или предложите улучшение."
   },
   "hi": {
+    "contact": "संपर्क",
     "product": "उत्पाद",
     "overview": "अवलोकन",
     "guides": "मार्गदर्शिकाएँ",
@@ -140,6 +150,7 @@
     "issueDescription": "बग की रिपोर्ट करें या सुधार सुझाएँ।"
   },
   "fr": {
+    "contact": "Contact",
     "product": "Produit",
     "overview": "Présentation",
     "guides": "Guides",
@@ -154,6 +165,7 @@
     "issueDescription": "Signalez un problème ou proposez une amélioration."
   },
   "de": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Überblick",
     "guides": "Anleitungen",
@@ -168,6 +180,7 @@
     "issueDescription": "Melde einen Fehler oder schlage eine Verbesserung vor."
   },
   "ja": {
+    "contact": "お問い合わせ",
     "product": "製品",
     "overview": "概要",
     "guides": "ガイド",
@@ -182,6 +195,7 @@
     "issueDescription": "不具合の報告や改善の提案はこちら。"
   },
   "ko": {
+    "contact": "문의",
     "product": "제품",
     "overview": "개요",
     "guides": "가이드",
@@ -196,6 +210,7 @@
     "issueDescription": "버그를 신고하거나 개선 사항을 제안하세요."
   },
   "id": {
+    "contact": "Kontak",
     "product": "Produk",
     "overview": "Ringkasan",
     "guides": "Panduan",
@@ -210,6 +225,7 @@
     "issueDescription": "Laporkan bug atau sarankan perbaikan."
   },
   "it": {
+    "contact": "Contatti",
     "product": "Prodotto",
     "overview": "Panoramica",
     "guides": "Guide",
@@ -224,6 +240,7 @@
     "issueDescription": "Segnala un errore o suggerisci un miglioramento."
   },
   "tr": {
+    "contact": "İletişim",
     "product": "Ürün",
     "overview": "Genel bakış",
     "guides": "Kılavuzlar",
@@ -238,6 +255,7 @@
     "issueDescription": "Bir hata bildirin veya iyileştirme önerin."
   },
   "bn": {
+    "contact": "যোগাযোগ",
     "product": "পণ্য",
     "overview": "সংক্ষিপ্ত পরিচয়",
     "guides": "নির্দেশিকা",
@@ -252,6 +270,7 @@
     "issueDescription": "ত্রুটি জানান বা উন্নতির প্রস্তাব দিন।"
   },
   "mr": {
+    "contact": "संपर्क",
     "product": "उत्पादन",
     "overview": "आढावा",
     "guides": "मार्गदर्शक",
@@ -266,6 +285,7 @@
     "issueDescription": "दोष कळवा किंवा सुधारणा सुचवा."
   },
   "te": {
+    "contact": "సంప్రదించండి",
     "product": "ఉత్పత్తి",
     "overview": "అవలోకనం",
     "guides": "మార్గదర్శకాలు",
@@ -280,6 +300,7 @@
     "issueDescription": "లోపాన్ని నివేదించండి లేదా మెరుగుదల సూచించండి."
   },
   "ta": {
+    "contact": "தொடர்புகொள்ள",
     "product": "தயாரிப்பு",
     "overview": "கண்ணோட்டம்",
     "guides": "வழிகாட்டிகள்",
@@ -294,6 +315,7 @@
     "issueDescription": "பிழையைப் புகாரளிக்கவும் அல்லது மேம்பாட்டைப் பரிந்துரைக்கவும்."
   },
   "ar": {
+    "contact": "تواصل معنا",
     "product": "المنتج",
     "overview": "نظرة عامة",
     "guides": "الأدلة",
@@ -308,6 +330,7 @@
     "issueDescription": "أبلغ عن خلل أو اقترح تحسيناً."
   },
   "fa": {
+    "contact": "تماس با ما",
     "product": "محصول",
     "overview": "نمای کلی",
     "guides": "راهنماها",
@@ -322,6 +345,7 @@
     "issueDescription": "خطا گزارش کنید یا پیشنهاد بهبود بدهید."
   },
   "he": {
+    "contact": "יצירת קשר",
     "product": "מוצר",
     "overview": "סקירה",
     "guides": "מדריכים",
@@ -336,6 +360,7 @@
     "issueDescription": "דווחו על תקלה או הציעו שיפור."
   },
   "pl": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Przegląd",
     "guides": "Przewodniki",
@@ -350,6 +375,7 @@
     "issueDescription": "Zgłoś błąd lub zaproponuj ulepszenie."
   },
   "hu": {
+    "contact": "Kapcsolat",
     "product": "Termék",
     "overview": "Áttekintés",
     "guides": "Útmutatók",
@@ -364,6 +390,7 @@
     "issueDescription": "Jelentse be a hibát, vagy javasoljon javítást."
   },
   "sv": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Översikt",
     "guides": "Guider",
@@ -378,6 +405,7 @@
     "issueDescription": "Rapportera ett fel eller föreslå en förbättring."
   },
   "cs": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Přehled",
     "guides": "Průvodci",
@@ -392,6 +420,7 @@
     "issueDescription": "Nahlaste chybu nebo navrhněte zlepšení."
   },
   "uk": {
+    "contact": "Зв’язок",
     "product": "Продукт",
     "overview": "Огляд",
     "guides": "Посібники",
@@ -406,6 +435,7 @@
     "issueDescription": "Повідомити про помилку або запропонувати покращення."
   },
   "ca": {
+    "contact": "Contacte",
     "product": "Producte",
     "overview": "Visió general",
     "guides": "Guies",
@@ -420,6 +450,7 @@
     "issueDescription": "Informar d'un error o suggerir una millora."
   },
   "el": {
+    "contact": "Επικοινωνία",
     "product": "Προϊόν",
     "overview": "Επισκόπηση",
     "guides": "Οδηγοί",
@@ -434,6 +465,7 @@
     "issueDescription": "Αναφέρετε ένα σφάλμα ή προτείνετε μια βελτίωση."
   },
   "ro": {
+    "contact": "Contact",
     "product": "Produs",
     "overview": "Prezentare generală",
     "guides": "Ghiduri",
@@ -448,6 +480,7 @@
     "issueDescription": "Raportați o eroare sau sugerați o îmbunătățire."
   },
   "nb": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Oversikt",
     "guides": "Guider",
@@ -462,6 +495,7 @@
     "issueDescription": "Rapporter en feil eller foreslå en forbedring."
   },
   "am": {
+    "contact": "ያግኙን",
     "product": "ምርት",
     "overview": "አጠቃላይ እይታ",
     "guides": "መመሪያዎች",
@@ -476,6 +510,7 @@
     "issueDescription": "ስህተትን ሪፖርት ያድርጉ ወይም መሻሻልን ይጠቁሙ።"
   },
   "bg": {
+    "contact": "Контакти",
     "product": "Продукт",
     "overview": "Общ преглед",
     "guides": "Ръководства",
@@ -490,6 +525,7 @@
     "issueDescription": "Докладвайте грешка или предложете подобрение."
   },
   "bs": {
+    "contact": "Kontakt",
     "product": "Proizvod",
     "overview": "Pregled",
     "guides": "Vodiči",
@@ -504,6 +540,7 @@
     "issueDescription": "Prijavite grešku ili predložite poboljšanje."
   },
   "da": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Oversigt",
     "guides": "Vejledninger",
@@ -518,6 +555,7 @@
     "issueDescription": "Rapporter en fejl eller foreslå en forbedring."
   },
   "et": {
+    "contact": "Võta ühendust",
     "product": "Toode",
     "overview": "Ülevaade",
     "guides": "Juhendid",
@@ -532,6 +570,7 @@
     "issueDescription": "Teatage veast või soovitage parendust."
   },
   "fil": {
+    "contact": "Makipag-ugnayan",
     "product": "Produkto",
     "overview": "Pangkalahatang-ideya",
     "guides": "Mga Gabay",
@@ -546,6 +585,7 @@
     "issueDescription": "Mag-ulat ng bug o magmungkahi ng pagpapabuti."
   },
   "fi": {
+    "contact": "Ota yhteyttä",
     "product": "Tuote",
     "overview": "Yleiskatsaus",
     "guides": "Oppaat",
@@ -560,6 +600,7 @@
     "issueDescription": "Ilmoita virheestä tai ehdota parannusta."
   },
   "gu": {
+    "contact": "સંપર્ક",
     "product": "ઉત્પાદન",
     "overview": "વિહંગાવલોકન",
     "guides": "માર્ગદર્શિકાઓ",
@@ -574,6 +615,7 @@
     "issueDescription": "બગની જાણ કરો અથવા સુધારણા સૂચવો."
   },
   "hr": {
+    "contact": "Kontakt",
     "product": "Proizvod",
     "overview": "Pregled",
     "guides": "Vodiči",
@@ -588,6 +630,7 @@
     "issueDescription": "Prijavite grešku ili predložite poboljšanje."
   },
   "hy": {
+    "contact": "Կապ",
     "product": "Արտադրանք",
     "overview": "Տեսություն",
     "guides": "Էքսկուրսավարներ",
@@ -602,6 +645,7 @@
     "issueDescription": "Զեկուցեք սխալի մասին կամ առաջարկեք բարելավում:"
   },
   "is": {
+    "contact": "Hafa samband",
     "product": "Vara",
     "overview": "Yfirlit",
     "guides": "Leiðsögumenn",
@@ -616,6 +660,7 @@
     "issueDescription": "Tilkynntu villu eða leggðu til úrbætur."
   },
   "ka": {
+    "contact": "კონტაქტი",
     "product": "პროდუქტი",
     "overview": "მიმოხილვა",
     "guides": "გიდები",
@@ -630,6 +675,7 @@
     "issueDescription": "შეატყობინეთ ხარვეზის შესახებ ან შესთავაზეთ გაუმჯობესება."
   },
   "kk": {
+    "contact": "Байланыс",
     "product": "Өнім",
     "overview": "Шолу",
     "guides": "Гидтер",
@@ -644,6 +690,7 @@
     "issueDescription": "Қатені хабарлаңыз немесе жақсартуды ұсыныңыз."
   },
   "kn": {
+    "contact": "ಸಂಪರ್ಕಿಸಿ",
     "product": "ಉತ್ಪನ್ನ",
     "overview": "ಅವಲೋಕನ",
     "guides": "ಮಾರ್ಗದರ್ಶಿಗಳು",
@@ -658,6 +705,7 @@
     "issueDescription": "ದೋಷವನ್ನು ವರದಿ ಮಾಡಿ ಅಥವಾ ಸುಧಾರಣೆಯನ್ನು ಸೂಚಿಸಿ."
   },
   "lt": {
+    "contact": "Susisiekite",
     "product": "Produktas",
     "overview": "Apžvalga",
     "guides": "Vadovai",
@@ -672,6 +720,7 @@
     "issueDescription": "Praneškite apie klaidą arba pasiūlykite patobulinimą."
   },
   "lv": {
+    "contact": "Sazināties",
     "product": "Produkts",
     "overview": "Pārskats",
     "guides": "Rokasgrāmatas",
@@ -686,6 +735,7 @@
     "issueDescription": "Ziņot par kļūdu vai ieteikt uzlabojumus."
   },
   "mk": {
+    "contact": "Контакт",
     "product": "Производ",
     "overview": "Преглед",
     "guides": "Водичи",
@@ -700,6 +750,7 @@
     "issueDescription": "Пријавете грешка или предложете подобрување."
   },
   "ml": {
+    "contact": "ബന്ധപ്പെടുക",
     "product": "ഉൽപ്പന്നം",
     "overview": "അവലോകനം",
     "guides": "വഴികാട്ടികൾ",
@@ -714,6 +765,7 @@
     "issueDescription": "ഒരു ബഗ് റിപ്പോർട്ട് ചെയ്യുക അല്ലെങ്കിൽ ഒരു മെച്ചപ്പെടുത്തൽ നിർദ്ദേശിക്കുക."
   },
   "mn": {
+    "contact": "Холбоо барих",
     "product": "Бүтээгдэхүүн",
     "overview": "Тойм",
     "guides": "Хөтөч",
@@ -728,6 +780,7 @@
     "issueDescription": "Алдаа мэдээлэх эсвэл сайжруулахыг санал болгох."
   },
   "ms": {
+    "contact": "Hubungi kami",
     "product": "Produk",
     "overview": "Gambaran Keseluruhan",
     "guides": "Pemandu",
@@ -742,6 +795,7 @@
     "issueDescription": "Laporkan pepijat atau cadangkan penambahbaikan."
   },
   "my": {
+    "contact": "ဆက်သွယ်ရန်",
     "product": "ထုတ်ကုန်",
     "overview": "ခြုံငုံသုံးသပ်ချက်",
     "guides": "လမ်းညွှန်များ",
@@ -756,6 +810,7 @@
     "issueDescription": "ချွတ်ယွင်းချက်တစ်ခုကို သတင်းပို့ပါ သို့မဟုတ် တိုးတက်မှုတစ်ခုကို အကြံပြုပါ။"
   },
   "nl": {
+    "contact": "Contact",
     "product": "Product",
     "overview": "Overzicht",
     "guides": "Gidsen",
@@ -770,6 +825,7 @@
     "issueDescription": "Rapporteer een bug of stel een verbetering voor."
   },
   "pa": {
+    "contact": "ਸੰਪਰਕ",
     "product": "ਉਤਪਾਦ",
     "overview": "ਸੰਖੇਪ ਜਾਣਕਾਰੀ",
     "guides": "ਗਾਈਡ",
@@ -784,6 +840,7 @@
     "issueDescription": "ਇੱਕ ਬੱਗ ਦੀ ਰਿਪੋਰਟ ਕਰੋ ਜਾਂ ਸੁਧਾਰ ਦਾ ਸੁਝਾਅ ਦਿਓ।"
   },
   "sk": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Prehľad",
     "guides": "Sprievodcovia",
@@ -798,6 +855,7 @@
     "issueDescription": "Nahláste chybu alebo navrhnite zlepšenie."
   },
   "sl": {
+    "contact": "Stik",
     "product": "Izdelek",
     "overview": "Pregled",
     "guides": "Vodniki",
@@ -812,6 +870,7 @@
     "issueDescription": "Prijavite napako ali predlagajte izboljšavo."
   },
   "so": {
+    "contact": "Nala soo xiriir",
     "product": "Alaabta",
     "overview": "Dulmar",
     "guides": "Hagayaasha",
@@ -826,6 +885,7 @@
     "issueDescription": "Ka warbixi cilad ama soo jeedi horumar"
   },
   "sq": {
+    "contact": "Kontakt",
     "product": "Produkt",
     "overview": "Përmbledhje",
     "guides": "Udhërrëfyes",
@@ -840,6 +900,7 @@
     "issueDescription": "Raportoni një defekt ose sugjeroni një përmirësim."
   },
   "sr": {
+    "contact": "Контакт",
     "product": "Производ",
     "overview": "Преглед",
     "guides": "Водичи",
@@ -854,6 +915,7 @@
     "issueDescription": "Пријавите грешку или предложите побољшање."
   },
   "sw": {
+    "contact": "Wasiliana nasi",
     "product": "Bidhaa",
     "overview": "Muhtasari",
     "guides": "Viongozi",
@@ -868,6 +930,7 @@
     "issueDescription": "Ripoti hitilafu au pendekeza uboreshaji."
   },
   "ur": {
+    "contact": "رابطہ کریں",
     "product": "پروڈکٹ",
     "overview": "جائزہ",
     "guides": "گائیڈز",
@@ -882,6 +945,7 @@
     "issueDescription": "بگ کی اطلاع دیں یا بہتری کی تجویز کریں۔"
   },
   "es-419": {
+    "contact": "Contacto",
     "product": "Producto",
     "overview": "Resumen",
     "guides": "Guías",
@@ -896,6 +960,7 @@
     "issueDescription": "Informa de un error o sugiere una mejora."
   },
   "fr-CA": {
+    "contact": "Contact",
     "product": "Produit",
     "overview": "Présentation",
     "guides": "Guides",
@@ -910,6 +975,7 @@
     "issueDescription": "Signalez un problème ou proposez une amélioration."
   },
   "hi-Latn": {
+    "contact": "Sampark",
     "product": "utpad",
     "overview": "singhavlokan",
     "guides": "margdarshikaen",
@@ -924,6 +990,7 @@
     "issueDescription": "bug ki report karen ya sudhar ka sujhaav den."
   },
   "zh-HK": {
+    "contact": "聯絡我們",
     "product": "產品",
     "overview": "概覽",
     "guides": "指南",

@@ -1,5 +1,22 @@
 # Feedback service
 
+## Website contact email
+
+`GET /contact/` serves the website contact form. `POST /api/contact` accepts only same-origin JSON. Its public schema is a Cloudflare static asset at `/assets/contact-form.schema.json`. The Worker enforces the checked-in schema fields and limits independently of the browser, verifies Turnstile for the `contact` action and current hostname, then sends a plain-text message. The visitor supplies the Reply-To address. The recipient and sender come exclusively from Worker environment bindings.
+
+The same build produces `/assets/contact-api.openapi.json` for importing the `POST /api/contact` operation into Cloudflare API Shield. Publishing the file alone does not enable an account-level schema-validation rule. Server-side validation is always active, including the 2,000-word cap and required attribution consent.
+
+For each deployed environment, onboard the intended **sending subdomain** in Cloudflare Email Service and wait for verification. Then set these secrets interactively (use the appropriate environment):
+
+```sh
+bunx wrangler secret put CONTACT_TO_EMAIL --config feedback/worker/wrangler.jsonc --env staging
+bunx wrangler secret put CONTACT_FROM_EMAIL --config feedback/worker/wrangler.jsonc --env staging
+```
+
+Feedback migration `0002_feedback_screen.sql` adds a nullable screen size for submitted surveys. Older rows keep a null value. The contact form includes screen size only for suggestions and bug reports, in the email. Migration `0003_feedback_area.sql` records the optional follow-up choice; form version 2 records acceptance. The feedback form uses the website navigation, the visitor’s language, and a link to the website privacy section. Successful submissions open the same website’s support section.
+
+Use the developer’s inbox for `CONTACT_TO_EMAIL` and a mailbox address on the verified sending subdomain for `CONTACT_FROM_EMAIL`. The existing Turnstile widget and secret must allow the environment's hostname. The native `CONTACT_EMAIL` binding is configured separately for local, staging, and production. The contact form disables submission when its configuration is missing. For a staging delivery check, send one message to an inbox you control and confirm both receipt and Reply-To. [Configure a sending subdomain](https://developers.cloudflare.com/email-service/configuration/subdomains/)
+
 The public website remains on GitHub Pages. `worker/` is an independent TypeScript Worker with separate staging and production D1 databases and Turnstile widgets. The owner confirmed the Cloudflare account **Anand** on 26 October 2026. Recheck `bunx wrangler whoami` before resource creation or deploying from another login.
 
 | Environment | Form |

@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "অডিও থামান"
+  },
+  "command_regenerate_audio": {
+    "message": "এই উত্তরের অডিও আবার তৈরি করুন"
+  },
+  "command_toggle_dictation": {
+    "message": "ডিকটেশন শুরু / শেষ করুন"
+  },
   "command_play_pause": {
     "message": "চালান / বিরতি"
   },

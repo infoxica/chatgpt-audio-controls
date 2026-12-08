@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "עצירת השמע"
+  },
+  "command_regenerate_audio": {
+    "message": "יצירת שמע חדש לתשובה הזו"
+  },
+  "command_toggle_dictation": {
+    "message": "התחלת / סיום הכתבה"
+  },
   "command_play_pause": {
     "message": "נגינה / השהיה"
   },

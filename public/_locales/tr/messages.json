@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Sesi durdur"
+  },
+  "command_regenerate_audio": {
+    "message": "Bu yanıtın sesini yeniden oluştur"
+  },
+  "command_toggle_dictation": {
+    "message": "Dikteyi başlat / bitir"
+  },
   "command_play_pause": {
     "message": "Oynat / Duraklat"
   },

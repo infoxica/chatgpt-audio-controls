@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "停止音频"
+  },
+  "command_regenerate_audio": {
+    "message": "重新生成这条回复的语音"
+  },
+  "command_toggle_dictation": {
+    "message": "开始／结束听写"
+  },
   "command_play_pause": {
     "message": "播放 / 暂停"
   },

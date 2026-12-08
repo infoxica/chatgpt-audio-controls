@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Hentikan audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Buat ulang audio untuk jawaban ini"
+  },
+  "command_toggle_dictation": {
+    "message": "Mulai / akhiri dikte"
+  },
   "command_play_pause": {
     "message": "Putar / Jeda"
   },

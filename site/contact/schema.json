@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChatGPT Audio Controls contact form",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "email",
+    "message",
+    "token",
+    "acceptedTerms"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "message",
+        "suggestion",
+        "bug"
+      ]
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254,
+      "pattern": "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32000,
+      "x-maxWords": 2000
+    },
+    "token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "acceptedTerms": {
+      "type": "boolean",
+      "enum": [true]
+    },
+    "screenResolution": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 # Investigation: interrupted audio and missing controls
 
-Investigated 2026-11-06 against feedback `c1629939-b71f-47dc-aee4-051b5f29b434`
-(2026-10-29, extension 1.3.0, Chromium/Windows). Personal details and conversation
+Investigated 2026-11-06 against a report received on 2026-10-29
+(extension 1.3.0, Chromium/Windows). Personal details and conversation
 content are intentionally omitted.
 
 ## Confirmed defect and correction
@@ -67,8 +67,29 @@ capture-unit tests; it does not represent 118 seconds of real-device listening.
 
 ## Release boundary
 
-The correction is prepared in the unreleased 1.4.2 candidate for both the
-extension and generated userscript. See [candidate acceptance](ACCEPTANCE-1.4.2.md)
+### November follow-up, reviewed 2026-11-23
+
+The November 17 (Turkish UI, Chromium/Windows) and November 19 (English UI,
+Chromium/Windows) reports on 1.4.1 describe early interruption of the same feature
+and are grouped with issue #30. The latter also reports `0:00 / --:--` and a
+successful native-only comparison. The timeout fix is already in the candidate;
+these reports do not establish a new root cause or prove the candidate fixes their
+devices. Tests now explicitly distinguish unknown duration from stalled playback,
+preserve finite metadata across recovery, and exercise Stop during retention.
+
+The November 21 1.4.1 Chromium/macOS report says the extension stopped working
+without a specific playback trace. Keep that as a separate investigation until
+a real Mac reproduction connects it to a cause. No private feedback identifiers,
+fingerprints or conversation content are included here.
+
+The November 17 pronunciation report (1.4.1 Chromium/Windows) concerns repeated
+letters/slang. The new FAQ asks users to compare native Read Aloud. No matching
+native/retained sample was supplied, so pronunciation is not attributed to a
+confirmed ChatGPT defect. Automated exact-byte retention tests establish byte
+preservation for fixtures, not perceptual equivalence of that user's audio.
+
+The correction is incorporated into the unreleased 1.5.0 candidate for both the
+extension and generated userscript. See [candidate acceptance](ACCEPTANCE-1.5.0.md)
 for validation results. Live long-response playback in Chrome and Edge remains
 required before publication. No telemetry, permissions, voice or TTS changes
 are introduced. This investigation does not claim the reporter's device is fixed

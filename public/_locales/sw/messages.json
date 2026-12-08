@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Simamisha sauti"
+  },
+  "command_regenerate_audio": {
+    "message": "Tengeneza sauti ya jibu hili upya"
+  },
+  "command_toggle_dictation": {
+    "message": "Anza / maliza udiktishaji"
+  },
   "command_play_pause": {
     "message": "Cheza sauti / Sitisha sauti"
   },

@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Zatrzymaj dźwięk"
+  },
+  "command_regenerate_audio": {
+    "message": "Wygeneruj ponownie dźwięk tej odpowiedzi"
+  },
+  "command_toggle_dictation": {
+    "message": "Rozpocznij / zakończ dyktowanie"
+  },
   "command_play_pause": {
     "message": "Odtwórz/Wstrzymaj"
   },

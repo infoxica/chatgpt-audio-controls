@@ -26,22 +26,23 @@ export interface HeaderControlsProps {
 
 export interface SiteNavigationProps {
   label: string;
-  groups: { label: string; links: { label: string; href: string; description?: string }[] }[];
+  currentPath?: string;
+  groups: { label: string; links: { label: string; href: string; description?: string; standaloneHeaderLink?: boolean }[] }[];
 }
 
-export function SiteNavigation({ label, groups }: SiteNavigationProps) {
+export function SiteNavigation({ label, groups, currentPath }: SiteNavigationProps) {
   const icons = [[Play, List, MousePointerClick, LayoutDashboard], [BookOpen, Settings, Globe, List], [CircleHelp, Star, ShieldCheck, ArrowUpRight]];
   const items = (group: SiteNavigationProps['groups'][number]) => group.links.map(link =>
-    <DropdownMenu.Item asChild key={link.href}><a className="navigation-item" href={link.href}>{link.label}</a></DropdownMenu.Item>);
+    <DropdownMenu.Item asChild key={link.href}><a className="navigation-item" href={link.href} aria-current={currentPath === link.href ? "page" : undefined}>{link.label}</a></DropdownMenu.Item>);
   return <div className="site-navigation">
     <NavigationMenu.Root aria-label={label} className="desktop-navigation" delayDuration={100} skipDelayDuration={300}>
       <NavigationMenu.List className="mega-triggers">{groups.map((group, groupIndex) => <NavigationMenu.Item key={group.label} value={String(groupIndex)}>
         <NavigationMenu.Trigger className="navigation-trigger">{group.label}<ChevronDown size={14} aria-hidden="true" /></NavigationMenu.Trigger>
         <NavigationMenu.Content className="mega-content">
           <p className="mega-heading">{group.label}</p>
-          <ul className="mega-links">{group.links.map((link, index) => {
+          <ul className="mega-links">{group.links.filter(link => !link.standaloneHeaderLink).map((link, index) => {
             const Icon = icons[groupIndex]?.[index] || ArrowUpRight;
-            return <li key={link.href}><NavigationMenu.Link asChild><a className="mega-link" href={link.href}>
+            return <li key={link.href}><NavigationMenu.Link asChild><a className="mega-link" href={link.href} aria-current={currentPath === link.href ? "page" : undefined}>
               <span className="mega-icon"><Icon size={20} strokeWidth={1.6} aria-hidden="true" /></span>
               <span><span className="mega-link-title">{link.label}</span>{link.description && <span className="mega-description">{link.description}</span>}</span>
             </a></NavigationMenu.Link></li>;
@@ -79,10 +80,12 @@ export function HeaderControls({ locale, languageLabel, themeLabel, closeLabel, 
     };
   }, [languagesOpen]);
   useEffect(() => {
-    let savedLight = false;
-    try { savedLight = localStorage.getItem(themeKey) === 'light'; } catch { /* Storage can be disabled. */ }
-    document.documentElement.dataset.theme = savedLight ? 'light' : 'dark';
-    setLight(savedLight);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(themeKey); } catch { /* Storage can be disabled. */ }
+    const hint = location.pathname === '/feedback' ? new URL(location.href).searchParams.get('theme') : null;
+    const light = saved ? saved === 'light' : hint === 'light' || (hint === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    setLight(light);
   }, []);
   return <div className="header-settings">
     <NavigationMenu.Root className="desktop-languages" aria-label={languageLabel} delayDuration={100}>

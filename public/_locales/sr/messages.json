@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Заустави звук"
+  },
+  "command_regenerate_audio": {
+    "message": "Поново направи звучни запис овог одговора"
+  },
+  "command_toggle_dictation": {
+    "message": "Покрени / заврши диктирање"
+  },
   "command_play_pause": {
     "message": "Пусти аудио / паузирај аудио"
   },

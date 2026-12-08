@@ -1,30 +1,30 @@
 [
   {
-    "start": 0.001,
-    "text": "Listen at your own pace. A silent demonstration using fictional content and the real extension."
+    "start": 0,
+    "text": "Listen at your own pace. Start Read Aloud on a response."
   },
   {
-    "start": 2.785,
+    "start": 2.809,
     "text": "Find your rhythm. Change playback speed without leaving the conversation."
   },
   {
-    "start": 6.568,
+    "start": 6.604,
     "text": "Skip straight to the useful part. Seek forward or back while your audio keeps playing."
   },
   {
-    "start": 9.095,
-    "text": "Keep your audio. Download the retained audio with one click."
+    "start": 9.13,
+    "text": "Keep your audio. Download the audio when it’s ready."
   },
   {
-    "start": 11.665,
+    "start": 11.683,
     "text": "Give your conversation room. Collapse the player, then bring it back when you need it."
   },
   {
-    "start": 15.241,
+    "start": 15.26,
     "text": "A layout that fits your space. Choose a corner layout or dock directly above the composer."
   },
   {
-    "start": 19.376,
+    "start": 19.388,
     "text": "Your listening. Your controls. Play, seek, change speed and download with ChatGPT Audio Controls."
   }
 ]

@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Stop audio"
+  },
+  "command_regenerate_audio": {
+    "message": "Request fresh audio for this response"
+  },
+  "command_toggle_dictation": {
+    "message": "Start / finish dictation"
+  },
   "command_play_pause": {
     "message": "Play / Pause"
   },

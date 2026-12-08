@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "ऑडियो रोकें"
+  },
+  "command_regenerate_audio": {
+    "message": "इस जवाब का ऑडियो फिर से बनाएँ"
+  },
+  "command_toggle_dictation": {
+    "message": "डिक्टेशन शुरू / समाप्त करें"
+  },
   "command_play_pause": {
     "message": "चलाएँ / रोकें"
   },

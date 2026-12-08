@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "音声を停止"
+  },
+  "command_regenerate_audio": {
+    "message": "この回答の音声を再生成"
+  },
+  "command_toggle_dictation": {
+    "message": "音声入力を開始／終了"
+  },
   "command_play_pause": {
     "message": "再生 / 一時停止"
   },

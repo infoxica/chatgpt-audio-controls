@@ -1,4 +1,13 @@
 {
+  "command_stop_audio": {
+    "message": "Hang leállítása"
+  },
+  "command_regenerate_audio": {
+    "message": "A válasz hanganyagának újragenerálása"
+  },
+  "command_toggle_dictation": {
+    "message": "Diktálás indítása / befejezése"
+  },
   "command_play_pause": {
     "message": "Lejátszás / Szünet"
   },
