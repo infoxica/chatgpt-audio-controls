@@ -44,6 +44,55 @@ for (const [source, reason] of [['installed','bug'], ['uninstall','broken']]) {
   });
 }
 
+for (const blocker of ['pending submission', 'blocked session storage']) {
+  test(`retrying the same mobile language link preserves feedback after ${blocker}`, async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await open(page);
+    const originalUrl = page.url();
+    await page.locator('input[value=bug]').check();
+    await page.locator('#area').selectOption('stops-early');
+    await page.locator('#note').fill('Unsubmitted mobile draft');
+    await page.locator('#agreement').check();
+
+    let pending;
+    if (blocker === 'pending submission') {
+      let captureRoute;
+      const intercepted = new Promise(resolve => { captureRoute = resolve; });
+      await page.route('**/api/feedback', route => { captureRoute(route); });
+      await page.locator('#send').click();
+      pending = await intercepted;
+    } else {
+      await page.evaluate(() => {
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+          if (this === sessionStorage) throw new DOMException('Storage blocked', 'SecurityError');
+          setItem.call(this, key, value);
+        };
+      });
+    }
+
+    await page.locator('#locale-mobile').click();
+    const link = await page.locator('dialog[open] a[lang="de"]').elementHandle();
+    await link.click();
+    await expect(page).toHaveURL(originalUrl);
+    if (pending) {
+      await pending.fulfill({status:503,json:{saved:false}});
+      await expect(page.locator('#send')).toBeEnabled();
+    }
+    await link.click();
+    if (pending) {
+      await expect(page.locator('html')).toHaveAttribute('lang','de');
+      expect(decodeURIComponent(page.url())).not.toContain('Unsubmitted');
+    } else {
+      await expect(page).toHaveURL(originalUrl);
+    }
+    await expect(page.locator('#note')).toHaveValue('Unsubmitted mobile draft');
+    await expect(page.locator('#area')).toHaveValue('stops-early');
+    await expect(page.locator('input[value=bug]')).toBeChecked();
+    await expect(page.locator('#agreement')).toBeChecked();
+  });
+}
+
 test('localized feedback shares site navigation and keeps the note and privacy link visible', async ({page,request})=>{
   await open(page);
   for(const locale of Object.keys(JSON.parse(await fs.readFile('site/navigation-copy.json','utf8')))){

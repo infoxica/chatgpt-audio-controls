@@ -42,7 +42,7 @@ document.addEventListener('click',e=>{
   const url=new URL(link.href);
   for (const key of ['source','version','browser','os'] as const) url.searchParams.set(key,state[key]);
   if(reason()) url.searchParams.set('intent',reason()!);
-  link.href=url.href;
+  link.setAttribute('href', url.pathname + url.search + url.hash);
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target === '_blank') return;
   if (busy) { e.preventDefault(); return; }
   try {
