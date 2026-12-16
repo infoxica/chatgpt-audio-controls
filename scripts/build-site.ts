@@ -1,4 +1,5 @@
 import { playbackFaq } from '../src/shared/i18n/playback-faq';
+import { nextCopy } from '../src/shared/i18n/next';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
@@ -608,6 +609,7 @@ for (const [code, base] of Object.entries(LOCALES)) {
         copy: c,
         guide: g,
         userscriptNote: w.userscriptNote,
+        firstPlayHelp: nextCopy(code).firstPlayHelp,
         storeLinks,
         shortcuts: shortcutRows,
       }),

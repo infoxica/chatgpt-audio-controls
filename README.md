@@ -34,7 +34,7 @@
 
 ## 🎧 Why I Created This
 
-In the AI age, a simple question can turn into a kilometre-long answer before you have finished your coffee. ChatGPT's native Read Aloud button starts playback; longer answers benefit from pause, resume, and seeking controls.
+Press Play to hear ChatGPT’s latest reply. Pause when you need a break, jump back to a sentence, or save the audio for later.
 
 Pause halfway through because a call comes in? Suddenly you are choosing between real life and the remaining half of an AI-generated epic. That felt needlessly frustrating.
 
@@ -71,6 +71,7 @@ Align the controls with the top or bottom of your composer.
 ## ✨ Features
 
 ### 🎛️ Integrated Floating Player
+- **Start reading from the player.** Press Play, Space, K, or Alt+P outside a text field. Play starts the latest reply by default. Choose **When starting Read Aloud → Reply in view** to start with the visible reply closest to the middle of the conversation. Use **Previous reply** and **Next reply** to hear a neighboring response. On compact players, open **More** to find them. Play resumes the current recording. You can also use ChatGPT’s Read Aloud action on a specific reply.
 - **Stop and replay.** Stop returns to the beginning and keeps the recording for replay or download. Pause keeps your place. If a recording cuts off, Shift-click Stop or use the **Request fresh audio for this response** shortcut. When ChatGPT keeps the recording in the open tab, you’ll be asked to reload the chat. Finish any edits or uploads first. The player then requests the same reply again.
 - **Free-floating desktop stack**: Drag to a clear position or use a fixed preset. Focus the group handle and use arrows (Shift for 10 pixels), Enter to save, or Escape to cancel. Pill grips swap the order.
 - **Optional automatic reading.** Turn on **Automatically read new responses** to hear the first reply in a new chat and each new reply in an ongoing chat. Keep the chat in the foreground. If another reply is playing when the new one finishes, playback continues and the new reply is skipped.

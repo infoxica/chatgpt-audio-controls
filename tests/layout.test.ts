@@ -44,6 +44,21 @@ test('compact vertical and corner controls preserve a constrained preset', () =>
   }
 });
 
+test('reply navigation reserves two buttons in each full preset and uses More on narrow docks', () => {
+  const viewport = {x:0,y:0,width:2100,height:1200};
+  const composer = {x:670,y:1060,width:760,height:80};
+  for (const preset of PRESETS) for (const seekFirst of [false,true]) {
+    const g = dockGeometry({preset,seekFirst},viewport,true,composer,false,false,{replyNavigation:true});
+    expect(g).not.toBeNull();
+    expect(g!.compactControls).toBeFalsy();
+    expect(g!.verticalControls ? g!.controls.height : g!.controls.width).toBeGreaterThanOrEqual(488);
+    for (const rect of [g!.circle,g!.controls,g!.seek]) expect(fits(rect,viewport)).toBe(true);
+  }
+  const dock = dockGeometry({preset:'composer',seekFirst:true},{x:0,y:0,width:360,height:800},
+    true,{x:16,y:700,width:328,height:70},false,true,{replyNavigation:true});
+  expect(dock?.compactControls).toBe(true);
+});
+
 test('all desktop presets and pill orders have correct non-overlapping geometry', () => {
   const viewport = { x: 12, y: 80, width: 1400, height: 850 };
   const composer = { x: 400, y: 800, width: 760, height: 80 };

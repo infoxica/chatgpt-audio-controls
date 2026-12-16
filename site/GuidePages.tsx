@@ -12,6 +12,7 @@ interface GuideProps {
   copy: ReleaseCopy;
   guide: typeof guideCopy.en;
   userscriptNote: string;
+  firstPlayHelp: string;
   storeLinks: { store: string; href: string; image: string; label: string; width: number; height: number }[];
   shortcuts: string[][];
 }
@@ -21,7 +22,7 @@ function GuideLink({ href, children, external = false }: { href: string; childre
   return <Button asChild><a href={href} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>{children}<Icon size={14} aria-hidden="true" /></a></Button>;
 }
 
-export function GuidePage({ route, home, base: b, copy: c, guide: g, userscriptNote, storeLinks, shortcuts }: GuideProps) {
+export function GuidePage({ route, home, base: b, copy: c, guide: g, firstPlayHelp, userscriptNote, storeLinks, shortcuts }: GuideProps) {
   const titles = { guide: b.popup.about.documentation, installation: g.installation, userscript: 'Tampermonkey', glossary: g.glossary };
   return <main id="main" className="guide-page">
     <header className="guide-header">
@@ -35,7 +36,7 @@ export function GuidePage({ route, home, base: b, copy: c, guide: g, userscriptN
     {route === 'installation' && <>
       <section className="section" id="stores"><h2>Chrome Web Store / Microsoft Edge Add-ons</h2>
         <p>{c.stepInstall}</p><div className="store-links">{storeLinks.map(link => <a className="store-badge" key={link.store} href={link.href} data-store={link.store} data-placement="installation"><img src={link.image} alt={link.label} width={link.width} height={link.height} /></a>)}</div>
-        <ol><li>{g.confirm}</li><li>{c.stepRead}</li><li>{c.stepControl}</li></ol>
+        <ol><li>{g.confirm}</li><li>{firstPlayHelp}</li><li>{c.stepControl}</li></ol>
         <GuideLink href="https://chatgpt.com/" external>{b.common.openChatGPT}</GuideLink>
       </section>
       <section className="section" id="zip"><h2>ZIP</h2><ol><li>{g.zip}</li><li>{g.load}</li></ol>
@@ -57,7 +58,7 @@ export function GuidePage({ route, home, base: b, copy: c, guide: g, userscriptN
     </>}
 
     {route === 'glossary' && <section className="section"><dl className="guide-settings">{[
-      [b.content.tooltips.readAloud, c.stepRead],
+      [b.content.tooltips.readAloud, firstPlayHelp],
       [b.options.general.speedTitle, b.options.general.speedDesc],
       [b.options.general.volumeTitle, b.options.general.volumeDesc],
       [b.options.general.seekTitle, b.options.general.seekDesc],

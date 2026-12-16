@@ -1,9 +1,12 @@
 import { LayoutProfile } from '../shared/layout';
 export type Rect = { x: number; y: number; width: number; height: number };
-export type GeometryEnvironment = { actions?: Rect[]; cornerLeft?: number; cornerRight?: number };
+export type GeometryEnvironment = { replyNavigation?: boolean; actions?: Rect[]; cornerLeft?: number; cornerRight?: number };
 export type PlayerGeometry = { seek: Rect; controls: Rect; circle: Rect; circleVisual?: Rect; verticalSeek: boolean; verticalControls: boolean; compactControls?: boolean; surface?: Rect; attachedToComposer?: boolean };
 // Nine full-size controls, or grip + four transport buttons + More, plus padding/border.
 export const FULL_CONTROLS_LENGTH = 400;
+function fullLength(env: GeometryEnvironment) {
+  return FULL_CONTROLS_LENGTH + (env.replyNavigation ? 88 : 0);
+}
 export const COMPACT_CONTROLS_LENGTH = 268;
 export const intersects = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 export const fits = (r: Rect, v: Rect) => r.x >= v.x - .5 && r.y >= v.y - .5 && r.x + r.width <= v.x + v.width + .5 && r.y + r.height <= v.y + v.height + .5;
@@ -17,7 +20,7 @@ export function magneticOffset(x: number, y: number, r: Rect) {
 }
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 export function dockGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer?: Rect, rtl = false, narrow = v.width < 744, environment: GeometryEnvironment = {}): PlayerGeometry | null {
-  return resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, FULL_CONTROLS_LENGTH)
+  return resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, fullLength(environment))
     || resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, COMPACT_CONTROLS_LENGTH);
 }
 function resolveWithActions(p: LayoutProfile, v: Rect, expanded: boolean, composer: Rect | undefined, rtl: boolean, narrow: boolean, environment: GeometryEnvironment, controlsLength: number): PlayerGeometry | null {
@@ -41,9 +44,9 @@ function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer:
   let a: Rect, b: Rect, circle: Rect, circleVisual: Rect | undefined, verticalSeek = false, verticalControls = false, surface: Rect | undefined;
   if (p.preset === 'free') {
     if (narrow) return null;
-    const width = Math.min(FULL_CONTROLS_LENGTH + 8, v.width);
+    const width = Math.min(fullLength(environment) + 8, v.width);
     if (width < COMPACT_CONTROLS_LENGTH + 8 || v.height < 100) return null;
-    compactControls = width - 8 < FULL_CONTROLS_LENGTH;
+    compactControls = width - 8 < fullLength(environment);
     const position = p.position || { x: .5, y: .3 };
     const x = v.x + (v.width - width) * position.x;
     const y = v.y + (v.height - 100) * position.y;
@@ -55,8 +58,8 @@ function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer:
   } else if (p.preset === 'composer') {
     if (!composer || composer.width < 232) return null;
     // Restore 1.4.1 docking rules; control lengths alone include the new Stop button.
-    const width = composer.width, stacked = narrow, dockControlsLength = width < 600 ? COMPACT_CONTROLS_LENGTH : controlsLength;
-    compactControls = (stacked ? width - 12 : dockControlsLength) < FULL_CONTROLS_LENGTH;
+    const width = composer.width, stacked = narrow, dockControlsLength = width < fullLength(environment) + 200 ? COMPACT_CONTROLS_LENGTH : controlsLength;
+    compactControls = (stacked ? width - 12 : dockControlsLength) < fullLength(environment);
     if (!stacked && width < 430) return null;
     const contentWidth = width - 12, controlsHeight = 48;
     const height = stacked ? 48 + controlsHeight + 4 : 52;
@@ -81,7 +84,7 @@ function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer:
     }
     circleVisual = rect(circle.x + 6, circle.y + (expanded ? 8 : 16), 32, 28);
   } else if (p.preset === 'original' || p.preset === 'split-bottom') {
-    const width = Math.min(420, v.width - 50);
+    const width = Math.min(fullLength(environment) + 20, v.width - 50);
     const leftSpace = composer ? composer.x - v.x - gap : 0;
     const rightSpace = composer ? v.x + v.width - composer.x - composer.width - 44 - gap * 2 : 0;
     const controlsSpace = p.seekFirst ? rightSpace : leftSpace;
@@ -97,7 +100,7 @@ function resolveGeometry(p: LayoutProfile, v: Rect, expanded: boolean, composer:
       b = rect(p.seekFirst ? circle.x + 44 + gap : composer.x - controlsLength - gap, y, controlsLength, 48);
     } else {
       const h = 48;
-      compactControls = width < FULL_CONTROLS_LENGTH;
+      compactControls = width < fullLength(environment);
       if (width < COMPACT_CONTROLS_LENGTH) return null;
       const bottom = composer ? Math.min(v.y + v.height, composer.y - 8) : v.y + v.height;
       a = rect(v.x + (v.width - width - 50) / 2, bottom - h - 54, width, 48);

@@ -1,6 +1,9 @@
 import { resolveLanguage } from './core';
 import translations from './next.json';
 export const nextEnglish = {
+  previousReply: 'Previous reply', nextReply: 'Next reply',
+  firstPlayHelp: 'Press Play or its shortcut to read the latest reply. To start with the reply nearest the middle of your screen, choose Reply in view in playback settings.',
+  firstPlayReply: 'When starting Read Aloud', latestReply: 'Latest reply', replyInView: 'Reply in view',
   regenerate: 'Request fresh audio for this response',
   reloadAudio: 'Reload this chat for fresh audio? Finish any edits or uploads first.',
   stop: 'Stop audio', free: 'Free floating', autoplay: 'Automatically read new responses',

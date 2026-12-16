@@ -6,9 +6,21 @@ import { dockGeometry, fits } from '../src/content/layout-geometry';
 import copy from '../src/shared/i18n/next.json';
 import { LOCALES } from '../src/shared/i18n/core';
 import { nextEnglish, nextCopy } from '../src/shared/i18n/next';
+import { rangeFill } from '../src/shared/range-fill';
 import { getStoredSettings } from '../src/shared/storage';
 
+test('range fill follows the usable media interval and clamps unknown or outlying values', () => {
+  expect(rangeFill(95, 10, 110)).toBe('85%');
+  expect(rangeFill(-1, 0, 1)).toBe('0%');
+  expect(rangeFill(5, 0, 1)).toBe('100%');
+  expect(rangeFill(1, 1, 1)).toBe('0%');
+  expect(rangeFill(NaN, 0, 1)).toBe('0%');
+});
+
 test('automation preferences require explicit booleans and do not enable from malformed storage', () => {
+  expect(getStoredSettings({}).firstPlayReply).toBe('latest');
+  expect(getStoredSettings({'cgpt-ra-settings.firstPlayReply':'in-view'}).firstPlayReply).toBe('in-view');
+  expect(getStoredSettings({'cgpt-ra-settings.firstPlayReply':'invalid'}).firstPlayReply).toBe('latest');
   expect(getStoredSettings({}).autoReadResponses).toBe(false);
   expect(getStoredSettings({'cgpt-ra-settings':{autoReadResponses:'true',estimatedHighlight:'false'}})).not.toHaveProperty('estimatedHighlight');
   expect(getStoredSettings({'cgpt-ra-settings.autoReadResponses':true}).autoReadResponses).toBe(true);

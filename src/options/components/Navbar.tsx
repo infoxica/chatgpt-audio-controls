@@ -9,7 +9,7 @@ import { websiteURL } from "../../shared/website";
 import { getReleaseCopy } from "../../shared/i18n/release-copy";
 
 
-export type DashboardSection = "settings" | "shortcuts" | "faq";
+export type DashboardSection = "settings" | "languages" | "shortcuts" | "faq";
 
 interface NavbarProps {
   currentSection: DashboardSection;
@@ -30,6 +30,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const navItems: { id: DashboardSection; label: string; icon: React.ReactNode }[] = [
     { id: "settings", label: t.options.nav.preferences, icon: <Sliders size={16} /> },
+    { id: "languages", label: t.options.general.languageTitle, icon: <Globe size={16} /> },
     { id: "shortcuts", label: t.options.nav.shortcuts, icon: <Keyboard size={16} /> },
     { id: "faq", label: t.options.nav.faq, icon: <HelpCircle size={16} /> },
   ];
@@ -51,6 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             key={item.id}
             className={`sidebar-link ${currentSection === item.id ? "active" : ""}`}
+            aria-current={currentSection === item.id ? "page" : undefined}
             onClick={() => onSelectSection(item.id)}
           >
             {item.icon}

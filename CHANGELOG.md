@@ -8,6 +8,9 @@ All notable changes to **ChatGPT Audio Controls & Read Aloud** are documented in
 
 Includes the unpublished 1.4.2 compatibility corrections from PR #29.
 
+- Start native Read Aloud with the player's Play button or playback shortcut. Choose the latest reply (default) or the reply in view from the popup, dashboard, or userscript settings. In Reply in view mode, use Previous reply and Next reply to move through the conversation.
+- The interface language picker now has its own dashboard tab. Popup tabs stay visible while scrolling, and volume and seek sliders show the filled portion in the accent color.
+
 - Add Stop immediately after Play/Pause and as an unassigned command. Stop resets to zero and cancels playback intent while retaining the audio for replay and download.
 - Shift-click Stop to discard the current recording and request Read Aloud again on the same reply. A separate browser shortcut can be assigned to this action.
 - Add an unassigned desktop-global native composer dictation command, with document validation, recording-tab affinity and acknowledged state changes. It never submits a prompt or records microphone audio in extension code.

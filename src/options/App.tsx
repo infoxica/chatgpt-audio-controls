@@ -1,3 +1,4 @@
+import { LanguageSettings } from './components/LanguageSettings';
 import { useChatGPTAccent } from '../shared/useChatGPTAccent';
 import { useTheme } from '../shared/ThemeSelect';
 import { SupportCard } from "../shared/SupportCard";
@@ -53,6 +54,7 @@ export const App: React.FC = () => {
           <div className="header-title-block">
             <h1>
               {section === "settings" && t.options.headers.preferencesTitle}
+              {section === "languages" && t.options.general.languageTitle}
               {section === "shortcuts" && t.options.headers.shortcutsTitle}
               {section === "faq" && t.options.headers.faqTitle}
             </h1>
@@ -63,6 +65,7 @@ export const App: React.FC = () => {
         {section === "settings" && (
           <GeneralSettings settings={settings} onUpdateSettings={handleUpdateSettings} t={t} />
         )}
+        {section === "languages" && <LanguageSettings settings={settings} t={t} onUpdateSettings={handleUpdateSettings} />}
         {section === "shortcuts" && <ShortcutsGuide language={settings.language} t={t} />}
         {section === "faq" && <FaqSection t={t} language={settings.language} />}
       </main>

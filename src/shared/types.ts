@@ -23,6 +23,7 @@ export type SupportedLanguage = AdditionalLanguage
 
 export interface ExtensionSettings {
   autoReadResponses: boolean;
+  firstPlayReply: 'latest' | 'in-view';
   notifyDownloadReady: boolean;
   floatingUiHidden: boolean;
   floatingUiHideMode: "idle-only" | "all";

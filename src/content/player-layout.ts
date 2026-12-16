@@ -96,7 +96,7 @@ export class PlayerLayout {
     }
     this.extras.className = 'cgpt-ra-extras';
     this.extras.id = 'cgpt-ra-extras';
-    for (const el of controls.querySelectorAll(':scope > .cgpt-ra-speed-wrap, :scope > .cgpt-ra-volume-wrap, :scope > .cgpt-ra-download, :scope > .cgpt-ra-help-wrap')) this.extras.append(el);
+    for (const el of controls.querySelectorAll(':scope > .cgpt-ra-reply-nav, :scope > .cgpt-ra-speed-wrap, :scope > .cgpt-ra-volume-wrap, :scope > .cgpt-ra-download, :scope > .cgpt-ra-help-wrap')) this.extras.append(el);
     this.more.type = 'button'; this.more.className = 'cgpt-ra-icon-btn cgpt-ra-more';
     this.more.innerHTML = getLucideSvg('ellipsis');
     this.more.setAttribute('aria-controls', this.extras.id); this.more.setAttribute('aria-expanded', 'false');
@@ -174,7 +174,7 @@ export class PlayerLayout {
     const c = this.composer ? bounds(this.composer) : undefined;
     const native = this.composer && getComputedStyle(this.composer);
     const radius = (value: string | undefined) => value?.endsWith('%') ? (parseFloat(value) || 0) * (c?.width || 0) / 100 : parseFloat(value || '') || 0;
-    const environment = { actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
+    const environment = { replyNavigation: this.controls.classList.contains('cgpt-ra-with-replies'), actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
     let result = dockGeometry(p, area, expanded, c, languageDirection(this.language()) === 'rtl', layoutProfile(innerWidth) === 'narrow', environment);
     // A corner that intersects the composer can move upward, keeping its shape.
     if (c && expanded && p.preset.startsWith('bottom') && (!result || [result.seek, result.controls, result.circle].some(r => intersects(r, c)))) {
@@ -207,7 +207,7 @@ export class PlayerLayout {
     // turning the expand button into a dead end. It is never persisted.
     const bottoms = [c ? c.y - 8 : v.y + v.height, v.y + v.height, v.y + 100];
     for (const bottom of bottoms) {
-      const g = dockGeometry({ ...profile, preset: 'composer' }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === 'rtl', true);
+      const g = dockGeometry({ ...profile, preset: 'composer' }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === 'rtl', true, {replyNavigation: this.controls.classList.contains('cgpt-ra-with-replies')});
       if (!g) continue;
       const parts = expanded ? [g.surface!, g.circle] : [g.circle];
       if (parts.every(r => !obstacles.some(o => intersects(r, o)) && (!c || !intersects(r, c)))) return { ...g, attachedToComposer: false };

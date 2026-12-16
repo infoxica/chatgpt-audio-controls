@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   autoReadResponses: false,
+  firstPlayReply: 'latest',
   notifyDownloadReady: true,
   floatingUiHidden: false,
   floatingUiHideMode: "idle-only",
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 // popup and options page cannot overwrite one another.
 export const SETTING_STORAGE_KEYS: Record<keyof ExtensionSettings, string> = {
   autoReadResponses: 'cgpt-ra-settings.autoReadResponses',
+  firstPlayReply: 'cgpt-ra-settings.firstPlayReply',
   notifyDownloadReady: 'cgpt-ra-settings.notifyDownloadReady',
   floatingUiHidden: "cgpt-ra-settings.floatingUiHidden",
   floatingUiHideMode: "cgpt-ra-settings.floatingUiHideMode",

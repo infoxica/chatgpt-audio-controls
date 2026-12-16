@@ -20,6 +20,29 @@ export function responseForReadButton(button: Element) {
   return response && readControl(response) === button ? response : null;
 }
 
+export const canRead = (row: ResponseObservation) => !row.streaming && row.element.isConnected &&
+    !!row.read && row.read.isConnected && !row.read.disabled && row.read.getAttribute('aria-disabled') !== 'true' &&
+    row.read.getAttribute('aria-pressed') !== 'true' && !row.read.closest('[inert], [hidden], [aria-hidden="true"]') &&
+    row.read.getClientRects().length > 0;
+
+// A null viewport selects the latest turn, even if an earlier turn is visible.
+export function firstPlayTarget(rows: ResponseObservation[], viewport: {top: number; bottom: number} | null) {
+  if (!viewport) {
+    const last = rows.at(-1);
+    return last && canRead(last) ? last : null;
+  }
+  if (viewport.bottom <= viewport.top) return null;
+  let nearest: ResponseObservation | null = null, distance = Infinity;
+  const middle = (viewport.top + viewport.bottom) / 2;
+  for (const row of rows) {
+    const rect = row.element.getBoundingClientRect();
+    if (!rect.width || !rect.height || rect.bottom <= viewport.top || rect.top >= viewport.bottom || !canRead(row)) continue;
+    const gap = Math.max(rect.top - middle, middle - rect.bottom, 0);
+    if (gap <= distance) { nearest = row; distance = gap; }
+  }
+  return nearest;
+}
+
 // Response identities and text stay in this page's memory, never storage.
 export class ResponseLifecycle {
   private path = '';
@@ -35,16 +58,23 @@ export class ResponseLifecycle {
   private automaticSession: number | null = null;
   private progressed = false;
   private current: HTMLElement | null = null;
+  private requestedId: string | null = null;
   private manualUntil = 0;
   private sessionMessageId: string | null = null;
   constructor(private expand: () => void, private collapse: () => void) {}
   get response() { return this.current?.isConnected ? this.current : null; }
   get messageId() { return this.sessionMessageId; }
   get manualRequested() { return !!this.response && performance.now() < this.manualUntil; }
+  get startDeadline() { return this.pending?.deadline ?? this.manualUntil; }
   nativeReplay() {
     if (!this.manualRequested) return;
     this.sessionMessageId = responseKey(this.current);
     this.manualUntil = 0;
+  }
+  restoreAssociation(row: ResponseObservation | undefined) {
+    this.manualUntil = 0;
+    this.current = row?.element ?? null;
+    this.requestedId = this.sessionMessageId = responseKey(this.current);
   }
   isAutomatic(session: number) { return this.automaticSession === session; }
   submitted() { this.candidates.clear(); this.armedUntil = performance.now() + 60000; }
@@ -58,14 +88,18 @@ export class ResponseLifecycle {
     this.pending = null;
     this.automaticSession = null;
     this.current = element;
-    if (this.sessionMessageId !== responseKey(element)) this.sessionMessageId = null;
+    this.requestedId = responseKey(element);
+    if (this.sessionMessageId !== this.requestedId) this.sessionMessageId = null;
     this.manualUntil = performance.now() + 30000;
   }
   interrupted() { this.candidates.clear(); this.armedUntil = 0; this.pending = null; }
-  reset() { this.seen.clear(); this.interrupted(); this.current = null; this.manualUntil = 0; this.sessionMessageId = null; this.automaticSession = null; this.initialized = false; }
+  reset() { this.seen.clear(); this.interrupted(); this.current = null; this.requestedId = null; this.manualUntil = 0; this.sessionMessageId = null; this.automaticSession = null; this.initialized = false; }
   scan(path: string, enabled: boolean, foreground: boolean, busy: boolean, responses: ResponseObservation[], now = performance.now()): void {
     if (path !== this.path && !this.adoptsConversation(path)) this.reset();
     this.path = path;
+    if (this.current && !this.current.isConnected && this.requestedId) {
+      this.current = responses.find(row => responseKey(row.element) === this.requestedId)?.element ?? this.current;
+    }
     if (enabled !== this.enabled) {
       this.interrupted(); this.seen.clear(); this.initialized = false; this.enabled = enabled;
     }
@@ -81,12 +115,13 @@ export class ResponseLifecycle {
       this.armedUntil = 0;
       const deadline = this.candidates.get(r.id) || now + 30000;
       this.candidates.delete(r.id);
-      if (r !== latest || !enabled || !foreground || busy || this.pending || now > deadline) continue;
+      if (r !== latest || !enabled || !foreground || busy || now < this.startDeadline || now > deadline) continue;
       if (!r.read || r.read.disabled || r.read.getAttribute?.('aria-disabled') === 'true') {
         this.candidates.set(r.id, deadline); continue;
       }
       this.pending = { element: r.element, deadline: now + 30000 };
       this.current = r.element;
+      this.requestedId = r.id;
       r.read.click();
     }
   }
@@ -132,9 +167,10 @@ export function observeResponses(root: ParentNode = document): ResponseObservati
     return rows;
   }
   const generating = !!root.querySelector('[data-testid="stop-button"]');
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-message-author-role="assistant"][data-message-id]')).map(element => ({
+  const messages = Array.from(root.querySelectorAll<HTMLElement>('[data-message-author-role="assistant"][data-message-id]'));
+  return messages.map((element, index) => ({
     id: element.dataset.messageId!, element,
-    streaming: generating || !!element.querySelector('.result-streaming, [data-is-streaming="true"]') || element.getAttribute('data-is-streaming') === 'true',
+    streaming: (generating && index === messages.length - 1) || !!element.querySelector('.result-streaming, [data-is-streaming="true"]') || element.getAttribute('data-is-streaming') === 'true',
     read: readControl(element),
   }));
 }
