@@ -449,6 +449,99 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
       await page.close();
     });
   }
+  for (const scenario of ['stream first','stream last','stream alone','reader last','XHR first','XHR last','unknown','unknown stream']) {
+    test(`overlapping transport: replacement via ${scenario}`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view', notifyDownloadReady:false});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      const replacement = await fs.readFile('tests/fixtures/speech.mp3');
+      const cancelled = Buffer.from(replacement);
+      cancelled[cancelled.length - 1] ^= 1; // Identical prefixes must not select the wrong request.
+      await page.route('**/backend-api/synthesize?*', route => route.fulfill({
+        contentType:'audio/mpeg', body:route.request().url().endsWith('=c') ? replacement : cancelled
+      }));
+      await page.evaluate(scenario => {
+        document.querySelector('main').innerHTML = ['c','a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        window.deliveries = {};
+        for (const button of document.querySelectorAll('article button')) button.onclick = async () => {
+          const id = button.previousElementSibling.dataset.messageId;
+          if (id === 'a') return start();
+          const media = new Audio();
+          const play = async object => {
+            media.src = URL.createObjectURL(object);
+            try { await media.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+          const url = '/backend-api/synthesize?message_id=' + id;
+          if (scenario.startsWith('XHR')) {
+            deliveries[id] = () => new Promise(resolve => {
+              const xhr = new XMLHttpRequest();
+              xhr.open('GET',url);
+              xhr.responseType = 'blob';
+              xhr.onload = () => resolve(play(xhr.response));
+              xhr.send();
+            });
+            return;
+          }
+          if (scenario.startsWith('unknown')) {
+            deliveries[id] = async () => play(scenario === 'unknown stream' ? new MediaSource() : await (await fetch('/speech.wav')).blob());
+            return;
+          }
+          const response = await fetch(url);
+          deliveries[id] = () => {
+            const source = new MediaSource();
+            source.addEventListener('sourceopen',async () => {
+              const buffer = source.addSourceBuffer('audio/mpeg');
+              const append = data => new Promise(resolve => {
+                buffer.addEventListener('updateend',resolve,{once:true});
+                buffer.appendBuffer(data);
+              });
+              if (scenario === 'reader last') {
+                const reader = response.body.getReader();
+                for (let part = await reader.read(); !part.done; part = await reader.read()) {
+                  await append(part.value.subarray(0));
+                }
+              } else await append(await response.arrayBuffer());
+              if (source.readyState === 'open') source.endOfStream();
+            },{once:true});
+            return play(source);
+          };
+        };
+        document.querySelector('[data-message-id=a]').scrollIntoView({block:'center'});
+      },scenario);
+      const play = page.locator('.cgpt-ra-play');
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      const prev = page.getByRole('button',{name:'Previous reply',exact:true});
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      await next.click();
+      await page.waitForFunction(() => !!deliveries.b);
+      await page.locator('.cgpt-ra-stop').click();
+      await prev.click();
+      await page.waitForFunction(() => !!deliveries.c);
+      if (scenario.endsWith('first')) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+      const result = page.evaluate(() => deliveries.c());
+      if (scenario.startsWith('unknown')) {
+        await expect(play).toHaveAttribute('aria-busy','false',{timeout:4000});
+        expect(await result).toBe('AbortError');
+        await expect(prev).toBeEnabled();
+      } else {
+        expect(await result).toBe('playing');
+        if (scenario.endsWith('last')) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+        await expect.poll(() => time(page)).toBeGreaterThan(0);
+        await expect(prev).toBeDisabled();
+      }
+      await expect(next).toBeEnabled();
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(scenario.startsWith('unknown') ? wav() : replacement);
+      await setting(page,{language:'en',firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
   test('a failed reply switch retains the prior audio and allows an explicit retry after remount', async () => {
     test.setTimeout(60000);
     const page = await open();

@@ -13,7 +13,7 @@ import { polishCopy } from '../shared/i18n/polish';
 import { languageDirection, resolveLanguage } from '../shared/i18n/core';
 import { COMMANDS, isPlayerCommand, matchesShortcut, PlayerCommand } from '../shared/shortcuts';
 import { PlaybackSession } from "./playback-session";
-import { StreamingAudioCapture } from "./streaming-audio";
+import { StreamingAudioCapture, type SpeechRequest } from "./streaming-audio";
 import { getReleaseCopy } from "../shared/i18n/release-copy";
 import { floatingVisibility, isPlayerPage } from "../shared/visibility";
 import { playbackAction, platformKeys } from "../shared/shortcuts";
@@ -153,7 +153,6 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     if (delay > 0) pendingRefresh = window.setTimeout(syncResponses, delay + 1);
     return responseKey(target?.element ?? null);
   }
-  type SpeechRequest = {message: string; cancelled: boolean};
   type ReplySwitch = {
     origin: string | null; request: SpeechRequest; session: number; path: string;
     timer: number; candidate?: AbortController; requireIdentity: boolean;
@@ -218,9 +217,31 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     }
     if (target && request) return target.message !== request.message;
     // With two unlabelled deliveries either can arrive first. Never guess by order.
-    if (!request && switchAttempt?.requireIdentity) return true;
+    if (!request && switchAttempt?.requireIdentity) {
+      if (!switchAttempt.candidate) failSwitch(switchAttempt);
+      return true;
+    }
     if (!request && !target && cancelledRequests.size && source !== playback.url) return true;
     return cancelledSwitchSession === playback.sessionId && !target && responseLifecycle.startDeadline <= performance.now();
+  }
+  function rememberSpeechSource(source: string, request: SpeechRequest) {
+    speechSources.set(source, request);
+    if (speechSources.size > 64) speechSources.delete(speechSources.keys().next().value!);
+  }
+  async function playIdentifiedStream(media: HTMLMediaElement, source: string, play: () => Promise<void>) {
+    const attempt = switchAttempt;
+    const session = playback.sessionId;
+    if (media.preload === 'none') media.load();
+    const request = await streamingAudio.identify(source);
+    if (request) rememberSpeechSource(source, request);
+    if (source !== (media.src || media.currentSrc) || attempt !== switchAttempt || session !== playback.sessionId ||
+        isCancelledStart(media)) {
+      if (source === (media.src || media.currentSrc)) playback.recoverDisplacedHost(media);
+      throw new DOMException('Reply switch cancelled', 'AbortError');
+    }
+    if (attempt) return playSwitchTarget(attempt, media, play);
+    attachMedia(media, 'identified stream', responseLifecycle.manualRequested);
+    return play();
   }
   async function playSwitchTarget(attempt: ReplySwitch, media: HTMLMediaElement, play: () => Promise<void>) {
     attempt.candidate?.abort();
@@ -884,10 +905,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       urlObj.createObjectURL = function (object: any) {
         const url = originalCreate(object);
         const request = speechBlobs.get(object) ?? (object instanceof PAGE.Blob && !looksLikeAudio(url, object.type) ? null : dispatchingSpeech);
-        if (request) {
-          speechSources.set(url, request);
-          if (speechSources.size > 64) speechSources.delete(speechSources.keys().next().value!);
-        }
+        if (request) rememberSpeechSource(url, request);
         if (PAGE.MediaSource && object instanceof PAGE.MediaSource) streamingAudio.register(object, url);
 
         try {
@@ -924,8 +942,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       async function wrappedFetch(...args: any[]) {
         const inputURL = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href || '';
         const signal = args[1]?.signal || args[0]?.signal;
-        const capture = looksLikeAudio(inputURL, '') && !signal?.aborted ? streamingAudio.begin(signal) : null;
-        const request = capture && speechRequest(inputURL);
+        const audio = looksLikeAudio(inputURL, '') && !signal?.aborted;
+        const request = audio ? speechRequest(inputURL) : null;
+        const capture = audio ? streamingAudio.begin(signal, request ?? undefined) : null;
         let response: Response;
         try {
           // ChatGPT aborts its reader on Pause. Keep only the recognized audio
@@ -964,6 +983,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
               capture ? () => streamingAudio.progress(capture) : undefined);
             if (capture) streamingAudio.complete(capture, pending);
             void pending.catch(() => {});
+            if (request && capture) streamingAudio.trackResponse(response, capture);
           } else if (capture) streamingAudio.complete(capture, Promise.reject(new Error('Not audio')));
         } catch (_) {}
 
@@ -1012,27 +1032,25 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
       proto.send = function (...args: any[]) {
         const request = speechRequest(this.__cgptRAURL || '');
-        this.addEventListener(
-          "load",
-          () => {
-            try {
-              const type = this.getResponseHeader("content-type") || "";
-              const url = this.responseURL || this.__cgptRAURL || "";
-
-              if (!looksLikeAudio(url, type)) return;
-
-              if (this.response instanceof PAGE.Blob) {
-                if (request) speechBlobs.set(this.response, request);
-                rememberAudioBlob(this.response, url);
-              } else if (this.response instanceof PAGE.ArrayBuffer) {
-                rememberAudioBlob(new Blob([this.response], { type }), url);
-              }
-            } catch (_) {}
-          },
-          { once: true },
-        );
-
-        return originalSend.apply(this, args);
+        const done = () => {
+          if (this.readyState !== PAGE.XMLHttpRequest.DONE) return;
+          this.removeEventListener('readystatechange', done);
+          try {
+            const type = this.getResponseHeader("content-type") || "";
+            const url = this.responseURL || this.__cgptRAURL || "";
+            if (!looksLikeAudio(url, type)) return;
+            if (this.response instanceof PAGE.Blob) {
+              if (request) speechBlobs.set(this.response, request);
+              rememberAudioBlob(this.response, url);
+            } else if (this.response instanceof PAGE.ArrayBuffer) {
+              rememberAudioBlob(new Blob([this.response], { type }), url);
+            }
+          } catch (_) {}
+        };
+        // DONE precedes load even when the page assigned onload before send().
+        this.addEventListener('readystatechange', done);
+        try { return originalSend.apply(this, args); }
+        catch (error) { this.removeEventListener('readystatechange', done); throw error; }
       };
 
       Object.defineProperty(proto, "__cgptRAXHRHook", {
@@ -1165,6 +1183,11 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         let isReadAloud = false;
         try {
           isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+          const source = this.src || this.currentSrc;
+          if (isReadAloud && (switchAttempt?.requireIdentity || cancelledRequests.size) &&
+              streamingAudio.has(source) && !speechSources.has(source) && source !== playback.url) {
+            return playIdentifiedStream(this, source, () => originalPlay.apply(this, args));
+          }
           if (isReadAloud && isCancelledStart(this)) {
             playback.recoverDisplacedHost(this);
             return Promise.reject(new DOMException('Reply switch cancelled', 'AbortError'));
