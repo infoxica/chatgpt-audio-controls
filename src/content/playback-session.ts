@@ -133,6 +133,7 @@ export class PlaybackSession {
           if (media.paused) this.wantsPlay = this.advancing = false;
         } else if (!media.paused && media.currentTime > this.playAnchor) {
           this.advancing = true;
+          this.savedTime = media.currentTime;
           clearTimeout(this.playTimer);
         }
         this.changed(media);
@@ -212,12 +213,21 @@ export class PlaybackSession {
     }
   }
 
-  private takeOwnership(): void {
+  recoverDisplacedHost(media: HTMLMediaElement): void {
+    if (this.owned || this.media !== media || this.source === (media.src || media.currentSrc)) return;
+    const resume = this.wantsPlay;
+    this.takeOwnership(true);
+    if (resume) this.toggle();
+  }
+
+  private takeOwnership(displaced = false): void {
     const host = this.media;
     if (!host) return;
     this.report('pause');
-    this.savedTime = host.ended ? 0 : host.currentTime || 0;
-    if (Number.isFinite(host.duration) && host.duration > 0) this.savedDuration = host.duration;
+    if (!displaced) {
+      this.savedTime = host.ended ? 0 : host.currentTime || 0;
+      if (Number.isFinite(host.duration) && host.duration > 0) this.savedDuration = host.duration;
+    }
     const owned = new Audio();
     owned.preload = 'auto';
     owned.playbackRate = host.playbackRate;

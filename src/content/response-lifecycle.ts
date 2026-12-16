@@ -121,7 +121,7 @@ export class ResponseLifecycle {
       }
       this.pending = { element: r.element, deadline: now + 30000 };
       this.current = r.element;
-      this.requestedId = r.id;
+      this.requestedId = responseKey(r.element);
       r.read.click();
     }
   }

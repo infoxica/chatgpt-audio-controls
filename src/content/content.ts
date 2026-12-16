@@ -153,16 +153,40 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     if (delay > 0) pendingRefresh = window.setTimeout(syncResponses, delay + 1);
     return responseKey(target?.element ?? null);
   }
-  type ReplySwitch = {origin: string | null; session: number; path: string; timer: number; candidate?: AbortController};
+  type SpeechRequest = {message: string; cancelled: boolean};
+  type ReplySwitch = {
+    origin: string | null; request: SpeechRequest; session: number; path: string;
+    timer: number; candidate?: AbortController; requireIdentity: boolean;
+  };
   let switchAttempt: ReplySwitch | null = null;
   let cancelledSwitchSession: number | null = null;
+  let dispatchingSpeech: SpeechRequest | null = null;
+  const speechBlobs = new WeakMap<Blob, SpeechRequest>();
+  const speechSources = new Map<string, SpeechRequest>();
+  const cancelledRequests = new Set<SpeechRequest>();
+  function speechRequest(source: string) {
+    if (!source.includes('/backend-api/synthesize')) return dispatchingSpeech;
+    const url = URL.parse(source, location.href);
+    const message = url?.origin === location.origin && url.pathname === '/backend-api/synthesize' && url.searchParams.get('message_id');
+    if (!message) return dispatchingSpeech;
+    if (switchAttempt?.request.message === message) return switchAttempt.request;
+    return Array.from(cancelledRequests).find(request => request.message === message) ?? {message, cancelled:false};
+  }
   let replyButtons: HTMLButtonElement[] = [];
-  function clearSwitch(restore = false) {
+  function clearSwitch(outcome: 'restore' | 'commit' | 'cancel' = 'cancel') {
     const attempt = switchAttempt;
     if (!attempt) return;
     switchAttempt = null;
     clearTimeout(attempt.timer);
-    if (restore && location.pathname === attempt.path && playback.sessionId === attempt.session) {
+    if (outcome !== 'commit') {
+      const request = attempt.request;
+      request.cancelled = true;
+      if (!attempt.candidate) {
+        cancelledRequests.add(request);
+        window.setTimeout(() => cancelledRequests.delete(request), 30000);
+      }
+    }
+    if (outcome === 'restore' && location.pathname === attempt.path && playback.sessionId === attempt.session) {
       cancelledSwitchSession = attempt.session;
       responseLifecycle.restoreAssociation(attempt.origin);
     }
@@ -170,17 +194,33 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }
   function failSwitch(attempt: ReplySwitch) {
     if (switchAttempt !== attempt) return;
-    clearSwitch(true);
+    clearSwitch('restore');
     if (location.pathname !== attempt.path) return;
     showStatus(recoveryCopy().playError, true);
     updateControls();
     syncResponses();
   }
-  function isCancelledStart() {
-    // Native blob URLs carry no reply ID. Require a new Read Aloud intent
-    // before accepting another host while the restored session is current.
-    return cancelledSwitchSession === playback.sessionId && !switchAttempt &&
-      responseLifecycle.startDeadline <= performance.now();
+  function isCancelledStart(media: HTMLMediaElement) {
+    const source = media.src || media.currentSrc;
+    let request = speechSources.get(source) ?? speechRequest(source);
+    const target = switchAttempt?.request;
+    if (request?.cancelled) {
+      if (cancelledRequests.delete(request) && switchAttempt && !cancelledRequests.size) {
+        switchAttempt.requireIdentity = false;
+      }
+      // A later explicit click can reuse ChatGPT's cached URL for the same reply.
+      const selected = responseLifecycle.response;
+      const requested = target?.message ?? (selected && responseLifecycle.startDeadline > performance.now()
+        ? selectionId(selected) || responseKey(selected) : null);
+      if (requested !== request.message) return true;
+      request = target ?? {message:requested, cancelled:false};
+      if (speechSources.has(source)) speechSources.set(source, request);
+    }
+    if (target && request) return target.message !== request.message;
+    // With two unlabelled deliveries either can arrive first. Never guess by order.
+    if (!request && switchAttempt?.requireIdentity) return true;
+    if (!request && !target && cancelledRequests.size && source !== playback.url) return true;
+    return cancelledSwitchSession === playback.sessionId && !target && responseLifecycle.startDeadline <= performance.now();
   }
   async function playSwitchTarget(attempt: ReplySwitch, media: HTMLMediaElement, play: () => Promise<void>) {
     attempt.candidate?.abort();
@@ -225,21 +265,28 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const rows = observeResponses();
     const row = neighbor(rows, step);
     if (!row?.read) return;
-    if (!responseKey(row.element)) return;
+    const message = selectionId(row.element) || responseKey(row.element);
+    if (!message) return;
     const origin = responseLifecycle.messageId, session = playback.sessionId, path = location.pathname;
     if (!canRead(row)) { showStatus(recoveryCopy().playError, true); return; }
     playback.pauseForSwitch();
     retryIntent++;
     reloadRead = null;
     responseLifecycle.manual(row.element);
-    const attempt: ReplySwitch = {origin, session, path, timer: window.setTimeout(() => failSwitch(attempt), 30000)};
+    const request = {message, cancelled:false};
+    const attempt: ReplySwitch = {
+      origin, request, session, path,
+      requireIdentity: Array.from(cancelledRequests).some(old => old.message !== message),
+      timer: window.setTimeout(() => failSwitch(attempt), 30000)
+    };
     switchAttempt = attempt;
     refreshNavigation();
     updateControls();
     const rect = row.element.getBoundingClientRect();
     const {top, bottom} = replyViewport(rows);
     if (rect.bottom <= top || rect.top >= bottom) row.element.scrollIntoView({block:'start', behavior:'instant'});
-    row.read.click();
+    dispatchingSpeech = request;
+    try { row.read.click(); } finally { dispatchingSpeech = null; }
   }
   let scrollFrame = 0;
   function viewportChanged() {
@@ -813,7 +860,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }, activity => {
     supportPrompts.observe(activity); responseLifecycle.activity(activity);
     if (activity.event === 'start') {
-      clearSwitch();
+      clearSwitch('commit');
       refreshNavigation();
     }
     if (wordExperiment && activity.event === 'start') {
@@ -836,6 +883,11 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
       urlObj.createObjectURL = function (object: any) {
         const url = originalCreate(object);
+        const request = speechBlobs.get(object) ?? (object instanceof PAGE.Blob && !looksLikeAudio(url, object.type) ? null : dispatchingSpeech);
+        if (request) {
+          speechSources.set(url, request);
+          if (speechSources.size > 64) speechSources.delete(speechSources.keys().next().value!);
+        }
         if (PAGE.MediaSource && object instanceof PAGE.MediaSource) streamingAudio.register(object, url);
 
         try {
@@ -849,6 +901,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       };
 
       urlObj.revokeObjectURL = function (url: string) {
+        speechSources.delete(url);
         removeBlobURL(url);
         return originalRevoke(url);
       };
@@ -872,6 +925,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         const inputURL = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href || '';
         const signal = args[1]?.signal || args[0]?.signal;
         const capture = looksLikeAudio(inputURL, '') && !signal?.aborted ? streamingAudio.begin(signal) : null;
+        const request = capture && speechRequest(inputURL);
         let response: Response;
         try {
           // ChatGPT aborts its reader on Pause. Keep only the recognized audio
@@ -898,6 +952,14 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
           const type = response.headers?.get("content-type") || "";
 
           if (looksLikeAudio(requestURL, type)) {
+            if (request) {
+              const blob = response.blob.bind(response);
+              response.blob = async () => {
+                const data = await blob();
+                speechBlobs.set(data, request);
+                return data;
+              };
+            }
             const pending = readAudio(response.clone(), capture?.retentionController.signal,
               capture ? () => streamingAudio.progress(capture) : undefined);
             if (capture) streamingAudio.complete(capture, pending);
@@ -949,6 +1011,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       };
 
       proto.send = function (...args: any[]) {
+        const request = speechRequest(this.__cgptRAURL || '');
         this.addEventListener(
           "load",
           () => {
@@ -959,6 +1022,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
               if (!looksLikeAudio(url, type)) return;
 
               if (this.response instanceof PAGE.Blob) {
+                if (request) speechBlobs.set(this.response, request);
                 rememberAudioBlob(this.response, url);
               } else if (this.response instanceof PAGE.ArrayBuffer) {
                 rememberAudioBlob(new Blob([this.response], { type }), url);
@@ -1019,6 +1083,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const source = media.src || media.currentSrc || "";
     return (
       blobURLMap.has(source) ||
+      speechSources.has(source) ||
       streamingAudio.has(source) ||
       looksLikeAudio(source, "")
     );
@@ -1100,7 +1165,8 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         let isReadAloud = false;
         try {
           isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
-          if (isReadAloud && isCancelledStart()) {
+          if (isReadAloud && isCancelledStart(this)) {
+            playback.recoverDisplacedHost(this);
             return Promise.reject(new DOMException('Reply switch cancelled', 'AbortError'));
           }
           if (isReadAloud && switchAttempt) {
@@ -1952,7 +2018,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       scheduleLayoutSync(); return;
     }
     if (command === 'open-settings') { window.postMessage({ source: 'chatgpt-audio-controls-settings-bridge', type: 'CGPT_RA_OPEN_SETTINGS' }, '*'); if (standalone) openStandaloneSettings(settingsCache || DEFAULT_SETTINGS, value => { settingsCache = value; syncResponses(); readyToast.clear(); applyI18nLabels(); scheduleLayoutSync(); }); return; }
-    if (command === 'stop-audio') { clearSwitch(true); retryIntent++; playback.stop(); syncResponses(); return; }
+    if (command === 'stop-audio') { clearSwitch('restore'); retryIntent++; playback.stop(); syncResponses(); return; }
     if (command === 'play-pause') return togglePlayback();
     if (!activeMedia) return;
     if (command === 'regenerate-audio') { void regenerateAudio(); return; }
@@ -1994,7 +2060,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
       if (!media.paused && !media.ended && !playback.isOwned(media) && isReadAloudMedia(media)) {
         if (switchAttempt) return;
-        if (isCancelledStart()) { media.pause(); return; }
+        if (isCancelledStart(media)) { playback.recoverDisplacedHost(media); media.pause(); return; }
         attachMedia(media, "DOM fallback");
       }
     });
@@ -2046,6 +2112,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const resetResponse = () => {
       clearSwitch();
       cancelledSwitchSession = null;
+      cancelledRequests.clear();
       responseLifecycle.reset();
       if (wordExperiment) { wordPlayer?.cancel(); wordResponse = null; wordIntent = null; }
       syncResponses();

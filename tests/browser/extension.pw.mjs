@@ -389,6 +389,66 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
       await page.close();
     });
   }
+  for (const reused of [false,true]) for (const lateFirst of [true,false]) {
+    test(`overlapping switches reject cancelled audio ${lateFirst ? 'before' : 'after'} replacement on ${reused ? 'reused' : 'separate'} host`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view', notifyDownloadReady:false});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      const replacement = wav();
+      replacement.writeInt16LE(123,44);
+      await page.route(reused ? '**/speech.wav?*' : '**/backend-api/synthesize?*', route => route.fulfill({
+        contentType:'audio/wav', body:route.request().url().endsWith('=c') ? replacement : wav()
+      }));
+      await page.evaluate(reused => {
+        document.querySelector('main').innerHTML = ['c','a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        window.deliveries = {};
+        for (const button of document.querySelectorAll('article button')) button.onclick = async () => {
+          const id = button.previousElementSibling.dataset.messageId;
+          if (id === 'a') return start();
+          const media = reused ? host : new Audio();
+          // One path carries only the initiating click, the other an asynchronous synthesis ID.
+          if (!reused) await Promise.resolve();
+          const response = await fetch((reused ? '/speech.wav?clip=' : '/backend-api/synthesize?message_id=') + id);
+          const blob = await response.blob();
+          deliveries[id] = async () => {
+            media.src = URL.createObjectURL(blob);
+            try { await media.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+        };
+        document.querySelector('[data-message-id=a]').scrollIntoView({block:'center'});
+      }, reused);
+      await page.locator('.cgpt-ra-play').click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      const prev = page.getByRole('button',{name:'Previous reply',exact:true});
+      await next.click();
+      await page.waitForFunction(() => !!deliveries.b);
+      await page.locator('.cgpt-ra-stop').click();
+      await prev.click();
+      await page.waitForFunction(() => !!deliveries.c);
+      if (lateFirst) {
+        expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+        await expect(page.locator('.cgpt-ra-play')).toHaveAttribute('aria-busy','true');
+        await expect(next).toBeDisabled();
+      }
+      expect(await page.evaluate(() => deliveries.c())).toBe('playing');
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      const before = await time(page);
+      if (!lateFirst) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+      await expect.poll(() => time(page)).toBeGreaterThan(before);
+      await expect(prev).toBeDisabled();
+      await expect(next).toBeEnabled();
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(replacement);
+      await setting(page, {language:'en', firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
   test('a failed reply switch retains the prior audio and allows an explicit retry after remount', async () => {
     test.setTimeout(60000);
     const page = await open();
@@ -498,6 +558,40 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     expect(await page.evaluate(() => window.firstReads)).toBe(1);
     await play.click();
     expect(await page.evaluate(() => window.firstReads)).toBe(2);
+    await page.close();
+  });
+  test('autoplay preserves the message ID when the rail remounts before playback', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await layout(page, profile({preset:'composer'}));
+    await setting(page, {language:'en',autoReadResponses:true,firstPlayReply:'in-view',notifyDownloadReady:false});
+    await page.evaluate(() => {
+      history.replaceState({},'', '/c/remount');
+      const main = document.querySelector('main');
+      main.setAttribute('data-rail-chat-transcript','');
+      window.turn = id => `<article data-turn-key="turn-${id}"><p data-chatgpt-assistant-response data-final-response
+        data-message-id="message-${id}">Reply ${id}</p><button data-testid="voice-play-turn-action-button">Read aloud</button></article>`;
+      main.innerHTML = turn('previous');
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.evaluate(() => {
+      document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true}));
+      document.querySelector('main').insertAdjacentHTML('beforeend',turn('target'));
+      const response = document.querySelector('[data-message-id=message-target]');
+      response.nextElementSibling.onclick = () => {
+        response.replaceWith(response.cloneNode(true));
+        window.requested = true;
+      };
+    });
+    await page.waitForFunction(() => window.requested);
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')); return start(); });
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
+    const dialog = page.waitForEvent('dialog',{timeout:4000});
+    const click = page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await (await dialog).dismiss();
+    await click;
+    await setting(page,{autoReadResponses:false,firstPlayReply:'latest'});
     await page.close();
   });
   test('foreground autoplay starts only new completed responses and Stop suppresses repeats',async()=>{

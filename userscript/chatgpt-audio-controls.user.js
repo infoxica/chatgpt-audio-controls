@@ -10278,7 +10278,7 @@
         }
         this.pending = { element: r.element, deadline: now + 30000 };
         this.current = r.element;
-        this.requestedId = r.id;
+        this.requestedId = responseKey(r.element);
         r.read.click();
       }
     }
@@ -23336,6 +23336,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
               this.wantsPlay = this.advancing = false;
           } else if (!media.paused && media.currentTime > this.playAnchor) {
             this.advancing = true;
+            this.savedTime = media.currentTime;
             clearTimeout(this.playTimer);
           }
           this.changed(media);
@@ -23421,14 +23422,24 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
           this.candidate = null;
       }
     }
-    takeOwnership() {
+    recoverDisplacedHost(media) {
+      if (this.owned || this.media !== media || this.source === (media.src || media.currentSrc))
+        return;
+      const resume = this.wantsPlay;
+      this.takeOwnership(true);
+      if (resume)
+        this.toggle();
+    }
+    takeOwnership(displaced = false) {
       const host = this.media;
       if (!host)
         return;
       this.report("pause");
-      this.savedTime = host.ended ? 0 : host.currentTime || 0;
-      if (Number.isFinite(host.duration) && host.duration > 0)
-        this.savedDuration = host.duration;
+      if (!displaced) {
+        this.savedTime = host.ended ? 0 : host.currentTime || 0;
+        if (Number.isFinite(host.duration) && host.duration > 0)
+          this.savedDuration = host.duration;
+      }
       const owned = new Audio;
       owned.preload = "auto";
       owned.playbackRate = host.playbackRate;
@@ -23970,14 +23981,37 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     }
     let switchAttempt = null;
     let cancelledSwitchSession = null;
+    let dispatchingSpeech = null;
+    const speechBlobs = new WeakMap;
+    const speechSources = new Map;
+    const cancelledRequests = new Set;
+    function speechRequest(source) {
+      if (!source.includes("/backend-api/synthesize"))
+        return dispatchingSpeech;
+      const url = URL.parse(source, location.href);
+      const message = url?.origin === location.origin && url.pathname === "/backend-api/synthesize" && url.searchParams.get("message_id");
+      if (!message)
+        return dispatchingSpeech;
+      if (switchAttempt?.request.message === message)
+        return switchAttempt.request;
+      return Array.from(cancelledRequests).find((request) => request.message === message) ?? { message, cancelled: false };
+    }
     let replyButtons = [];
-    function clearSwitch(restore = false) {
+    function clearSwitch(outcome = "cancel") {
       const attempt = switchAttempt;
       if (!attempt)
         return;
       switchAttempt = null;
       clearTimeout(attempt.timer);
-      if (restore && location.pathname === attempt.path && playback.sessionId === attempt.session) {
+      if (outcome !== "commit") {
+        const request = attempt.request;
+        request.cancelled = true;
+        if (!attempt.candidate) {
+          cancelledRequests.add(request);
+          window.setTimeout(() => cancelledRequests.delete(request), 30000);
+        }
+      }
+      if (outcome === "restore" && location.pathname === attempt.path && playback.sessionId === attempt.session) {
         cancelledSwitchSession = attempt.session;
         responseLifecycle.restoreAssociation(attempt.origin);
       }
@@ -23986,15 +24020,36 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     function failSwitch(attempt) {
       if (switchAttempt !== attempt)
         return;
-      clearSwitch(true);
+      clearSwitch("restore");
       if (location.pathname !== attempt.path)
         return;
       showStatus(recoveryCopy().playError, true);
       updateControls();
       syncResponses();
     }
-    function isCancelledStart() {
-      return cancelledSwitchSession === playback.sessionId && !switchAttempt && responseLifecycle.startDeadline <= performance.now();
+    function isCancelledStart(media) {
+      const source = media.src || media.currentSrc;
+      let request = speechSources.get(source) ?? speechRequest(source);
+      const target = switchAttempt?.request;
+      if (request?.cancelled) {
+        if (cancelledRequests.delete(request) && switchAttempt && !cancelledRequests.size) {
+          switchAttempt.requireIdentity = false;
+        }
+        const selected = responseLifecycle.response;
+        const requested = target?.message ?? (selected && responseLifecycle.startDeadline > performance.now() ? selectionId(selected) || responseKey(selected) : null);
+        if (requested !== request.message)
+          return true;
+        request = target ?? { message: requested, cancelled: false };
+        if (speechSources.has(source))
+          speechSources.set(source, request);
+      }
+      if (target && request)
+        return target.message !== request.message;
+      if (!request && switchAttempt?.requireIdentity)
+        return true;
+      if (!request && !target && cancelledRequests.size && source !== playback.url)
+        return true;
+      return cancelledSwitchSession === playback.sessionId && !target && responseLifecycle.startDeadline <= performance.now();
     }
     async function playSwitchTarget(attempt, media, play) {
       attempt.candidate?.abort();
@@ -24048,7 +24103,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const row = neighbor(rows, step);
       if (!row?.read)
         return;
-      if (!responseKey(row.element))
+      const message = selectionId(row.element) || responseKey(row.element);
+      if (!message)
         return;
       const origin = responseLifecycle.messageId, session = playback.sessionId, path = location.pathname;
       if (!canRead(row)) {
@@ -24059,7 +24115,15 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       retryIntent++;
       reloadRead = null;
       responseLifecycle.manual(row.element);
-      const attempt = { origin, session, path, timer: window.setTimeout(() => failSwitch(attempt), 30000) };
+      const request = { message, cancelled: false };
+      const attempt = {
+        origin,
+        request,
+        session,
+        path,
+        requireIdentity: Array.from(cancelledRequests).some((old) => old.message !== message),
+        timer: window.setTimeout(() => failSwitch(attempt), 30000)
+      };
       switchAttempt = attempt;
       refreshNavigation();
       updateControls();
@@ -24067,7 +24131,12 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const { top, bottom } = replyViewport(rows);
       if (rect.bottom <= top || rect.top >= bottom)
         row.element.scrollIntoView({ block: "start", behavior: "instant" });
-      row.read.click();
+      dispatchingSpeech = request;
+      try {
+        row.read.click();
+      } finally {
+        dispatchingSpeech = null;
+      }
     }
     let scrollFrame = 0;
     function viewportChanged() {
@@ -24656,7 +24725,7 @@ Shift + click · ` + labels.regenerate;
       supportPrompts.observe(activity);
       responseLifecycle.activity(activity);
       if (activity.event === "start") {
-        clearSwitch();
+        clearSwitch("commit");
         refreshNavigation();
       }
       if (wordExperiment && activity.event === "start") {
@@ -24688,6 +24757,12 @@ Shift + click · ` + labels.regenerate;
         const originalRevoke = urlObj.revokeObjectURL.bind(urlObj);
         urlObj.createObjectURL = function(object) {
           const url = originalCreate(object);
+          const request = speechBlobs.get(object) ?? (object instanceof PAGE.Blob && !looksLikeAudio(url, object.type) ? null : dispatchingSpeech);
+          if (request) {
+            speechSources.set(url, request);
+            if (speechSources.size > 64)
+              speechSources.delete(speechSources.keys().next().value);
+          }
           if (PAGE.MediaSource && object instanceof PAGE.MediaSource)
             streamingAudio.register(object, url);
           try {
@@ -24699,6 +24774,7 @@ Shift + click · ` + labels.regenerate;
           return url;
         };
         urlObj.revokeObjectURL = function(url) {
+          speechSources.delete(url);
           removeBlobURL(url);
           return originalRevoke(url);
         };
@@ -24719,6 +24795,7 @@ Shift + click · ` + labels.regenerate;
           const inputURL = typeof args[0] === "string" ? args[0] : args[0]?.url || args[0]?.href || "";
           const signal = args[1]?.signal || args[0]?.signal;
           const capture = looksLikeAudio(inputURL, "") && !signal?.aborted ? streamingAudio.begin(signal) : null;
+          const request = capture && speechRequest(inputURL);
           let response;
           try {
             const init = capture ? { ...args[1], signal: capture.controller.signal } : null;
@@ -24741,6 +24818,14 @@ Shift + click · ` + labels.regenerate;
             const requestURL = typeof args[0] === "string" ? args[0] : args[0]?.url || response.url || "";
             const type = response.headers?.get("content-type") || "";
             if (looksLikeAudio(requestURL, type)) {
+              if (request) {
+                const blob = response.blob.bind(response);
+                response.blob = async () => {
+                  const data = await blob();
+                  speechBlobs.set(data, request);
+                  return data;
+                };
+              }
               const pending = readAudio(response.clone(), capture?.retentionController.signal, capture ? () => streamingAudio.progress(capture) : undefined);
               if (capture)
                 streamingAudio.complete(capture, pending);
@@ -24787,6 +24872,7 @@ Shift + click · ` + labels.regenerate;
           return originalOpen.call(this, method, url, ...rest);
         };
         proto.send = function(...args) {
+          const request = speechRequest(this.__cgptRAURL || "");
           this.addEventListener("load", () => {
             try {
               const type = this.getResponseHeader("content-type") || "";
@@ -24794,6 +24880,8 @@ Shift + click · ` + labels.regenerate;
               if (!looksLikeAudio(url, type))
                 return;
               if (this.response instanceof PAGE.Blob) {
+                if (request)
+                  speechBlobs.set(this.response, request);
                 rememberAudioBlob(this.response, url);
               } else if (this.response instanceof PAGE.ArrayBuffer) {
                 rememberAudioBlob(new Blob([this.response], { type }), url);
@@ -24840,7 +24928,7 @@ Shift + click · ` + labels.regenerate;
       if (media.tagName !== "AUDIO")
         return false;
       const source = media.src || media.currentSrc || "";
-      return blobURLMap.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
+      return blobURLMap.has(source) || speechSources.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
     }
     function attachMedia(media, reason = "detected", explicitNativePlay = false) {
       if (!media || playback.isOwned(media) || typeof media.play !== "function" || !isReadAloudMedia(media))
@@ -24915,7 +25003,8 @@ Shift + click · ` + labels.regenerate;
           let isReadAloud = false;
           try {
             isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
-            if (isReadAloud && isCancelledStart()) {
+            if (isReadAloud && isCancelledStart(this)) {
+              playback.recoverDisplacedHost(this);
               return Promise.reject(new DOMException("Reply switch cancelled", "AbortError"));
             }
             if (isReadAloud && switchAttempt) {
@@ -25718,7 +25807,7 @@ Shift + click · ` + labels.regenerate;
         return;
       }
       if (command === "stop-audio") {
-        clearSwitch(true);
+        clearSwitch("restore");
         retryIntent++;
         playback.stop();
         syncResponses();
@@ -25772,7 +25861,8 @@ Shift + click · ` + labels.regenerate;
         if (!media.paused && !media.ended && !playback.isOwned(media) && isReadAloudMedia(media)) {
           if (switchAttempt)
             return;
-          if (isCancelledStart()) {
+          if (isCancelledStart(media)) {
+            playback.recoverDisplacedHost(media);
             media.pause();
             return;
           }
@@ -25823,6 +25913,7 @@ Shift + click · ` + labels.regenerate;
       const resetResponse = () => {
         clearSwitch();
         cancelledSwitchSession = null;
+        cancelledRequests.clear();
         responseLifecycle.reset();
         if (wordExperiment) {
           wordPlayer?.cancel();

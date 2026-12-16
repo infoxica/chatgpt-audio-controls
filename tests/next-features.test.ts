@@ -52,6 +52,26 @@ test('autoplay consumes interrupted and busy completions without queuing, and pa
   c.scan('/c/a',false,true,false,[row('auto')]); c.submitted(); c.scan('/c/a',false,true,false,[row('disabled')]); expect(reads).toBe(1);
 });
 
+test('autoplay keeps the assistant ID even when audio starts between unmount and remount', () => {
+  const c = new ResponseLifecycle(() => {}, () => {});
+  const row = () => ({
+    id:'turn-target', streaming:false,
+    element:{isConnected:true, dataset:{messageId:'message-target'}} as HTMLElement,
+    read:{click() {}, disabled:false} as HTMLButtonElement,
+  });
+  const original = row();
+  c.scan('/c/chat',true,true,false,[]);
+  c.submitted();
+  c.scan('/c/chat',true,true,false,[original]);
+  Object.assign(original.element, {isConnected:false});
+  c.scan('/c/chat',true,true,false,[]);
+  c.activity({session:1,event:'start',position:0,duration:10,rate:1,advancing:true,now:0});
+  expect(c.messageId).toBe('message-target');
+  const replacement = row();
+  c.scan('/c/chat',true,true,true,[replacement]);
+  expect(c.response).toBe(replacement.element);
+  expect(c.isAutomatic(1)).toBe(true);
+});
 test('autoplay ignores history, background completions and duplicates; Stop cannot complete it', () => {
   let reads = 0, expanded = 0, collapsed = 0;
   const controller = new ResponseLifecycle(() => expanded++, () => collapsed++);
