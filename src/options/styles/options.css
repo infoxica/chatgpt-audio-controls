@@ -334,60 +334,6 @@ h1, h2, h3, h4, h5, h6 {
   margin-top: -8px;
 }
 
-/* Custom Seek / Range Input in options */
-.custom-range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
-  color: var(--text-primary);
-  background: transparent;
-}
-
-.custom-range::-webkit-slider-runnable-track {
-  height: 3px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  transition: height 0.12s ease, background 0.12s ease;
-}
-
-[data-theme='light'] .custom-range::-webkit-slider-runnable-track {
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.custom-range:hover::-webkit-slider-runnable-track,
-.custom-range:focus-visible::-webkit-slider-runnable-track {
-  height: 5px;
-  background: var(--accent);
-}
-
-.custom-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  margin-top: -4.5px;
-  border: 0;
-  border-radius: 50%;
-  background: #ffffff;
-  transition: transform 0.12s ease;
-}
-
-[data-theme='light'] .custom-range::-webkit-slider-thumb {
-  background: var(--text-primary);
-}
-
-.custom-range:hover::-webkit-slider-thumb {
-  transform: scale(1.2);
-  background: var(--accent);
-}
-
 /* FAQ Accordion */
 .faq-item {
   border: 1px solid var(--border-color);

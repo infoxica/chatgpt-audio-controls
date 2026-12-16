@@ -11,6 +11,8 @@ export const LUCIDE_ICONS: Record<string, string> = {
   "chevron-down": '<path d="m6 9 6 6 6-6"></path>',
   "grip-vertical": '<circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="19" r="1"></circle>',
   play: '<polygon points="6 3 20 12 6 21 6 3"></polygon>',
+  "skip-back": '<path d="M5 4v16m14-15L8 12l11 7Z"/>',
+  "skip-forward": '<path d="M19 4v16M5 5l11 7-11 7Z"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>',
   square: '<rect x="5" y="5" width="14" height="14" rx="2"></rect>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line>',

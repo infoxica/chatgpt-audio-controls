@@ -1,4 +1,5 @@
-import { LayoutSettings, DownloadNotificationSettings, PlaybackAutomationSettings } from '../../shared/LayoutSettings';
+import { VolumeRange } from '../../shared/SettingsControls';
+import { LayoutSettings, LayoutReset, useLayoutSettings, DownloadNotificationSettings, PlaybackAutomationSettings } from '../../shared/LayoutSettings';
 import { VisibilitySettings } from "../../shared/VisibilitySettings";
 import { platformKeys } from '../../shared/shortcuts';
 import React from "react";
@@ -18,14 +19,11 @@ export const QuickControls: React.FC<QuickControlsProps> = ({
   onUpdateSettings,
   t,
 }) => {
+  const layout = useLayoutSettings();
   const handleSpeedChange = (speed: number) => {
     onUpdateSettings({ defaultSpeed: speed });
   };
 
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
-    onUpdateSettings({ defaultVolume: val });
-  };
 
   const toggleMute = () => {
     if (settings.defaultVolume > 0) {
@@ -40,7 +38,7 @@ export const QuickControls: React.FC<QuickControlsProps> = ({
       <VisibilitySettings settings={settings} onUpdateSettings={onUpdateSettings} />
       <PlaybackAutomationSettings settings={settings} onUpdateSettings={onUpdateSettings} />
       <DownloadNotificationSettings settings={settings} onUpdateSettings={onUpdateSettings} />
-      <LayoutSettings language={settings.language} />
+      <LayoutSettings model={layout} language={settings.language} />
       {/* Speed Presets */}
       <div className="section-card">
         <div className="section-title">
@@ -79,16 +77,7 @@ export const QuickControls: React.FC<QuickControlsProps> = ({
           >
             {settings.defaultVolume > 0 ? <Volume2 size={15} /> : <VolumeX size={15} />}
           </button>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={settings.defaultVolume}
-            onChange={handleVolumeChange}
-            className="custom-range"
-            aria-label={t.content.tooltips.volumeSlider}
-          />
+          <VolumeRange value={settings.defaultVolume} label={t.content.tooltips.volumeSlider} onChange={defaultVolume => onUpdateSettings({defaultVolume})} />
         </div>
       </div>
 
@@ -130,6 +119,7 @@ export const QuickControls: React.FC<QuickControlsProps> = ({
           </label>
         </div>
       </div>
+      <LayoutReset model={layout} language={settings.language} />
     </div>
   );
 };

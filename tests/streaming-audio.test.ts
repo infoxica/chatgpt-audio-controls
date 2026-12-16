@@ -94,6 +94,46 @@ test('concurrent speech requests match stream bytes rather than completion order
   capture.clearExcept();
 });
 
+test('stream identity follows a tagged view before play without waiting for a cancelled fetch', async () => {
+  const capture = new StreamingAudioCapture();
+  const cancelled = capture.begin(undefined, { message:'b', cancelled:true });
+  const speech = { message:'c', cancelled:false };
+  const current = capture.begin(undefined, speech);
+  const source = {}, buffer = {};
+  capture.register(source, 'blob:replacement');
+  capture.addBuffer(source, buffer);
+  const response = new Response(new Uint8Array([3,4,5]));
+  capture.trackResponse(response, current);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  capture.append(buffer, bytes.subarray(0,2));
+  expect(current.claimed).toBe(false);
+  expect(await capture.identify('blob:replacement')).toBe(speech);
+  expect(cancelled.claimed).toBe(false);
+  const payload = new Blob([bytes]);
+  capture.complete(current, Promise.resolve(payload));
+  expect(await capture.retain('blob:replacement')!).toBe(payload);
+  capture.clearExcept();
+});
+
+test('an ambiguous stream times out without claiming either matching recording', async () => {
+  const clock = captureClock();
+  try {
+    const capture = new StreamingAudioCapture(), source = {}, buffer = {};
+    const bytes = new Uint8Array(4096);
+    const requests = ['b','c'].map(message => capture.begin(undefined,{message,cancelled:message==='b'}));
+    for (const request of requests) capture.complete(request, Promise.resolve(new Blob([bytes])));
+    capture.register(source,'blob:ambiguous');
+    capture.addBuffer(source,buffer);
+    const pending = capture.identify('blob:ambiguous');
+    capture.append(buffer,bytes);
+    await Promise.all(requests.map(r => r.promise));
+    clock.advance(2500);
+    expect(await pending).toBeUndefined();
+    expect(requests.some(r => r.claimed)).toBe(false);
+    capture.clearExcept();
+  } finally { clock.restore(); }
+});
+
 test('mismatched payloads and replaced pending sessions cannot become playable', async () => {
   const capture = new StreamingAudioCapture();
   const request = capture.begin(), source = {}, buffer = {};

@@ -52,6 +52,9 @@ export async function openStandaloneSettings(settings: ExtensionSettings, change
   toggle.type = 'checkbox'; toggle.checked = settings.autoReadResponses === true;
   toggle.onchange = () => { settings = { ...settings, autoReadResponses: toggle.checked }; };
   auto.textContent = nextCopy(settings.language).autoplay; auto.append(toggle); dialog.append(auto);
+  const copy = nextCopy(settings.language);
+  fields(copy.firstPlayReply, [['latest', copy.latestReply], ['in-view', copy.replyInView]], settings.firstPlayReply === 'in-view' ? 'in-view' : 'latest',
+    value => { settings = { ...settings, firstPlayReply: value === 'in-view' ? 'in-view' : 'latest' }; });
   const mic = document.createElement('button'); mic.type = 'button'; mic.textContent = nextCopy(settings.language).dictation;
   mic.onclick = () => { dialog.close(); void toggleDictation(); }; dialog.append(mic);
   for (const text of [nextCopy(settings.language).voiceQuestion, nextCopy(settings.language).voiceAnswer]) { const p = document.createElement('p'); p.textContent = text; dialog.append(p); }

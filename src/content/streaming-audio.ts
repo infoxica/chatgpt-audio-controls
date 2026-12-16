@@ -1,6 +1,8 @@
 // MediaSource URLs are not fetchable. Retain the HTTP payload belonging to the
 // stream instead, before ChatGPT aborts its reader and clears the source on pause.
+export type SpeechRequest = {message: string; cancelled: boolean};
 type AudioRequest = {
+  speech?: SpeechRequest;
   controller: AbortController;
   retentionController: AbortController;
   hostSignal?: AbortSignal;
@@ -13,6 +15,9 @@ type AudioRequest = {
 };
 type AudioStream = {
   request?: AudioRequest;
+  observed?: AudioRequest;
+  identified?: (request?: SpeechRequest) => void;
+  identity?: Promise<SpeechRequest | undefined>;
   candidates: AudioRequest[];
   prefix: Uint8Array;
   promise: Promise<Blob>;
@@ -27,13 +32,14 @@ export class StreamingAudioCapture {
   private sources = new Map<object, AudioStream>();
   private urls = new Map<string, AudioStream>();
   private buffers = new WeakMap<object, AudioStream>();
+  private chunks = new WeakMap<object, AudioRequest>();
 
-  begin(hostSignal?: AbortSignal): AudioRequest {
+  begin(hostSignal?: AbortSignal, speech?: SpeechRequest): AudioRequest {
     let resolve!: AudioRequest['resolve'], reject!: AudioRequest['reject'];
     const promise = new Promise<Blob>((yes, no) => { resolve = yes; reject = no; });
     void promise.catch(() => {});
     const controller = new AbortController();
-    const request: AudioRequest = { controller, retentionController: new AbortController(), hostSignal,
+    const request: AudioRequest = { controller, retentionController: new AbortController(), hostSignal, speech,
       promise, resolve, reject, claimed: false, capturing: true };
     this.requests.add(request);
     this.progress(request);
@@ -98,14 +104,60 @@ export class StreamingAudioCapture {
     if (stream) this.buffers.set(buffer, stream);
   }
 
+  // Keep provenance on the backing buffer so subarray() views still identify
+  // their request, even when two recordings have identical audio prefixes.
+  trackResponse(response: Response, request: AudioRequest): void {
+    const arrayBuffer = response.arrayBuffer.bind(response);
+    response.arrayBuffer = async () => {
+      const data = await arrayBuffer();
+      this.chunks.set(data, request);
+      return data;
+    };
+    const body = response.body;
+    if (!body) return;
+    const getReader = body.getReader.bind(body);
+    body.getReader = ((options?: ReadableStreamGetReaderOptions) => {
+      if (options?.mode === 'byob') return getReader({mode:'byob'});
+      const reader = getReader();
+      const read = reader.read.bind(reader);
+      reader.read = async () => {
+        const result = await read();
+        if (!result.done) this.chunks.set(result.value.buffer, request);
+        return result;
+      };
+      return reader;
+    }) as typeof body.getReader;
+  }
+
+  identify(url: string): Promise<SpeechRequest | undefined> {
+    const stream = this.urls.get(url);
+    if (!stream || stream.request) return Promise.resolve(stream?.request?.speech);
+    if (!stream.identity) {
+      stream.identity = new Promise(resolve => {
+        const timeout = setTimeout(() => resolve(undefined), 2500);
+        stream.identified = speech => { clearTimeout(timeout); resolve(speech); };
+      });
+      this.matchAppended(stream);
+    }
+    return stream.identity;
+  }
+
   append(buffer: object, data: ArrayBuffer | ArrayBufferView): void {
     const stream = this.buffers.get(buffer);
     if (!stream || stream.prefix.length >= 4096) return;
+    const request = this.chunks.get(ArrayBuffer.isView(data) ? data.buffer : data);
     const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
     const length = Math.min(bytes.length, 4096 - stream.prefix.length);
     const prefix = new Uint8Array(stream.prefix.length + length);
     prefix.set(stream.prefix); prefix.set(bytes.subarray(0, length), stream.prefix.length); stream.prefix = prefix;
-    if (stream.active && !stream.request && prefix.length >= 1024) void this.match(stream);
+    if (request && stream.candidates.includes(request)) stream.observed = request;
+    if (stream.active || stream.identity) this.matchAppended(stream);
+  }
+
+  private matchAppended(stream: AudioStream): void {
+    if (stream.request || stream.settled) return;
+    if (stream.observed && !stream.observed.claimed) this.bind(stream, stream.observed);
+    else if (stream.prefix.length >= 1024) void this.match(stream);
   }
 
   private async match(stream: AudioStream): Promise<void> {
@@ -123,6 +175,7 @@ export class StreamingAudioCapture {
 
   private bind(stream: AudioStream, request: AudioRequest): void {
     stream.request = request; request.claimed = true;
+    stream.identified?.(request.speech);
     void request.promise.then(async blob => {
       if (stream.settled) return;
       if (stream.prefix.length && !await this.matches(stream.prefix, blob)) throw new Error('Audio stream mismatch');
@@ -141,7 +194,7 @@ export class StreamingAudioCapture {
     if (!stream.request) {
       const eligible = stream.candidates.filter(request => !request.claimed);
       if (eligible.length === 1) this.bind(stream, eligible[0]);
-      else if (stream.prefix.length >= 1024) void this.match(stream);
+      else this.matchAppended(stream);
     }
     return stream.promise;
   }

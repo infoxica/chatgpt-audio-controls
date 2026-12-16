@@ -16,6 +16,12 @@
 
 // Generated from src/content/content.ts and src/content/player.css. Do not edit.
 (() => {
+  // src/shared/range-fill.ts
+  function rangeFill(value, min, max) {
+    const fraction = max > min ? (value - min) / (max - min) : 0;
+    return Math.max(0, Math.min(100, Number.isFinite(fraction) ? fraction * 100 : 0)) + "%";
+  }
+
   // src/shared/i18n/direction.ts
   function directionForLocale(locale) {
     return ["ar", "fa", "he", "ur"].includes(locale.trim().toLowerCase().split(/[-_]/)[0]) ? "rtl" : "ltr";
@@ -10127,6 +10133,28 @@
     const response = turn?.querySelector(assistant + ', [data-message-author-role="assistant"]');
     return response && readControl(response) === button ? response : null;
   }
+  var canRead = (row) => !row.streaming && row.element.isConnected && !!row.read && row.read.isConnected && !row.read.disabled && row.read.getAttribute("aria-disabled") !== "true" && row.read.getAttribute("aria-pressed") !== "true" && !row.read.closest('[inert], [hidden], [aria-hidden="true"]') && row.read.getClientRects().length > 0;
+  function firstPlayTarget(rows, viewport) {
+    if (!viewport) {
+      const last = rows.at(-1);
+      return last && canRead(last) ? last : null;
+    }
+    if (viewport.bottom <= viewport.top)
+      return null;
+    let nearest = null, distance = Infinity;
+    const middle = (viewport.top + viewport.bottom) / 2;
+    for (const row of rows) {
+      const rect = row.element.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom <= viewport.top || rect.top >= viewport.bottom || !canRead(row))
+        continue;
+      const gap = Math.max(rect.top - middle, middle - rect.bottom, 0);
+      if (gap <= distance) {
+        nearest = row;
+        distance = gap;
+      }
+    }
+    return nearest;
+  }
 
   class ResponseLifecycle {
     expand;
@@ -10144,6 +10172,7 @@
     automaticSession = null;
     progressed = false;
     current = null;
+    requestedId = null;
     manualUntil = 0;
     sessionMessageId = null;
     constructor(expand, collapse) {
@@ -10159,11 +10188,19 @@
     get manualRequested() {
       return !!this.response && performance.now() < this.manualUntil;
     }
+    get startDeadline() {
+      return this.pending?.deadline ?? this.manualUntil;
+    }
     nativeReplay() {
       if (!this.manualRequested)
         return;
       this.sessionMessageId = responseKey(this.current);
       this.manualUntil = 0;
+    }
+    restoreAssociation(id) {
+      this.manualUntil = 0;
+      this.current = null;
+      this.requestedId = this.sessionMessageId = id;
     }
     isAutomatic(session) {
       return this.automaticSession === session;
@@ -10180,7 +10217,8 @@
       this.pending = null;
       this.automaticSession = null;
       this.current = element;
-      if (this.sessionMessageId !== responseKey(element))
+      this.requestedId = responseKey(element);
+      if (this.sessionMessageId !== this.requestedId)
         this.sessionMessageId = null;
       this.manualUntil = performance.now() + 30000;
     }
@@ -10193,6 +10231,7 @@
       this.seen.clear();
       this.interrupted();
       this.current = null;
+      this.requestedId = null;
       this.manualUntil = 0;
       this.sessionMessageId = null;
       this.automaticSession = null;
@@ -10202,6 +10241,9 @@
       if (path !== this.path && !this.adoptsConversation(path))
         this.reset();
       this.path = path;
+      if (!this.current?.isConnected && this.requestedId) {
+        this.current = responses.find((row) => responseKey(row.element) === this.requestedId)?.element ?? null;
+      }
       if (enabled !== this.enabled) {
         this.interrupted();
         this.seen.clear();
@@ -10228,7 +10270,7 @@
         this.armedUntil = 0;
         const deadline = this.candidates.get(r.id) || now + 30000;
         this.candidates.delete(r.id);
-        if (r !== latest || !enabled || !foreground || busy || this.pending || now > deadline)
+        if (r !== latest || !enabled || !foreground || busy || now < this.startDeadline || now > deadline)
           continue;
         if (!r.read || r.read.disabled || r.read.getAttribute?.("aria-disabled") === "true") {
           this.candidates.set(r.id, deadline);
@@ -10236,6 +10278,7 @@
         }
         this.pending = { element: r.element, deadline: now + 30000 };
         this.current = r.element;
+        this.requestedId = responseKey(r.element);
         r.read.click();
       }
     }
@@ -10246,9 +10289,11 @@
         this.sessionMessageId = null;
       if (a.event === "start") {
         this.automaticSession = this.pending && performance.now() <= this.pending.deadline ? a.session : null;
-        if (this.automaticSession === null && performance.now() >= this.manualUntil)
+        if (this.automaticSession === null && performance.now() >= this.manualUntil) {
           this.current = null;
-        this.sessionMessageId = responseKey(this.current);
+          this.requestedId = null;
+        }
+        this.sessionMessageId = responseKey(this.current) ?? this.requestedId;
         this.manualUntil = 0;
         this.progressed = false;
         this.pending = null;
@@ -10289,10 +10334,11 @@
       return rows;
     }
     const generating = !!root.querySelector('[data-testid="stop-button"]');
-    return Array.from(root.querySelectorAll('[data-message-author-role="assistant"][data-message-id]')).map((element) => ({
+    const messages = Array.from(root.querySelectorAll('[data-message-author-role="assistant"][data-message-id]'));
+    return messages.map((element, index) => ({
       id: element.dataset.messageId,
       element,
-      streaming: generating || !!element.querySelector('.result-streaming, [data-is-streaming="true"]') || element.getAttribute("data-is-streaming") === "true",
+      streaming: generating && index === messages.length - 1 || !!element.querySelector('.result-streaming, [data-is-streaming="true"]') || element.getAttribute("data-is-streaming") === "true",
       read: readControl(element)
     }));
   }
@@ -10358,6 +10404,12 @@
   // src/shared/i18n/next.json
   var next_default = {
     es: {
+      previousReply: "Respuesta anterior",
+      nextReply: "Respuesta siguiente",
+      firstPlayHelp: "Pulsa Reproducir o usa su atajo para escuchar la última respuesta. En los ajustes de reproducción puedes elegir la respuesta más cercana al centro de la pantalla.",
+      firstPlayReply: "Al iniciar la lectura en voz alta",
+      latestReply: "Última respuesta",
+      replyInView: "Respuesta visible",
       reloadAudio: "¿Recargar este chat para obtener audio nuevo? Termina de editar o subir archivos primero.",
       regenerate: "Volver a generar el audio de esta respuesta",
       stop: "Detener audio",
@@ -10371,6 +10423,12 @@
       voiceAnswer: "ChatGPT genera la voz y la pronunciación; Audio Controls gestiona la reproducción. Las letras repetidas, la jerga y las grafías inusuales pueden sonar inesperadas. Compara con Leer en voz alta de ChatGPT. Si solo ocurre con la extensión, avísanos para investigarlo."
     },
     fr: {
+      previousReply: "Réponse précédente",
+      nextReply: "Réponse suivante",
+      firstPlayHelp: "Appuyez sur Lecture ou utilisez son raccourci pour écouter la dernière réponse. Dans les réglages de lecture, vous pouvez choisir la réponse la plus proche du centre de l’écran.",
+      firstPlayReply: "Au démarrage de la lecture à voix haute",
+      latestReply: "Dernière réponse",
+      replyInView: "Réponse à l’écran",
       reloadAudio: "Recharger cette discussion pour obtenir un nouvel audio ? Terminez d’abord vos modifications ou envois de fichiers.",
       regenerate: "Redemander l’audio de cette réponse",
       stop: "Arrêter l’audio",
@@ -10384,6 +10442,12 @@
       voiceAnswer: "ChatGPT génère la voix et la prononciation ; Audio Controls gère la lecture. Les lettres répétées, l’argot et les graphies inhabituelles peuvent produire des sons inattendus. Comparez avec la lecture native de ChatGPT. Si le problème apparaît uniquement avec l’extension, signalez-le-nous."
     },
     de: {
+      previousReply: "Vorherige Antwort",
+      nextReply: "Nächste Antwort",
+      firstPlayHelp: "Mit der Wiedergabetaste oder ihrem Tastenkürzel hörst du die neueste Antwort. In den Wiedergabeeinstellungen kannst du die Antwort auswählen, die der Bildschirmmitte am nächsten liegt.",
+      firstPlayReply: "Beim Starten der Vorlesefunktion",
+      latestReply: "Neueste Antwort",
+      replyInView: "Antwort im sichtbaren Bereich",
       reloadAudio: "Diesen Chat für neues Audio neu laden? Bitte zuerst Änderungen und Uploads abschließen.",
       regenerate: "Audio für diese Antwort neu anfordern",
       stop: "Audio stoppen",
@@ -10397,6 +10461,12 @@
       voiceAnswer: "ChatGPT erzeugt Stimme und Aussprache; Audio Controls steuert die Wiedergabe. Wiederholte Buchstaben, Umgangssprache und ungewöhnliche Schreibweisen können unerwartet klingen. Vergleiche die native Vorlesefunktion von ChatGPT. Tritt es nur mit der Erweiterung auf, melde es uns bitte."
     },
     "pt-BR": {
+      previousReply: "Resposta anterior",
+      nextReply: "Próxima resposta",
+      firstPlayHelp: "Use o botão Reproduzir ou seu atalho para ouvir a resposta mais recente. Nas configurações de reprodução, você pode escolher a resposta mais próxima do centro da tela.",
+      firstPlayReply: "Ao iniciar a leitura em voz alta",
+      latestReply: "Resposta mais recente",
+      replyInView: "Resposta visível",
       reloadAudio: "Recarregar esta conversa para gerar um novo áudio? Conclua as edições e os envios de arquivos primeiro.",
       regenerate: "Gerar novamente o áudio desta resposta",
       stop: "Parar áudio",
@@ -10410,6 +10480,12 @@
       voiceAnswer: "O ChatGPT gera a voz e a pronúncia; o Audio Controls controla a reprodução. Letras repetidas, gírias e grafias incomuns podem soar inesperadas. Compare com a leitura nativa do ChatGPT. Se acontecer só com a extensão, avise para investigarmos."
     },
     it: {
+      previousReply: "Risposta precedente",
+      nextReply: "Risposta successiva",
+      firstPlayHelp: "Premi Riproduci o usa la scorciatoia per ascoltare l’ultima risposta. Nelle impostazioni di riproduzione puoi scegliere la risposta più vicina al centro dello schermo.",
+      firstPlayReply: "All’avvio della lettura ad alta voce",
+      latestReply: "Risposta più recente",
+      replyInView: "Risposta visibile",
       reloadAudio: "Ricaricare la chat per ottenere un nuovo audio? Prima completa le modifiche o il caricamento dei file.",
       regenerate: "Rigenera l’audio di questa risposta",
       stop: "Interrompi audio",
@@ -10423,6 +10499,12 @@
       voiceAnswer: "ChatGPT genera voce e pronuncia; Audio Controls gestisce la riproduzione. Lettere ripetute, slang e grafie insolite possono produrre suoni inattesi. Confronta con la lettura nativa di ChatGPT. Se succede solo con l’estensione, segnalacelo."
     },
     nl: {
+      previousReply: "Vorig antwoord",
+      nextReply: "Volgend antwoord",
+      firstPlayHelp: "Druk op Afspelen of gebruik de sneltoets om het nieuwste antwoord te horen. In de afspeelinstellingen kun je kiezen voor het antwoord dat het dichtst bij het midden van je scherm staat.",
+      firstPlayReply: "Bij het starten van voorlezen",
+      latestReply: "Nieuwste antwoord",
+      replyInView: "Antwoord in beeld",
       reloadAudio: "Deze chat opnieuw laden voor nieuwe audio? Rond eerst je bewerkingen en uploads af.",
       regenerate: "Audio voor dit antwoord opnieuw aanvragen",
       stop: "Audio stoppen",
@@ -10436,6 +10518,12 @@
       voiceAnswer: "ChatGPT maakt de stem en uitspraak; Audio Controls regelt het afspelen. Herhaalde letters, straattaal en ongebruikelijke spelling kunnen vreemd klinken. Vergelijk met de ingebouwde voorleesfunctie van ChatGPT. Meld het als het alleen met de extensie gebeurt."
     },
     sv: {
+      previousReply: "Föregående svar",
+      nextReply: "Nästa svar",
+      firstPlayHelp: "Tryck på Spela upp eller använd kortkommandot för att höra det senaste svaret. I uppspelningsinställningarna kan du välja svaret närmast mitten av skärmen.",
+      firstPlayReply: "När uppläsningen startar",
+      latestReply: "Senaste svaret",
+      replyInView: "Svaret som syns på skärmen",
       reloadAudio: "Ladda om chatten för att få nytt ljud? Slutför först ändringar och uppladdningar.",
       regenerate: "Begär nytt ljud för det här svaret",
       stop: "Stoppa ljud",
@@ -10449,6 +10537,12 @@
       voiceAnswer: "ChatGPT skapar rösten och uttalet; Audio Controls hanterar uppspelningen. Upprepade bokstäver, slang och ovanliga stavningar kan låta oväntat. Jämför med ChatGPT:s inbyggda uppläsning. Rapportera om det bara händer med tillägget."
     },
     nb: {
+      previousReply: "Forrige svar",
+      nextReply: "Neste svar",
+      firstPlayHelp: "Trykk på Spill av eller bruk hurtigtasten for å høre det nyeste svaret. I avspillingsinnstillingene kan du velge svaret nærmest midten av skjermen.",
+      firstPlayReply: "Når høytlesingen starter",
+      latestReply: "Nyeste svar",
+      replyInView: "Svaret som vises på skjermen",
       reloadAudio: "Laste inn samtalen på nytt for å få ny lyd? Fullfør redigeringer og opplastinger først.",
       regenerate: "Be om ny lyd for dette svaret",
       stop: "Stopp lyd",
@@ -10462,6 +10556,12 @@
       voiceAnswer: "ChatGPT lager stemmen og uttalen; Audio Controls styrer avspillingen. Gjentatte bokstaver, slang og uvanlig stavemåte kan høres rart ut. Sammenlign med ChatGPTs innebygde opplesning. Meld fra hvis det bare skjer med utvidelsen."
     },
     da: {
+      previousReply: "Forrige svar",
+      nextReply: "Næste svar",
+      firstPlayHelp: "Tryk på Afspil eller brug genvejen for at høre det seneste svar. I afspilningsindstillingerne kan du vælge svaret tættest på midten af skærmen.",
+      firstPlayReply: "Når oplæsningen starter",
+      latestReply: "Seneste svar",
+      replyInView: "Svaret på skærmen",
       reloadAudio: "Genindlæs chatten for at få ny lyd? Afslut først redigeringer og uploads.",
       regenerate: "Bed om ny lyd til dette svar",
       stop: "Stop lyd",
@@ -10475,6 +10575,12 @@
       voiceAnswer: "ChatGPT skaber stemmen og udtalen; Audio Controls styrer afspilningen. Gentagne bogstaver, slang og usædvanlige stavemåder kan lyde uventet. Sammenlign med ChatGPTs indbyggede oplæsning. Meld det, hvis det kun sker med udvidelsen."
     },
     fi: {
+      previousReply: "Edellinen vastaus",
+      nextReply: "Seuraava vastaus",
+      firstPlayHelp: "Kuuntele uusin vastaus painamalla toistopainiketta tai käyttämällä pikanäppäintä. Toistoasetuksista voit valita lähimpänä näytön keskikohtaa olevan vastauksen.",
+      firstPlayReply: "Kun ääneenluku alkaa",
+      latestReply: "Uusin vastaus",
+      replyInView: "Näkyvissä oleva vastaus",
       reloadAudio: "Ladataanko keskustelu uudelleen uutta äänitettä varten? Viimeistele ensin muokkaukset ja tiedostojen lähetys.",
       regenerate: "Pyydä uusi äänite tästä vastauksesta",
       stop: "Pysäytä ääni",
@@ -10488,6 +10594,12 @@
       voiceAnswer: "ChatGPT tuottaa äänen ja ääntämisen; Audio Controls ohjaa toistoa. Toistuvat kirjaimet, slangi ja erikoiset kirjoitusasut voivat kuulostaa oudoilta. Vertaa ChatGPT:n omaan ääneenlukuun. Ilmoita, jos ongelma ilmenee vain laajennusta käytettäessä."
     },
     pl: {
+      previousReply: "Poprzednia odpowiedź",
+      nextReply: "Następna odpowiedź",
+      firstPlayHelp: "Naciśnij Odtwórz lub użyj skrótu, by usłyszeć najnowszą odpowiedź. W ustawieniach odtwarzania możesz wybrać odpowiedź najbliżej środka ekranu.",
+      firstPlayReply: "Przy rozpoczynaniu czytania na głos",
+      latestReply: "Najnowsza odpowiedź",
+      replyInView: "Odpowiedź widoczna na ekranie",
       reloadAudio: "Odświeżyć czat, aby uzyskać nowe nagranie? Najpierw zakończ edycję i przesyłanie plików.",
       regenerate: "Wygeneruj ponownie dźwięk tej odpowiedzi",
       stop: "Zatrzymaj dźwięk",
@@ -10501,6 +10613,12 @@
       voiceAnswer: "ChatGPT tworzy głos i wymowę; Audio Controls steruje odtwarzaniem. Powtórzone litery, slang i nietypowa pisownia mogą brzmieć zaskakująco. Porównaj z wbudowanym czytaniem ChatGPT. Jeśli problem występuje tylko z rozszerzeniem, zgłoś go nam."
     },
     ro: {
+      previousReply: "Răspunsul anterior",
+      nextReply: "Răspunsul următor",
+      firstPlayHelp: "Apasă pe Redare sau folosește scurtătura pentru a asculta cel mai recent răspuns. În setările de redare poți alege răspunsul cel mai apropiat de centrul ecranului.",
+      firstPlayReply: "La pornirea citirii cu voce tare",
+      latestReply: "Cel mai recent răspuns",
+      replyInView: "Răspunsul de pe ecran",
       reloadAudio: "Reîncarci conversația pentru o nouă înregistrare? Termină mai întâi modificările și încărcarea fișierelor.",
       regenerate: "Generează din nou sunetul pentru acest răspuns",
       stop: "Oprește sunetul",
@@ -10514,6 +10632,12 @@
       voiceAnswer: "ChatGPT generează vocea și pronunția; Audio Controls gestionează redarea. Literele repetate, argoul și ortografia neobișnuită pot suna neașteptat. Compară cu citirea nativă ChatGPT. Dacă apare doar cu extensia, raportează problema."
     },
     tr: {
+      previousReply: "Önceki yanıt",
+      nextReply: "Sonraki yanıt",
+      firstPlayHelp: "En son yanıtı dinlemek için Oynat düğmesini veya kısayolunu kullanın. Oynatma ayarlarından ekranın ortasına en yakın yanıtı seçebilirsiniz.",
+      firstPlayReply: "Sesli okuma başladığında",
+      latestReply: "En son yanıt",
+      replyInView: "Ekranda görünen yanıt",
       reloadAudio: "Yeni ses almak için bu sohbet yeniden yüklensin mi? Önce düzenlemeleri ve dosya yüklemelerini tamamlayın.",
       regenerate: "Bu yanıtın sesini yeniden oluştur",
       stop: "Sesi durdur",
@@ -10527,6 +10651,12 @@
       voiceAnswer: "Sesi ve telaffuzu ChatGPT üretir; Audio Controls oynatmayı yönetir. Tekrarlanan harfler, argo ve sıra dışı yazımlar beklenmedik duyulabilir. ChatGPT’nin kendi sesli okumasıyla karşılaştırın. Yalnızca uzantı açıkken oluyorsa araştırabilmemiz için bildirin."
     },
     "es-419": {
+      previousReply: "Respuesta anterior",
+      nextReply: "Respuesta siguiente",
+      firstPlayHelp: "Pulsa Reproducir o usa su atajo para escuchar la última respuesta. En los ajustes de reproducción puedes elegir la respuesta más cercana al centro de la pantalla.",
+      firstPlayReply: "Al iniciar la lectura en voz alta",
+      latestReply: "Última respuesta",
+      replyInView: "Respuesta visible",
       reloadAudio: "¿Recargar este chat para obtener audio nuevo? Termina de editar o subir archivos primero.",
       regenerate: "Volver a generar el audio de esta respuesta",
       stop: "Detener audio",
@@ -10540,6 +10670,12 @@
       voiceAnswer: "ChatGPT genera la voz y la pronunciación; Audio Controls gestiona la reproducción. Las letras repetidas, la jerga y las grafías inusuales pueden sonar inesperadas. Compara con Leer en voz alta de ChatGPT. Si solo ocurre con la extensión, avísanos para investigarlo."
     },
     "fr-CA": {
+      previousReply: "Réponse précédente",
+      nextReply: "Réponse suivante",
+      firstPlayHelp: "Appuyez sur Lecture ou utilisez son raccourci pour écouter la dernière réponse. Dans les réglages de lecture, vous pouvez choisir la réponse la plus proche du centre de l’écran.",
+      firstPlayReply: "Au démarrage de la lecture à voix haute",
+      latestReply: "Dernière réponse",
+      replyInView: "Réponse à l’écran",
       reloadAudio: "Recharger cette discussion pour obtenir un nouvel audio ? Terminez d’abord vos modifications ou envois de fichiers.",
       regenerate: "Redemander l’audio de cette réponse",
       stop: "Arrêter l’audio",
@@ -10553,6 +10689,12 @@
       voiceAnswer: "ChatGPT génère la voix et la prononciation ; Audio Controls gère la lecture. Les lettres répétées, l’argot et les graphies inhabituelles peuvent produire des sons inattendus. Comparez avec la lecture native de ChatGPT. Si le problème apparaît uniquement avec l’extension, signalez-le-nous."
     },
     "pt-PT": {
+      previousReply: "Resposta anterior",
+      nextReply: "Resposta seguinte",
+      firstPlayHelp: "Use o botão Reproduzir ou o respetivo atalho para ouvir a resposta mais recente. Nas definições de reprodução, pode escolher a resposta mais próxima do centro do ecrã.",
+      firstPlayReply: "Ao iniciar a leitura em voz alta",
+      latestReply: "Resposta mais recente",
+      replyInView: "Resposta visível",
       reloadAudio: "Recarregar esta conversa para obter um novo áudio? Conclua primeiro as edições e os carregamentos.",
       regenerate: "Voltar a gerar o áudio desta resposta",
       stop: "Parar áudio",
@@ -10566,6 +10708,12 @@
       voiceAnswer: "O ChatGPT gera a voz e a pronúncia; o Audio Controls controla a reprodução. Letras repetidas, gírias e grafias incomuns podem soar inesperadas. Compare com a leitura nativa do ChatGPT. Se acontecer só com a extensão, avise para investigarmos."
     },
     ru: {
+      previousReply: "Предыдущий ответ",
+      nextReply: "Следующий ответ",
+      firstPlayHelp: "Нажмите кнопку воспроизведения или используйте сочетание клавиш, чтобы услышать последний ответ. В настройках воспроизведения можно выбрать ответ ближе всего к центру экрана.",
+      firstPlayReply: "При запуске чтения вслух",
+      latestReply: "Последний ответ",
+      replyInView: "Ответ на экране",
       reloadAudio: "Перезагрузить чат для новой озвучки? Сначала завершите редактирование и загрузку файлов.",
       regenerate: "Заново озвучить этот ответ",
       stop: "Остановить аудио",
@@ -10579,6 +10727,12 @@
       voiceAnswer: "Голос и произношение создаёт ChatGPT; Audio Controls управляет воспроизведением. Повторяющиеся буквы, сленг и необычное написание могут звучать неожиданно. Сравните со встроенным чтением ChatGPT. Если проблема возникает только с расширением, сообщите нам."
     },
     uk: {
+      previousReply: "Попередня відповідь",
+      nextReply: "Наступна відповідь",
+      firstPlayHelp: "Натисніть кнопку відтворення або скористайтеся сполученням клавіш, щоб прослухати останню відповідь. У налаштуваннях відтворення можна вибрати відповідь, найближчу до центру екрана.",
+      firstPlayReply: "На початку читання вголос",
+      latestReply: "Остання відповідь",
+      replyInView: "Відповідь на екрані",
       reloadAudio: "Перезавантажити чат для нового озвучення? Спочатку завершіть редагування й завантаження файлів.",
       regenerate: "Озвучити цю відповідь заново",
       stop: "Зупинити аудіо",
@@ -10592,6 +10746,12 @@
       voiceAnswer: "Голос і вимову створює ChatGPT; Audio Controls керує відтворенням. Повторені літери, сленг і незвичне написання можуть звучати несподівано. Порівняйте зі вбудованим читанням ChatGPT. Якщо це трапляється лише з розширенням, повідомте нам."
     },
     cs: {
+      previousReply: "Předchozí odpověď",
+      nextReply: "Další odpověď",
+      firstPlayHelp: "Poslední odpověď si poslechnete tlačítkem Přehrát nebo klávesovou zkratkou. V nastavení přehrávání můžete zvolit odpověď nejblíže středu obrazovky.",
+      firstPlayReply: "Při spuštění předčítání",
+      latestReply: "Nejnovější odpověď",
+      replyInView: "Odpověď na obrazovce",
       reloadAudio: "Znovu načíst tento chat pro nový zvuk? Nejprve dokončete úpravy a nahrávání souborů.",
       regenerate: "Znovu vytvořit zvuk této odpovědi",
       stop: "Zastavit zvuk",
@@ -10605,6 +10765,12 @@
       voiceAnswer: "Hlas a výslovnost vytváří ChatGPT; Audio Controls ovládá přehrávání. Opakovaná písmena, slang a nezvyklý pravopis mohou znít nečekaně. Porovnejte s nativním čtením ChatGPT. Pokud se to děje jen s rozšířením, nahlaste nám to."
     },
     sk: {
+      previousReply: "Predchádzajúca odpoveď",
+      nextReply: "Ďalšia odpoveď",
+      firstPlayHelp: "Najnovšiu odpoveď si vypočujete tlačidlom Prehrať alebo klávesovou skratkou. V nastaveniach prehrávania môžete zvoliť odpoveď najbližšie k stredu obrazovky.",
+      firstPlayReply: "Pri spustení čítania nahlas",
+      latestReply: "Najnovšia odpoveď",
+      replyInView: "Odpoveď na obrazovke",
       reloadAudio: "Znova načítať tento čet pre nový zvuk? Najprv dokončite úpravy a nahrávanie súborov.",
       regenerate: "Znova vytvoriť zvuk tejto odpovede",
       stop: "Zastaviť zvuk",
@@ -10618,6 +10784,12 @@
       voiceAnswer: "Hlas a výslovnosť vytvára ChatGPT; Audio Controls ovláda prehrávanie. Opakované písmená, slang a nezvyčajný pravopis môžu znieť nečakane. Porovnajte s natívnym čítaním ChatGPT. Ak sa to deje iba s rozšírením, nahláste nám to."
     },
     sl: {
+      previousReply: "Prejšnji odgovor",
+      nextReply: "Naslednji odgovor",
+      firstPlayHelp: "Za poslušanje najnovejšega odgovora pritisnite Predvajaj ali uporabite bližnjico. V nastavitvah predvajanja lahko izberete odgovor, ki je najbližje sredini zaslona.",
+      firstPlayReply: "Ob začetku glasnega branja",
+      latestReply: "Najnovejši odgovor",
+      replyInView: "Odgovor na zaslonu",
       reloadAudio: "Znova naložim klepet za nov zvočni zapis? Najprej dokončajte urejanje in nalaganje datotek.",
       regenerate: "Znova ustvari zvok tega odgovora",
       stop: "Ustavi zvok",
@@ -10631,6 +10803,12 @@
       voiceAnswer: "ChatGPT ustvari glas in izgovarjavo; Audio Controls upravlja predvajanje. Ponavljajoče se črke, sleng in nenavaden zapis lahko zvenijo nepričakovano. Primerjajte z branjem v ChatGPT. Če se to dogaja le z razširitvijo, nam sporočite."
     },
     hr: {
+      previousReply: "Prethodni odgovor",
+      nextReply: "Sljedeći odgovor",
+      firstPlayHelp: "Za slušanje najnovijeg odgovora pritisnite Reproduciraj ili upotrijebite prečac. U postavkama reprodukcije možete odabrati odgovor najbliži sredini zaslona.",
+      firstPlayReply: "Pri pokretanju čitanja naglas",
+      latestReply: "Najnoviji odgovor",
+      replyInView: "Odgovor na zaslonu",
       reloadAudio: "Ponovno učitati razgovor za novi zvučni zapis? Prvo dovršite uređivanje i prijenos datoteka.",
       regenerate: "Ponovno izradi zvučni zapis ovog odgovora",
       stop: "Zaustavi zvuk",
@@ -10644,6 +10822,12 @@
       voiceAnswer: "ChatGPT stvara glas i izgovor; Audio Controls upravlja reprodukcijom. Ponavljanje slova, sleng i neobičan pravopis mogu zvučati neočekivano. Usporedite s ugrađenim čitanjem ChatGPT-a. Ako se događa samo s proširenjem, prijavite nam."
     },
     bs: {
+      previousReply: "Prethodni odgovor",
+      nextReply: "Sljedeći odgovor",
+      firstPlayHelp: "Za slušanje najnovijeg odgovora pritisnite Reproduciraj ili koristite prečicu. U postavkama reprodukcije možete izabrati odgovor najbliži sredini ekrana.",
+      firstPlayReply: "Pri pokretanju čitanja naglas",
+      latestReply: "Najnoviji odgovor",
+      replyInView: "Odgovor na ekranu",
       reloadAudio: "Ponovo učitati razgovor radi novog zvučnog zapisa? Prvo završite izmjene i prijenos datoteka.",
       regenerate: "Ponovo napravi zvučni zapis ovog odgovora",
       stop: "Zaustavi zvuk",
@@ -10657,6 +10841,12 @@
       voiceAnswer: "ChatGPT stvara glas i izgovor; Audio Controls upravlja reprodukcijom. Ponavljanje slova, sleng i neobičan pravopis mogu zvučati neočekivano. Uporedite s ugrađenim čitanjem ChatGPT-a. Ako se događa samo s proširenjem, prijavite nam."
     },
     sr: {
+      previousReply: "Претходни одговор",
+      nextReply: "Следећи одговор",
+      firstPlayHelp: "Да бисте чули најновији одговор, притисните дугме за репродукцију или користите пречицу. У подешавањима репродукције можете изабрати одговор најближи средини екрана.",
+      firstPlayReply: "При покретању читања наглас",
+      latestReply: "Најновији одговор",
+      replyInView: "Одговор на екрану",
       reloadAudio: "Поново учитати разговор ради новог звука? Прво завршите измене и отпремање датотека.",
       regenerate: "Поново направи звучни запис овог одговора",
       stop: "Заустави звук",
@@ -10670,6 +10860,12 @@
       voiceAnswer: "ChatGPT ствара глас и изговор; Audio Controls управља репродукцијом. Понављање слова, сленг и необичан правопис могу звучати неочекивано. Упоредите са уграђеним читањем ChatGPT-а. Ако се дешава само са проширењем, пријавите нам."
     },
     bg: {
+      previousReply: "Предишен отговор",
+      nextReply: "Следващ отговор",
+      firstPlayHelp: "За да чуете последния отговор, натиснете бутона за възпроизвеждане или използвайте клавишната комбинация. В настройките за възпроизвеждане можете да изберете отговора, който е най-близо до центъра на екрана.",
+      firstPlayReply: "При започване на четенето на глас",
+      latestReply: "Последният отговор",
+      replyInView: "Отговорът на екрана",
       reloadAudio: "Да се презареди ли чатът за нов аудиозапис? Първо завършете редакциите и качването на файлове.",
       regenerate: "Създаване на нов аудиозапис на този отговор",
       stop: "Спиране на звука",
@@ -10683,6 +10879,12 @@
       voiceAnswer: "ChatGPT създава гласа и произношението; Audio Controls управлява възпроизвеждането. Повтарящи се букви, жаргон и необичаен правопис може да звучат неочаквано. Сравнете с вграденото четене на ChatGPT. Ако се случва само с разширението, съобщете ни."
     },
     mk: {
+      previousReply: "Претходен одговор",
+      nextReply: "Следен одговор",
+      firstPlayHelp: "За да го слушнете најновиот одговор, притиснете го копчето за репродукција или користете ја кратенката. Во поставките за репродукција можете да го изберете одговорот најблиску до средината на екранот.",
+      firstPlayReply: "При почнување со читање наглас",
+      latestReply: "Најновиот одговор",
+      replyInView: "Одговорот на екранот",
       reloadAudio: "Да се превчита разговорот за нова аудиоснимка? Прво завршете со уредувањето и прикачувањето датотеки.",
       regenerate: "Повторно создај аудиоснимка од овој одговор",
       stop: "Запри го звукот",
@@ -10696,6 +10898,12 @@
       voiceAnswer: "ChatGPT ги создава гласот и изговорот; Audio Controls го управува пуштањето. Повторени букви, сленг и необичен правопис може да звучат неочекувано. Споредете со вграденото читање на ChatGPT. Ако се случува само со додатокот, пријавете ни."
     },
     hu: {
+      previousReply: "Előző válasz",
+      nextReply: "Következő válasz",
+      firstPlayHelp: "A legutóbbi válasz meghallgatásához nyomd meg a lejátszás gombot, vagy használd a gyorsbillentyűt. A lejátszási beállításokban a képernyő közepéhez legközelebbi választ is kiválaszthatod.",
+      firstPlayReply: "Felolvasás indításakor",
+      latestReply: "Legutóbbi válasz",
+      replyInView: "A képernyőn látható válasz",
       reloadAudio: "Újratölti a beszélgetést új hangfelvételhez? Előbb fejezze be a szerkesztést és a feltöltést.",
       regenerate: "A válasz hanganyagának újragenerálása",
       stop: "Hang leállítása",
@@ -10709,6 +10917,12 @@
       voiceAnswer: "A hangot és a kiejtést a ChatGPT hozza létre; az Audio Controls a lejátszást vezérli. Az ismételt betűk, a szleng és a szokatlan írásmód meglepően hangozhat. Hasonlítsd össze a ChatGPT saját felolvasásával. Ha csak a bővítménnyel jelentkezik, jelezd nekünk."
     },
     el: {
+      previousReply: "Προηγούμενη απάντηση",
+      nextReply: "Επόμενη απάντηση",
+      firstPlayHelp: "Πατήστε Αναπαραγωγή ή χρησιμοποιήστε τη συντόμευση για να ακούσετε την πιο πρόσφατη απάντηση. Στις ρυθμίσεις αναπαραγωγής μπορείτε να επιλέξετε την απάντηση που βρίσκεται πιο κοντά στο κέντρο της οθόνης.",
+      firstPlayReply: "Κατά την έναρξη της εκφώνησης",
+      latestReply: "Πιο πρόσφατη απάντηση",
+      replyInView: "Απάντηση στην οθόνη",
       reloadAudio: "Να φορτωθεί ξανά η συνομιλία για νέο ήχο; Ολοκληρώστε πρώτα την επεξεργασία και τη μεταφόρτωση αρχείων.",
       regenerate: "Δημιουργία νέου ήχου για αυτή την απάντηση",
       stop: "Διακοπή ήχου",
@@ -10722,6 +10936,12 @@
       voiceAnswer: "Το ChatGPT δημιουργεί τη φωνή και την προφορά· το Audio Controls διαχειρίζεται την αναπαραγωγή. Επαναλαμβανόμενα γράμματα, αργκό και ασυνήθιστη ορθογραφία μπορεί να ακούγονται απρόσμενα. Συγκρίνετε με την ενσωματωμένη ανάγνωση του ChatGPT. Αν συμβαίνει μόνο με την επέκταση, αναφέρετέ το."
     },
     ca: {
+      previousReply: "Resposta anterior",
+      nextReply: "Resposta següent",
+      firstPlayHelp: "Prem Reprodueix o fes servir la drecera per escoltar la resposta més recent. A la configuració de reproducció pots triar la resposta més propera al centre de la pantalla.",
+      firstPlayReply: "En iniciar la lectura en veu alta",
+      latestReply: "Resposta més recent",
+      replyInView: "Resposta visible",
       reloadAudio: "Vols tornar a carregar el xat per obtenir un àudio nou? Acaba primer les edicions i les pujades de fitxers.",
       regenerate: "Torna a generar l’àudio d’aquesta resposta",
       stop: "Atura l’àudio",
@@ -10735,6 +10955,12 @@
       voiceAnswer: "ChatGPT genera la veu i la pronunciació; Audio Controls gestiona la reproducció. Les lletres repetides, l’argot i les grafies inusuals poden sonar inesperades. Compara amb la lectura nativa de ChatGPT. Si només passa amb l’extensió, avisa’ns."
     },
     ja: {
+      previousReply: "前の回答",
+      nextReply: "次の回答",
+      firstPlayHelp: "再生ボタンまたはショートカットで最新の回答を読み上げます。再生設定で、画面の中央に最も近い回答から読み始めることもできます。",
+      firstPlayReply: "読み上げを開始する回答",
+      latestReply: "最新の回答",
+      replyInView: "画面に表示中の回答",
       reloadAudio: "新しい音声を取得するためにチャットを再読み込みしますか？ 編集やアップロードを先に完了してください。",
       regenerate: "この回答の音声を再生成",
       stop: "音声を停止",
@@ -10748,6 +10974,12 @@
       voiceAnswer: "声と発音はChatGPTが生成し、Audio Controlsは再生を操作します。繰り返した文字、俗語、特殊な表記は予想外の発音になることがあります。ChatGPT標準の読み上げと比べてください。拡張機能を使う場合だけ違う音になるなら、調査のためご報告ください。"
     },
     ko: {
+      previousReply: "이전 응답",
+      nextReply: "다음 응답",
+      firstPlayHelp: "재생 버튼이나 단축키를 누르면 최신 응답을 읽어 줍니다. 재생 설정에서 화면 가운데에 가장 가까운 응답부터 듣도록 바꿀 수 있습니다.",
+      firstPlayReply: "읽어 주기를 시작할 응답",
+      latestReply: "최신 응답",
+      replyInView: "화면에 보이는 응답",
       reloadAudio: "새 음성을 받으려면 이 채팅을 새로고침할까요? 먼저 편집이나 파일 업로드를 마쳐 주세요.",
       regenerate: "이 답변의 음성 다시 생성",
       stop: "오디오 정지",
@@ -10761,6 +10993,12 @@
       voiceAnswer: "음성과 발음은 ChatGPT가 생성하고 Audio Controls는 재생을 제어합니다. 반복된 글자, 속어, 특이한 철자는 예상치 못한 소리를 낼 수 있습니다. ChatGPT 기본 읽기 기능과 비교해 보세요. 확장 프로그램을 사용할 때만 다르게 들린다면 조사할 수 있도록 알려 주세요."
     },
     "zh-CN": {
+      previousReply: "上一条回复",
+      nextReply: "下一条回复",
+      firstPlayHelp: "按播放按钮或使用快捷键即可朗读最新回复。你也可以在播放设置中选择朗读最靠近屏幕中央的回复。",
+      firstPlayReply: "开始朗读时",
+      latestReply: "最新回复",
+      replyInView: "屏幕上的回复",
       reloadAudio: "重新加载此对话以获取新语音？请先完成编辑和文件上传。",
       regenerate: "重新生成这条回复的语音",
       stop: "停止音频",
@@ -10774,6 +11012,12 @@
       voiceAnswer: "声音和发音由 ChatGPT 生成，Audio Controls 负责播放控制。重复字母、俚语和特殊拼写可能产生意外发音。请与 ChatGPT 原生朗读对比。如果仅启用扩展时声音不同，请反馈给我们以便调查。"
     },
     "zh-TW": {
+      previousReply: "上一則回覆",
+      nextReply: "下一則回覆",
+      firstPlayHelp: "按播放按鈕或使用快速鍵即可朗讀最新回覆。你也可以在播放設定中選擇朗讀最靠近畫面中央的回覆。",
+      firstPlayReply: "開始朗讀時",
+      latestReply: "最新回覆",
+      replyInView: "畫面上的回覆",
       reloadAudio: "要重新載入這個對話以取得新的語音嗎？請先完成編輯和檔案上傳。",
       regenerate: "重新產生這則回覆的語音",
       stop: "停止音訊",
@@ -10787,6 +11031,12 @@
       voiceAnswer: "聲音和發音由 ChatGPT 產生，Audio Controls 負責播放控制。重複字母、俚語及特殊拼寫可能產生意外的發音。請與 ChatGPT 原生朗讀比較。若僅啟用擴充功能時聲音不同，請回報給我們以便調查。"
     },
     vi: {
+      previousReply: "Câu trả lời trước",
+      nextReply: "Câu trả lời tiếp theo",
+      firstPlayHelp: "Nhấn Phát hoặc dùng phím tắt để nghe câu trả lời mới nhất. Trong phần cài đặt phát, bạn có thể chọn câu trả lời gần giữa màn hình nhất.",
+      firstPlayReply: "Khi bắt đầu đọc thành tiếng",
+      latestReply: "Câu trả lời mới nhất",
+      replyInView: "Câu trả lời trên màn hình",
       reloadAudio: "Tải lại cuộc trò chuyện để lấy âm thanh mới? Hãy hoàn tất chỉnh sửa và tải tệp lên trước.",
       regenerate: "Tạo lại âm thanh cho câu trả lời này",
       stop: "Dừng âm thanh",
@@ -10800,6 +11050,12 @@
       voiceAnswer: "ChatGPT tạo giọng nói và phát âm; Audio Controls điều khiển phát. Chữ lặp, tiếng lóng và cách viết khác thường có thể nghe ngoài dự kiến. Hãy so sánh với tính năng đọc gốc của ChatGPT. Nếu chỉ khác khi bật tiện ích, hãy báo để chúng tôi kiểm tra."
     },
     hi: {
+      previousReply: "पिछला जवाब",
+      nextReply: "अगला जवाब",
+      firstPlayHelp: "सबसे नया जवाब सुनने के लिए प्ले बटन या उसका शॉर्टकट दबाएँ। प्लेबैक सेटिंग में आप स्क्रीन के बीच के सबसे करीब वाला जवाब चुन सकते हैं।",
+      firstPlayReply: "ज़ोर से पढ़ना शुरू करते समय",
+      latestReply: "सबसे नया जवाब",
+      replyInView: "स्क्रीन पर दिख रहा जवाब",
       reloadAudio: "नया ऑडियो पाने के लिए यह चैट फिर से लोड करें? पहले संपादन और फ़ाइल अपलोड पूरे कर लें।",
       regenerate: "इस जवाब का ऑडियो फिर से बनाएँ",
       stop: "ऑडियो रोकें",
@@ -10813,6 +11069,12 @@
       voiceAnswer: "आवाज़ और उच्चारण ChatGPT बनाता है; Audio Controls प्लेबैक संभालता है। दोहराए अक्षर, बोलचाल के शब्द और असामान्य वर्तनी अलग सुनाई दे सकते हैं। ChatGPT के मूल Read Aloud से तुलना करें। केवल एक्सटेंशन चालू होने पर अंतर हो तो जाँच के लिए हमें बताएँ।"
     },
     "hi-Latn": {
+      previousReply: "Pichhla jawaab",
+      nextReply: "Agla jawaab",
+      firstPlayHelp: "Sabse naya jawaab sunne ke liye Play ya uska shortcut dabayen. Playback settings mein aap screen ke beech ke sabse kareeb wala jawaab chun sakte hain.",
+      firstPlayReply: "Zor se padhna shuru karte waqt",
+      latestReply: "Sabse naya jawaab",
+      replyInView: "Screen par dikh raha jawaab",
       reloadAudio: "Naya audio paane ke liye chat reload karein? Pehle editing aur file upload poore kar lein.",
       regenerate: "Is jawaab ka audio phir se banaayen",
       stop: "Audio rokein",
@@ -10826,6 +11088,12 @@
       voiceAnswer: "Awaaz aur uchcharan ChatGPT banata hai; Audio Controls playback sambhalta hai. Dohraye akshar, slang aur alag spelling ajeeb lag sakti hai. ChatGPT ke mool Read Aloud se tulna karein. Sirf extension chalu hone par fark ho to jaanch ke liye humein batayein."
     },
     ar: {
+      previousReply: "الرد السابق",
+      nextReply: "الرد التالي",
+      firstPlayHelp: "اضغط على زر التشغيل أو استخدم اختصاره للاستماع إلى أحدث رد. يمكنك اختيار الرد الأقرب إلى وسط الشاشة من إعدادات التشغيل.",
+      firstPlayReply: "عند بدء القراءة بصوت عالٍ",
+      latestReply: "أحدث رد",
+      replyInView: "الرد الظاهر على الشاشة",
       reloadAudio: "هل تريد إعادة تحميل المحادثة للحصول على صوت جديد؟ أنهِ التعديلات ورفع الملفات أولًا.",
       regenerate: "إنشاء صوت جديد لهذا الرد",
       stop: "إيقاف الصوت",
@@ -10839,6 +11107,12 @@
       voiceAnswer: "ينشئ ChatGPT الصوت والنطق؛ وتدير Audio Controls التشغيل. قد تبدو الحروف المكررة والعامية والتهجئة غير المعتادة غريبة. قارن بميزة القراءة الأصلية في ChatGPT. إذا اختلف الصوت فقط عند تشغيل الإضافة، فأبلغنا لنحقق في الأمر."
     },
     fa: {
+      previousReply: "پاسخ قبلی",
+      nextReply: "پاسخ بعدی",
+      firstPlayHelp: "برای شنیدن تازه‌ترین پاسخ، دکمهٔ پخش یا میان‌بر آن را بزنید. در تنظیمات پخش می‌توانید نزدیک‌ترین پاسخ به وسط صفحه را انتخاب کنید.",
+      firstPlayReply: "هنگام شروع خواندن با صدای بلند",
+      latestReply: "تازه‌ترین پاسخ",
+      replyInView: "پاسخ روی صفحه",
       reloadAudio: "برای دریافت صدای تازه، این گفتگو دوباره بارگیری شود؟ ابتدا ویرایش‌ها و بارگذاری فایل‌ها را تمام کنید.",
       regenerate: "ساخت دوبارهٔ صوت این پاسخ",
       stop: "توقف صدا",
@@ -10852,6 +11126,12 @@
       voiceAnswer: "ChatGPT صدا و تلفظ را تولید می‌کند؛ Audio Controls پخش را مدیریت می‌کند. حروف تکراری، اصطلاحات عامیانه و املای نامعمول ممکن است عجیب شنیده شوند. با خواندن بومی ChatGPT مقایسه کنید. اگر فقط با افزونه متفاوت است، برای بررسی به ما گزارش دهید."
     },
     he: {
+      previousReply: "התשובה הקודמת",
+      nextReply: "התשובה הבאה",
+      firstPlayHelp: "כדי לשמוע את התשובה האחרונה, לחצו על כפתור ההפעלה או השתמשו בקיצור המקלדת שלו. בהגדרות ההפעלה אפשר לבחור בתשובה הקרובה ביותר למרכז המסך.",
+      firstPlayReply: "בתחילת ההקראה",
+      latestReply: "התשובה האחרונה",
+      replyInView: "התשובה שמוצגת במסך",
       reloadAudio: "לטעון מחדש את השיחה כדי לקבל שמע חדש? כדאי לסיים קודם את העריכות והעלאות הקבצים.",
       regenerate: "יצירת שמע חדש לתשובה הזו",
       stop: "עצירת השמע",
@@ -10865,6 +11145,12 @@
       voiceAnswer: "ChatGPT יוצר את הקול וההגייה; Audio Controls מנהל את הניגון. אותיות חוזרות, סלנג ואיות חריג עשויים להישמע לא צפוי. השוו להקראה המובנית של ChatGPT. אם ההבדל קיים רק עם התוסף, דווחו לנו כדי שנבדוק."
     },
     ur: {
+      previousReply: "پچھلا جواب",
+      nextReply: "اگلا جواب",
+      firstPlayHelp: "تازہ ترین جواب سننے کے لیے پلے بٹن یا اس کا شارٹ کٹ دبائیں۔ پلے بیک کی ترتیبات میں آپ اسکرین کے وسط سے قریب ترین جواب منتخب کر سکتے ہیں۔",
+      firstPlayReply: "بلند آواز سے پڑھنا شروع کرتے وقت",
+      latestReply: "تازہ ترین جواب",
+      replyInView: "اسکرین پر نظر آنے والا جواب",
       reloadAudio: "نئی آڈیو کے لیے یہ چیٹ دوبارہ لوڈ کریں؟ پہلے ترمیم اور فائلیں اپ لوڈ کرنے کا کام مکمل کریں۔",
       regenerate: "اس جواب کی آڈیو دوبارہ بنائیں",
       stop: "آڈیو روکیں",
@@ -10878,6 +11164,12 @@
       voiceAnswer: "آواز اور تلفظ ChatGPT بناتا ہے؛ Audio Controls پلے بیک سنبھالتا ہے۔ دہرائے گئے حروف، عام بول چال اور غیرمعمولی ہجے عجیب لگ سکتے ہیں۔ ChatGPT کی اصل پڑھنے کی سہولت سے موازنہ کریں۔ صرف ایکسٹینشن کے ساتھ فرق ہو تو ہمیں بتائیں تاکہ ہم جانچ سکیں۔"
     },
     id: {
+      previousReply: "Jawaban sebelumnya",
+      nextReply: "Jawaban berikutnya",
+      firstPlayHelp: "Tekan tombol Putar atau gunakan pintasannya untuk mendengarkan jawaban terbaru. Di pengaturan pemutaran, Anda dapat memilih jawaban yang paling dekat dengan tengah layar.",
+      firstPlayReply: "Saat mulai membacakan",
+      latestReply: "Jawaban terbaru",
+      replyInView: "Jawaban di layar",
       reloadAudio: "Muat ulang percakapan ini untuk mendapatkan audio baru? Selesaikan pengeditan atau unggahan terlebih dahulu.",
       regenerate: "Buat ulang audio untuk jawaban ini",
       stop: "Hentikan audio",
@@ -10891,6 +11183,12 @@
       voiceAnswer: "ChatGPT menghasilkan suara dan pelafalan; Audio Controls mengatur pemutaran. Huruf berulang, slang, dan ejaan tidak biasa dapat terdengar tak terduga. Bandingkan dengan pembacaan bawaan ChatGPT. Jika hanya terjadi saat ekstensi aktif, laporkan agar kami dapat menyelidikinya."
     },
     ms: {
+      previousReply: "Jawapan sebelumnya",
+      nextReply: "Jawapan seterusnya",
+      firstPlayHelp: "Tekan Main atau gunakan pintasannya untuk mendengar jawapan terkini. Dalam tetapan main balik, anda boleh memilih jawapan yang paling hampir dengan tengah skrin.",
+      firstPlayReply: "Apabila bacaan kuat dimulakan",
+      latestReply: "Jawapan terkini",
+      replyInView: "Jawapan pada skrin",
       reloadAudio: "Muat semula perbualan ini untuk mendapatkan audio baharu? Selesaikan suntingan dan muat naik dahulu.",
       regenerate: "Jana semula audio untuk jawapan ini",
       stop: "Hentikan audio",
@@ -10904,6 +11202,12 @@
       voiceAnswer: "ChatGPT menghasilkan suara dan sebutan; Audio Controls mengurus main balik. Huruf berulang, slanga dan ejaan luar biasa mungkin kedengaran tidak dijangka. Bandingkan dengan bacaan asal ChatGPT. Jika hanya berlaku dengan sambungan, laporkan kepada kami."
     },
     fil: {
+      previousReply: "Nakaraang sagot",
+      nextReply: "Susunod na sagot",
+      firstPlayHelp: "Pindutin ang Play o gamitin ang shortcut nito para pakinggan ang pinakabagong sagot. Sa mga setting ng playback, puwede mong piliin ang sagot na pinakamalapit sa gitna ng screen.",
+      firstPlayReply: "Kapag sinimulan ang pagbasa nang malakas",
+      latestReply: "Pinakabagong sagot",
+      replyInView: "Sagot na nasa screen",
       reloadAudio: "I-reload ang chat para makakuha ng bagong audio? Tapusin muna ang pag-edit o pag-upload.",
       regenerate: "Gumawa ulit ng audio para sa sagot na ito",
       stop: "Ihinto ang audio",
@@ -10917,6 +11221,12 @@
       voiceAnswer: "ChatGPT ang gumagawa ng boses at pagbigkas; pinamamahalaan ng Audio Controls ang pag-play. Maaaring kakaiba ang tunog ng paulit-ulit na titik, slang at di-karaniwang baybay. Ihambing sa sariling Read Aloud ng ChatGPT. Kung sa extension lang nangyayari, ipaalam sa amin upang masuri."
     },
     "zh-HK": {
+      previousReply: "上一個回覆",
+      nextReply: "下一個回覆",
+      firstPlayHelp: "按播放按鈕或使用快捷鍵即可朗讀最新回覆。你也可以在播放設定中選擇朗讀最接近畫面中央的回覆。",
+      firstPlayReply: "開始朗讀時",
+      latestReply: "最新回覆",
+      replyInView: "畫面上的回覆",
       reloadAudio: "要重新載入此對話以取得新的語音嗎？請先完成編輯和上載檔案。",
       regenerate: "重新產生這個回覆的語音",
       stop: "停止音訊",
@@ -10930,6 +11240,12 @@
       voiceAnswer: "聲音和發音由 ChatGPT 產生，Audio Controls 負責播放控制。重複字母、俚語及特殊拼寫可能產生意外的發音。請與 ChatGPT 原生朗讀比較。若僅啟用擴充功能時聲音不同，請回報給我們以便調查。"
     },
     et: {
+      previousReply: "Eelmine vastus",
+      nextReply: "Järgmine vastus",
+      firstPlayHelp: "Uusima vastuse kuulamiseks vajuta esitusnuppu või kasuta kiirklahvi. Esituse seadetes saad valida ekraani keskkohale lähima vastuse.",
+      firstPlayReply: "Ettelugemise alustamisel",
+      latestReply: "Uusim vastus",
+      replyInView: "Ekraanil nähtav vastus",
       reloadAudio: "Kas laadida vestlus uue heli saamiseks uuesti? Lõpeta esmalt muudatused ja failide üleslaadimine.",
       regenerate: "Loo selle vastuse heli uuesti",
       stop: "Peata heli",
@@ -10943,6 +11259,12 @@
       voiceAnswer: "Hääle ja häälduse loob ChatGPT; Audio Controls juhib taasesitust. Korduvad tähed, släng ja ebatavaline kirjapilt võivad kõlada ootamatult. Võrdle ChatGPT enda ettelugemisega. Kui erinevus tekib ainult laiendusega, anna meile uurimiseks teada."
     },
     lt: {
+      previousReply: "Ankstesnis atsakymas",
+      nextReply: "Kitas atsakymas",
+      firstPlayHelp: "Norėdami išgirsti naujausią atsakymą, paspauskite paleidimo mygtuką arba naudokite spartųjį klavišą. Atkūrimo nuostatose galite pasirinkti arčiausiai ekrano centro esantį atsakymą.",
+      firstPlayReply: "Pradedant skaityti balsu",
+      latestReply: "Naujausias atsakymas",
+      replyInView: "Ekrane matomas atsakymas",
       reloadAudio: "Įkelti pokalbį iš naujo, kad gautumėte naują įrašą? Pirmiausia baikite redaguoti ir siųsti failus.",
       regenerate: "Iš naujo sukurti šio atsakymo garso įrašą",
       stop: "Sustabdyti garsą",
@@ -10956,6 +11278,12 @@
       voiceAnswer: "Balsą ir tarimą kuria ChatGPT; Audio Controls valdo atkūrimą. Pasikartojančios raidės, žargonas ir neįprasta rašyba gali skambėti netikėtai. Palyginkite su ChatGPT skaitymu balsu. Jei taip būna tik su plėtiniu, praneškite mums."
     },
     lv: {
+      previousReply: "Iepriekšējā atbilde",
+      nextReply: "Nākamā atbilde",
+      firstPlayHelp: "Lai dzirdētu jaunāko atbildi, nospiediet atskaņošanas pogu vai izmantojiet īsinājumtaustiņu. Atskaņošanas iestatījumos varat izvēlēties atbildi, kas atrodas vistuvāk ekrāna centram.",
+      firstPlayReply: "Sākot lasīšanu balsī",
+      latestReply: "Jaunākā atbilde",
+      replyInView: "Ekrānā redzamā atbilde",
       reloadAudio: "Pārlādēt sarunu, lai iegūtu jaunu audioierakstu? Vispirms pabeidziet labošanu un failu augšupielādi.",
       regenerate: "Izveidot šīs atbildes audio no jauna",
       stop: "Apturēt audio",
@@ -10969,6 +11297,12 @@
       voiceAnswer: "ChatGPT veido balsi un izrunu; Audio Controls pārvalda atskaņošanu. Atkārtoti burti, slengs un neparasta rakstība var skanēt negaidīti. Salīdziniet ar ChatGPT iebūvēto lasīšanu. Ja tas notiek tikai ar paplašinājumu, ziņojiet mums."
     },
     is: {
+      previousReply: "Fyrra svar",
+      nextReply: "Næsta svar",
+      firstPlayHelp: "Ýttu á spilunarhnappinn eða notaðu flýtilykilinn til að hlusta á nýjasta svarið. Í spilunarstillingum geturðu valið svarið sem er næst miðjum skjánum.",
+      firstPlayReply: "Þegar upplestur hefst",
+      latestReply: "Nýjasta svarið",
+      replyInView: "Svarið á skjánum",
       reloadAudio: "Endurhlaða spjallið til að fá nýtt hljóð? Ljúktu fyrst við breytingar og upphleðslu.",
       regenerate: "Búa aftur til hljóð fyrir þetta svar",
       stop: "Stöðva hljóð",
@@ -10982,6 +11316,12 @@
       voiceAnswer: "ChatGPT býr til röddina og framburðinn; Audio Controls stýrir spiluninni. Endurteknir stafir, slangur og óvenjuleg stafsetning geta hljómað óvænt. Berðu saman við innbygginn upplestur ChatGPT. Láttu okkur vita ef þetta gerist aðeins með viðbótinni."
     },
     sq: {
+      previousReply: "Përgjigjja e mëparshme",
+      nextReply: "Përgjigjja tjetër",
+      firstPlayHelp: "Shtyp butonin e luajtjes ose përdor shkurtoren për të dëgjuar përgjigjen më të fundit. Te cilësimet e luajtjes mund të zgjedhësh përgjigjen më afër qendrës së ekranit.",
+      firstPlayReply: "Kur nis leximi me zë",
+      latestReply: "Përgjigjja më e fundit",
+      replyInView: "Përgjigjja në ekran",
       reloadAudio: "Ta ringarkojmë bisedën për të marrë audio të re? Përfundoni më parë redaktimet dhe ngarkimet.",
       regenerate: "Krijo sërish audion për këtë përgjigje",
       stop: "Ndalo audion",
@@ -10995,6 +11335,12 @@
       voiceAnswer: "ChatGPT krijon zërin dhe shqiptimin; Audio Controls menaxhon luajtjen. Shkronjat e përsëritura, zhargoni dhe shkrimi i pazakontë mund të tingëllojnë ndryshe. Krahaso me leximin e integruar të ChatGPT. Nëse ndodh vetëm me shtesën, na njofto."
     },
     sw: {
+      previousReply: "Jibu lililotangulia",
+      nextReply: "Jibu linalofuata",
+      firstPlayHelp: "Bonyeza kitufe cha kucheza au utumie njia yake ya mkato ili kusikiliza jibu la hivi karibuni. Katika mipangilio ya kucheza sauti unaweza kuchagua jibu lililo karibu zaidi na katikati ya skrini.",
+      firstPlayReply: "Unapoanza kusoma kwa sauti",
+      latestReply: "Jibu la hivi karibuni",
+      replyInView: "Jibu linaloonekana kwenye skrini",
       reloadAudio: "Pakia gumzo tena ili upate sauti mpya? Kamilisha uhariri na upakiaji wa faili kwanza.",
       regenerate: "Tengeneza sauti ya jibu hili upya",
       stop: "Simamisha sauti",
@@ -11008,6 +11354,12 @@
       voiceAnswer: "ChatGPT hutengeneza sauti na matamshi; Audio Controls hudhibiti uchezaji. Herufi zilizorudiwa, misimu na tahajia zisizo za kawaida zinaweza kusikika tofauti. Linganisha na usomaji asilia wa ChatGPT. Ikitokea kwa kiendelezi pekee, tujulishe tuichunguze."
     },
     so: {
+      previousReply: "Jawaabtii hore",
+      nextReply: "Jawaabta xigta",
+      firstPlayHelp: "Riix badhanka ciyaarista ama adeegso furihiisa gaaban si aad u maqasho jawaabtii ugu dambaysay. Dejimaha ciyaarista waxaad ka dooran kartaa jawaabta ugu dhow bartamaha shaashadda.",
+      firstPlayReply: "Marka akhrinta codka la bilaabayo",
+      latestReply: "Jawaabtii ugu dambaysay",
+      replyInView: "Jawaabta shaashadda ka muuqata",
       reloadAudio: "Dib ma loo soo gelinayaa sheekadan si loo helo cod cusub? Marka hore dhammaystir tafatirka iyo gelinta faylasha.",
       regenerate: "Mar kale samee codka jawaabtan",
       stop: "Jooji codka",
@@ -11021,6 +11373,12 @@
       voiceAnswer: "ChatGPT ayaa sameeya codka iyo ku dhawaaqista; Audio Controls wuxuu maamulaa ciyaarista. Xarfo soo noqnoqda, af-suuqi iyo higgaad aan caadi ahayn waxay yeelan karaan dhawaaq lama filaan ah. La barbar dhig akhriska ChatGPT. Haddii kordhinta keliya ay sababto farqiga, noo soo sheeg."
     },
     kk: {
+      previousReply: "Алдыңғы жауап",
+      nextReply: "Келесі жауап",
+      firstPlayHelp: "Соңғы жауапты тыңдау үшін ойнату түймесін немесе оның пернелер тіркесімін басыңыз. Ойнату баптауларында экран ортасына ең жақын жауапты таңдауға болады.",
+      firstPlayReply: "Дауыстап оқуды бастағанда",
+      latestReply: "Ең соңғы жауап",
+      replyInView: "Экрандағы жауап",
       reloadAudio: "Жаңа дыбыс алу үшін чатты қайта жүктейсіз бе? Алдымен өңдеуді және файлдарды жүктеп салуды аяқтаңыз.",
       regenerate: "Осы жауаптың дыбысын қайта жасау",
       stop: "Аудионы тоқтату",
@@ -11034,6 +11392,12 @@
       voiceAnswer: "Дауыс пен айтылымды ChatGPT жасайды; Audio Controls ойнатуды басқарады. Қайталанған әріптер, сленг және ерекше емле күтпегендей естілуі мүмкін. ChatGPT-дің өз оқуымен салыстырыңыз. Тек кеңейтім қосылғанда өзгеше болса, тексеру үшін хабарлаңыз."
     },
     mn: {
+      previousReply: "Өмнөх хариулт",
+      nextReply: "Дараагийн хариулт",
+      firstPlayHelp: "Хамгийн сүүлийн хариултыг сонсохын тулд тоглуулах товч эсвэл товчлуурын хослолыг дарна уу. Тоглуулах тохиргооноос дэлгэцийн голд хамгийн ойр хариултыг сонгож болно.",
+      firstPlayReply: "Чангаар уншиж эхлэхэд",
+      latestReply: "Хамгийн сүүлийн хариулт",
+      replyInView: "Дэлгэц дээрх хариулт",
       reloadAudio: "Шинэ аудио авахын тулд чатыг дахин ачаалах уу? Эхлээд засварлаж, файл байршуулж дуусгана уу.",
       regenerate: "Энэ хариултын дууг дахин үүсгэх",
       stop: "Аудиог зогсоох",
@@ -11047,6 +11411,12 @@
       voiceAnswer: "Дуу болон дуудлагыг ChatGPT үүсгэдэг; Audio Controls тоглуулахыг удирддаг. Давтагдсан үсэг, этгээд үг, ер бусын бичлэг сонин сонсогдож болно. ChatGPT-ийн өөрийн уншлагатай харьцуулаарай. Зөвхөн өргөтгөлтэй үед ялгаатай байвал шалгуулахаар мэдэгдэнэ үү."
     },
     hy: {
+      previousReply: "Նախորդ պատասխան",
+      nextReply: "Հաջորդ պատասխան",
+      firstPlayHelp: "Վերջին պատասխանը լսելու համար սեղմեք նվագարկման կոճակը կամ օգտագործեք դրա ստեղնաշարային դյուրանցումը։ Նվագարկման կարգավորումներում կարող եք ընտրել էկրանի կենտրոնին ամենամոտ պատասխանը։",
+      firstPlayReply: "Բարձրաձայն ընթերցումը սկսելիս",
+      latestReply: "Վերջին պատասխանը",
+      replyInView: "Էկրանին երևացող պատասխանը",
       reloadAudio: "Նոր ձայնագրություն ստանալու համար վերաբեռնե՞լ զրույցը։ Նախ ավարտեք խմբագրումն ու ֆայլերի վերբեռնումը։",
       regenerate: "Վերստեղծել այս պատասխանի ձայնագրությունը",
       stop: "Կանգնեցնել ձայնը",
@@ -11060,6 +11430,12 @@
       voiceAnswer: "Ձայնն ու արտասանությունը ստեղծում է ChatGPT-ն, իսկ Audio Controls-ը կառավարում է նվագարկումը։ Կրկնվող տառերը, ժարգոնը և անսովոր գրությունը կարող են անսպասելի հնչել։ Համեմատեք ChatGPT-ի սեփական ընթերցման հետ։ Եթե տարբերությունը միայն ընդլայնմամբ է, տեղեկացրեք մեզ։"
     },
     ka: {
+      previousReply: "წინა პასუხი",
+      nextReply: "შემდეგი პასუხი",
+      firstPlayHelp: "უახლესი პასუხის მოსასმენად დააჭირეთ დაკვრის ღილაკს ან გამოიყენეთ მისი კლავიატურული მალსახმობი. დაკვრის პარამეტრებში შეგიძლიათ აირჩიოთ ეკრანის შუაგულთან ყველაზე ახლოს მდებარე პასუხი.",
+      firstPlayReply: "ხმამაღლა კითხვის დაწყებისას",
+      latestReply: "უახლესი პასუხი",
+      replyInView: "ეკრანზე ნაჩვენები პასუხი",
       reloadAudio: "ახალი აუდიოს მისაღებად გსურთ ჩატის გადატვირთვა? ჯერ დაასრულეთ რედაქტირება და ფაილების ატვირთვა.",
       regenerate: "ამ პასუხის აუდიოს ხელახლა შექმნა",
       stop: "აუდიოს გაჩერება",
@@ -11073,6 +11449,12 @@
       voiceAnswer: "ხმასა და გამოთქმას ChatGPT ქმნის; Audio Controls დაკვრას მართავს. განმეორებითი ასოები, ჟარგონი და უჩვეულო მართლწერა შეიძლება მოულოდნელად ჟღერდეს. შეადარეთ ChatGPT-ის საკუთარ კითხვას. თუ განსხვავება მხოლოდ გაფართოებით ჩნდება, შეგვატყობინეთ გამოსაკვლევად."
     },
     bn: {
+      previousReply: "আগের উত্তর",
+      nextReply: "পরের উত্তর",
+      firstPlayHelp: "সর্বশেষ উত্তর শুনতে প্লে বোতাম বা তার শর্টকাট চাপুন। প্লেব্যাক সেটিংসে আপনি স্ক্রিনের মাঝখানের সবচেয়ে কাছের উত্তরটি বেছে নিতে পারেন।",
+      firstPlayReply: "জোরে পড়া শুরু করার সময়",
+      latestReply: "সর্বশেষ উত্তর",
+      replyInView: "স্ক্রিনে দেখা যাচ্ছে এমন উত্তর",
       reloadAudio: "নতুন অডিও পেতে চ্যাটটি আবার লোড করবেন? আগে সম্পাদনা ও ফাইল আপলোড শেষ করুন।",
       regenerate: "এই উত্তরের অডিও আবার তৈরি করুন",
       stop: "অডিও থামান",
@@ -11086,6 +11468,12 @@
       voiceAnswer: "কণ্ঠ ও উচ্চারণ ChatGPT তৈরি করে; Audio Controls প্লেব্যাক পরিচালনা করে। বারবার লেখা অক্ষর, কথ্য ভাষা ও অস্বাভাবিক বানান অপ্রত্যাশিত শোনাতে পারে। ChatGPT-এর নিজস্ব Read Aloud-এর সঙ্গে তুলনা করুন। শুধু এক্সটেনশন চালু থাকলে আলাদা শোনালে তদন্তের জন্য আমাদের জানান।"
     },
     mr: {
+      previousReply: "मागील उत्तर",
+      nextReply: "पुढील उत्तर",
+      firstPlayHelp: "सर्वात अलीकडील उत्तर ऐकण्यासाठी प्ले बटण किंवा त्याचा शॉर्टकट दाबा. प्लेबॅक सेटिंग्जमध्ये स्क्रीनच्या मध्यभागाच्या सर्वात जवळचे उत्तर निवडता येते.",
+      firstPlayReply: "मोठ्याने वाचन सुरू करताना",
+      latestReply: "सर्वात अलीकडील उत्तर",
+      replyInView: "स्क्रीनवर दिसणारे उत्तर",
       reloadAudio: "नवीन ऑडिओसाठी हे चॅट पुन्हा लोड करायचे? आधी संपादन आणि फाइल अपलोड पूर्ण करा.",
       regenerate: "या उत्तराचा ऑडिओ पुन्हा तयार करा",
       stop: "ऑडिओ थांबवा",
@@ -11099,6 +11487,12 @@
       voiceAnswer: "आवाज आणि उच्चार ChatGPT तयार करते; Audio Controls प्लेबॅक हाताळते. पुन्हा लिहिलेली अक्षरे, बोली शब्द आणि असामान्य स्पेलिंग वेगळे ऐकू येऊ शकतात. ChatGPT च्या मूळ Read Aloud शी तुलना करा. केवळ एक्सटेंशनमुळे फरक जाणवल्यास तपासणीसाठी आम्हाला कळवा."
     },
     gu: {
+      previousReply: "અગાઉનો જવાબ",
+      nextReply: "આગળનો જવાબ",
+      firstPlayHelp: "સૌથી તાજેતરનો જવાબ સાંભળવા પ્લે બટન અથવા તેનો શૉર્ટકટ દબાવો. પ્લેબૅક સેટિંગમાં તમે સ્ક્રીનની મધ્યમાં સૌથી નજીક દેખાતો જવાબ પસંદ કરી શકો છો.",
+      firstPlayReply: "મોટેથી વાંચવાનું શરૂ કરતી વખતે",
+      latestReply: "સૌથી તાજેતરનો જવાબ",
+      replyInView: "સ્ક્રીન પર દેખાતો જવાબ",
       reloadAudio: "નવા ઑડિયો માટે આ ચેટ ફરી લોડ કરવી છે? પહેલાં ફેરફારો અને ફાઇલ અપલોડ પૂરાં કરો.",
       regenerate: "આ જવાબનો ઑડિયો ફરી બનાવો",
       stop: "ઑડિયો બંધ કરો",
@@ -11112,6 +11506,12 @@
       voiceAnswer: "અવાજ અને ઉચ્ચાર ChatGPT બનાવે છે; Audio Controls પ્લેબૅક સંભાળે છે. વારંવાર લખેલા અક્ષરો, બોલચાલના શબ્દો અને અસામાન્ય જોડણી અણધારી રીતે સંભળાઈ શકે છે. ChatGPT ના મૂળ Read Aloud સાથે સરખાવો. માત્ર એક્સટેન્શન ચાલુ હોય ત્યારે જ ફરક પડે તો તપાસ માટે અમને જણાવો."
     },
     pa: {
+      previousReply: "ਪਿਛਲਾ ਜਵਾਬ",
+      nextReply: "ਅਗਲਾ ਜਵਾਬ",
+      firstPlayHelp: "ਸਭ ਤੋਂ ਨਵਾਂ ਜਵਾਬ ਸੁਣਨ ਲਈ ਪਲੇ ਬਟਨ ਜਾਂ ਇਸ ਦਾ ਸ਼ਾਰਟਕੱਟ ਦਬਾਓ। ਪਲੇਬੈਕ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਤੁਸੀਂ ਸਕ੍ਰੀਨ ਦੇ ਵਿਚਕਾਰ ਦੇ ਸਭ ਤੋਂ ਨੇੜੇ ਵਾਲਾ ਜਵਾਬ ਚੁਣ ਸਕਦੇ ਹੋ।",
+      firstPlayReply: "ਉੱਚੀ ਆਵਾਜ਼ ਵਿੱਚ ਪੜ੍ਹਨਾ ਸ਼ੁਰੂ ਕਰਨ ਵੇਲੇ",
+      latestReply: "ਸਭ ਤੋਂ ਨਵਾਂ ਜਵਾਬ",
+      replyInView: "ਸਕ੍ਰੀਨ ਉੱਤੇ ਦਿਖ ਰਿਹਾ ਜਵਾਬ",
       reloadAudio: "ਨਵੀਂ ਆਡੀਓ ਲਈ ਇਹ ਚੈਟ ਮੁੜ ਲੋਡ ਕਰਨੀ ਹੈ? ਪਹਿਲਾਂ ਸੋਧ ਅਤੇ ਫ਼ਾਈਲ ਅੱਪਲੋਡ ਪੂਰੇ ਕਰੋ।",
       regenerate: "ਇਸ ਜਵਾਬ ਦੀ ਆਡੀਓ ਮੁੜ ਬਣਾਓ",
       stop: "ਆਡੀਓ ਰੋਕੋ",
@@ -11125,6 +11525,12 @@
       voiceAnswer: "ਆਵਾਜ਼ ਅਤੇ ਉਚਾਰਨ ChatGPT ਬਣਾਉਂਦਾ ਹੈ; Audio Controls ਪਲੇਬੈਕ ਸੰਭਾਲਦਾ ਹੈ। ਦੁਹਰਾਏ ਅੱਖਰ, ਬੋਲਚਾਲ ਅਤੇ ਅਨੋਖੇ ਸ਼ਬਦ-ਜੋੜ ਅਜੀਬ ਸੁਣ ਸਕਦੇ ਹਨ। ChatGPT ਦੇ ਆਪਣੇ Read Aloud ਨਾਲ ਤੁਲਨਾ ਕਰੋ। ਸਿਰਫ਼ ਐਕਸਟੈਂਸ਼ਨ ਨਾਲ ਫ਼ਰਕ ਹੋਵੇ ਤਾਂ ਜਾਂਚ ਲਈ ਸਾਨੂੰ ਦੱਸੋ।"
     },
     ta: {
+      previousReply: "முந்தைய பதில்",
+      nextReply: "அடுத்த பதில்",
+      firstPlayHelp: "சமீபத்திய பதிலைக் கேட்க, இயக்க பொத்தானையோ அதன் குறுக்குவிசையையோ அழுத்தவும். திரையின் நடுப்பகுதிக்கு மிக அருகில் உள்ள பதிலை இயக்க அமைப்புகளில் தேர்வு செய்யலாம்.",
+      firstPlayReply: "உரக்க வாசிக்கத் தொடங்கும்போது",
+      latestReply: "சமீபத்திய பதில்",
+      replyInView: "திரையில் தெரியும் பதில்",
       reloadAudio: "புதிய ஒலியைப் பெற இந்த அரட்டையை மீண்டும் ஏற்றவா? முதலில் திருத்தங்களையும் கோப்பு பதிவேற்றங்களையும் முடிக்கவும்.",
       regenerate: "இந்தப் பதிலுக்கான ஒலியை மீண்டும் உருவாக்கு",
       stop: "ஒலியை நிறுத்து",
@@ -11138,6 +11544,12 @@
       voiceAnswer: "குரலையும் உச்சரிப்பையும் ChatGPT உருவாக்குகிறது; Audio Controls ஒலிப்பை நிர்வகிக்கிறது. மீண்டும் வரும் எழுத்துகள், வழக்குச் சொற்கள் மற்றும் வழக்கமற்ற எழுத்துமுறைகள் எதிர்பாராதபடி ஒலிக்கலாம். ChatGPT-இன் சொந்த வாசிப்புடன் ஒப்பிடவும். நீட்சியுடன் மட்டுமே வேறுபட்டால் ஆய்வு செய்ய எங்களுக்குத் தெரிவிக்கவும்."
     },
     te: {
+      previousReply: "మునుపటి సమాధానం",
+      nextReply: "తదుపరి సమాధానం",
+      firstPlayHelp: "తాజా సమాధానాన్ని వినడానికి ప్లే బటన్ లేదా దాని షార్ట్‌కట్ నొక్కండి. ప్లేబ్యాక్ సెట్టింగ్‌లలో తెర మధ్యకు దగ్గరగా ఉన్న సమాధానాన్ని ఎంచుకోవచ్చు.",
+      firstPlayReply: "బిగ్గరగా చదవడం ప్రారంభించినప్పుడు",
+      latestReply: "తాజా సమాధానం",
+      replyInView: "తెరపై కనిపించే సమాధానం",
       reloadAudio: "కొత్త ఆడియో కోసం ఈ చాట్‌ను మళ్లీ లోడ్ చేయాలా? ముందుగా సవరణలు, ఫైల్ అప్‌లోడ్‌లు పూర్తి చేయండి.",
       regenerate: "ఈ సమాధానానికి ఆడియోను మళ్లీ రూపొందించండి",
       stop: "ఆడియోను ఆపండి",
@@ -11151,6 +11563,12 @@
       voiceAnswer: "గొంతు, ఉచ్చారణను ChatGPT సృష్టిస్తుంది; Audio Controls ప్లేబ్యాక్‌ను నిర్వహిస్తుంది. పదేపదే అక్షరాలు, వాడుక మాటలు, అసాధారణ స్పెల్లింగ్ వింతగా వినిపించవచ్చు. ChatGPT అసలు Read Aloudతో పోల్చండి. ఎక్స్‌టెన్షన్‌తో మాత్రమే తేడా ఉంటే పరిశీలించేందుకు మాకు తెలియజేయండి."
     },
     kn: {
+      previousReply: "ಹಿಂದಿನ ಉತ್ತರ",
+      nextReply: "ಮುಂದಿನ ಉತ್ತರ",
+      firstPlayHelp: "ಇತ್ತೀಚಿನ ಉತ್ತರವನ್ನು ಕೇಳಲು ಪ್ಲೇ ಬಟನ್ ಅಥವಾ ಅದರ ಶಾರ್ಟ್‌ಕಟ್ ಒತ್ತಿರಿ. ಪ್ಲೇಬ್ಯಾಕ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಪರದೆಯ ಮಧ್ಯಕ್ಕೆ ಹತ್ತಿರವಿರುವ ಉತ್ತರವನ್ನು ಆರಿಸಬಹುದು.",
+      firstPlayReply: "ಗಟ್ಟಿಯಾಗಿ ಓದಲು ಪ್ರಾರಂಭಿಸಿದಾಗ",
+      latestReply: "ಇತ್ತೀಚಿನ ಉತ್ತರ",
+      replyInView: "ಪರದೆಯ ಮೇಲೆ ಕಾಣುವ ಉತ್ತರ",
       reloadAudio: "ಹೊಸ ಆಡಿಯೊಗಾಗಿ ಈ ಚಾಟ್ ಅನ್ನು ಮತ್ತೆ ಲೋಡ್ ಮಾಡುವುದೇ? ಮೊದಲು ಸಂಪಾದನೆ ಮತ್ತು ಫೈಲ್ ಅಪ್‌ಲೋಡ್‌ಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.",
       regenerate: "ಈ ಉತ್ತರದ ಆಡಿಯೊವನ್ನು ಮತ್ತೆ ರಚಿಸಿ",
       stop: "ಆಡಿಯೊ ನಿಲ್ಲಿಸಿ",
@@ -11164,6 +11582,12 @@
       voiceAnswer: "ಧ್ವನಿ ಮತ್ತು ಉಚ್ಚಾರಣೆಯನ್ನು ChatGPT ರಚಿಸುತ್ತದೆ; Audio Controls ಪ್ಲೇಬ್ಯಾಕ್ ನಿರ್ವಹಿಸುತ್ತದೆ. ಪುನರಾವರ್ತಿತ ಅಕ್ಷರಗಳು, ಆಡುಮಾತು ಮತ್ತು ಅಸಾಮಾನ್ಯ ಕಾಗುಣಿತ ವಿಚಿತ್ರವಾಗಿ ಕೇಳಿಸಬಹುದು. ChatGPTಯ ಸ್ವಂತ ಓದುವಿಕೆಯೊಂದಿಗೆ ಹೋಲಿಸಿ. ವಿಸ್ತರಣೆಯೊಂದಿಗೆ ಮಾತ್ರ ವ್ಯತ್ಯಾಸವಿದ್ದರೆ ಪರಿಶೀಲಿಸಲು ನಮಗೆ ತಿಳಿಸಿ."
     },
     ml: {
+      previousReply: "മുമ്പത്തെ മറുപടി",
+      nextReply: "അടുത്ത മറുപടി",
+      firstPlayHelp: "ഏറ്റവും പുതിയ മറുപടി കേൾക്കാൻ പ്ലേ ബട്ടണോ അതിന്റെ കുറുക്കുവഴിയോ അമർത്തുക. പ്ലേബാക്ക് ക്രമീകരണങ്ങളിൽ സ്ക്രീനിന്റെ മധ്യത്തോട് ഏറ്റവും അടുത്തുള്ള മറുപടി തിരഞ്ഞെടുക്കാം.",
+      firstPlayReply: "ഉറക്കെ വായിക്കാൻ തുടങ്ങുമ്പോൾ",
+      latestReply: "ഏറ്റവും പുതിയ മറുപടി",
+      replyInView: "സ്ക്രീനിൽ കാണുന്ന മറുപടി",
       reloadAudio: "പുതിയ ഓഡിയോ ലഭിക്കാൻ ഈ ചാറ്റ് വീണ്ടും ലോഡ് ചെയ്യണോ? ആദ്യം തിരുത്തലുകളും ഫയൽ അപ്‌ലോഡുകളും പൂർത്തിയാക്കുക.",
       regenerate: "ഈ മറുപടിയുടെ ഓഡിയോ വീണ്ടും സൃഷ്ടിക്കുക",
       stop: "ഓഡിയോ നിർത്തുക",
@@ -11177,6 +11601,12 @@
       voiceAnswer: "ശബ്ദവും ഉച്ചാരണവും ChatGPT സൃഷ്ടിക്കുന്നു; Audio Controls പ്ലേബാക്ക് നിയന്ത്രിക്കുന്നു. ആവർത്തിച്ച അക്ഷരങ്ങൾ, നാട്ടുഭാഷ, അസാധാരണ അക്ഷരവിന്യാസം എന്നിവ വ്യത്യസ്തമായി കേൾക്കാം. ChatGPTയുടെ സ്വന്തം വായനയുമായി താരതമ്യം ചെയ്യുക. എക്സ്റ്റൻഷനിൽ മാത്രം വ്യത്യാസമുണ്ടെങ്കിൽ പരിശോധിക്കാൻ ഞങ്ങളെ അറിയിക്കുക."
     },
     am: {
+      previousReply: "ያለፈው መልስ",
+      nextReply: "ቀጣዩ መልስ",
+      firstPlayHelp: "የቅርቡን መልስ ለመስማት የማጫወቻውን አዝራር ወይም አቋራጭ ቁልፉን ይጫኑ። በማጫወቻ ቅንብሮች ውስጥ ለማያ ገጹ መሃል የሚቀርበውን መልስ መምረጥ ይችላሉ።",
+      firstPlayReply: "ጮክ ብሎ ማንበብ ሲጀምር",
+      latestReply: "የቅርብ ጊዜው መልስ",
+      replyInView: "በማያ ገጹ ላይ የሚታየው መልስ",
       reloadAudio: "አዲስ ድምፅ ለማግኘት ይህን ውይይት እንደገና ይጫን? መጀመሪያ ማስተካከያዎችንና ፋይል መስቀልን ያጠናቁ።",
       regenerate: "ለዚህ መልስ ድምፁን እንደገና ፍጠር",
       stop: "ድምፁን አቁም",
@@ -11190,6 +11620,12 @@
       voiceAnswer: "ChatGPT ድምፁንና አጠራሩን ይፈጥራል፤ Audio Controls መልሶ ማጫወትን ያስተዳድራል። የተደጋገሙ ፊደላት፣ የአነጋገር ዘይቤዎችና ያልተለመዱ አጻጻፎች ያልተጠበቀ ድምፅ ሊኖራቸው ይችላል። ለማወዳደር የChatGPT Read Aloudን ሞክር። ድምፁ ቅጥያው ሲነቃ ብቻ ከተለወጠ፣ እንድንመረምር እባክህ ሪፖርት አድርግ።"
     },
     my: {
+      previousReply: "ယခင်အဖြေ",
+      nextReply: "နောက်အဖြေ",
+      firstPlayHelp: "နောက်ဆုံးအဖြေကို နားထောင်ရန် ဖွင့်ရန်ခလုတ် သို့မဟုတ် ၎င်း၏ ဖြတ်လမ်းခလုတ်ကို နှိပ်ပါ။ ဖွင့်ကြည့်မှုဆက်တင်များတွင် မျက်နှာပြင်အလယ်နှင့် အနီးဆုံးအဖြေကို ရွေးနိုင်ပါသည်။",
+      firstPlayReply: "အသံထွက်ဖတ်ခြင်း စတင်သည့်အခါ",
+      latestReply: "နောက်ဆုံးအဖြေ",
+      replyInView: "မျက်နှာပြင်ပေါ်ရှိ အဖြေ",
       reloadAudio: "အသံအသစ်ရရန် ဤချတ်ကို ပြန်ဖွင့်မလား။ ပြင်ဆင်ခြင်းနှင့် ဖိုင်တင်ခြင်းကို အရင် အပြီးသတ်ပါ။",
       regenerate: "ဤအဖြေအတွက် အသံကို ပြန်လည်ဖန်တီးပါ",
       stop: "အသံရပ်ရန်",
@@ -11203,6 +11639,12 @@
       voiceAnswer: "အသံနှင့် အသံထွက်ကို ChatGPT က ဖန်တီးပြီး Audio Controls က ဖွင့်ခြင်းကိုသာ စီမံသည်။ ထပ်နေသော အက္ခရာများ၊ ဘန်းစကားများနှင့် ပုံမှန်မဟုတ်သော စာလုံးပေါင်းများသည် တစ်ခါတစ်ရံ ထူးဆန်းစွာ အသံထွက်နိုင်သည်။ နှိုင်းယှဉ်ရန် ChatGPT ၏ မူလ Read Aloud ကို စမ်းပါ။ extension ဖွင့်ထားမှသာ အသံကွာခြားပါက စုံစမ်းနိုင်ရန် အကြောင်းကြားပေးပါ။"
     },
     th: {
+      previousReply: "คำตอบก่อนหน้า",
+      nextReply: "คำตอบถัดไป",
+      firstPlayHelp: "กดปุ่มเล่นหรือใช้แป้นพิมพ์ลัดเพื่อฟังคำตอบล่าสุด คุณเลือกให้อ่านคำตอบที่อยู่ใกล้กึ่งกลางหน้าจอที่สุดได้ในการตั้งค่าการเล่น",
+      firstPlayReply: "เมื่อเริ่มอ่านออกเสียง",
+      latestReply: "คำตอบล่าสุด",
+      replyInView: "คำตอบที่เห็นบนหน้าจอ",
       reloadAudio: "โหลดแชตนี้ใหม่เพื่อขอเสียงใหม่ไหม โปรดแก้ไขหรืออัปโหลดไฟล์ให้เสร็จก่อน",
       regenerate: "สร้างเสียงสำหรับคำตอบนี้อีกครั้ง",
       stop: "หยุดเสียง",
@@ -11216,6 +11658,12 @@
       voiceAnswer: "ChatGPT เป็นผู้สร้างเสียงและการออกเสียง ส่วน Audio Controls จัดการการเล่น ตัวอักษรซ้ำ คำแสลง และการสะกดที่ไม่ปกติอาจทำให้เสียงผิดไปจากที่คาด ลองใช้ Read Aloud ของ ChatGPT โดยตรงเพื่อเปรียบเทียบ หากเสียงต่างกันเฉพาะตอนเปิดส่วนขยาย โปรดแจ้งให้เราตรวจสอบ"
     },
     en: {
+      previousReply: "Previous reply",
+      nextReply: "Next reply",
+      firstPlayHelp: "Press Play or its shortcut to read the latest reply. To start with the reply nearest the middle of your screen, choose Reply in view in playback settings.",
+      firstPlayReply: "When starting Read Aloud",
+      latestReply: "Latest reply",
+      replyInView: "Reply in view",
       reloadAudio: "Reload this chat for fresh audio? Finish any edits or uploads first.",
       regenerate: "Request fresh audio for this response",
       stop: "Stop audio",
@@ -11232,6 +11680,12 @@
 
   // src/shared/i18n/next.ts
   var nextEnglish = {
+    previousReply: "Previous reply",
+    nextReply: "Next reply",
+    firstPlayHelp: "Press Play or its shortcut to read the latest reply. To start with the reply nearest the middle of your screen, choose Reply in view in playback settings.",
+    firstPlayReply: "When starting Read Aloud",
+    latestReply: "Latest reply",
+    replyInView: "Reply in view",
     regenerate: "Request fresh audio for this response",
     reloadAudio: "Reload this chat for fresh audio? Finish any edits or uploads first.",
     stop: "Stop audio",
@@ -11301,6 +11755,7 @@
   };
   var DEFAULT_SETTINGS = {
     autoReadResponses: false,
+    firstPlayReply: "latest",
     notifyDownloadReady: true,
     floatingUiHidden: false,
     floatingUiHideMode: "idle-only",
@@ -19352,6 +19807,8 @@
     "chevron-down": '<path d="m6 9 6 6 6-6"></path>',
     "grip-vertical": '<circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="19" r="1"></circle>',
     play: '<polygon points="6 3 20 12 6 21 6 3"></polygon>',
+    "skip-back": '<path d="M5 4v16m14-15L8 12l11 7Z"/>',
+    "skip-forward": '<path d="M19 4v16M5 5l11 7-11 7Z"/>',
     pause: '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>',
     square: '<rect x="5" y="5" width="14" height="14" rx="2"></rect>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line>',
@@ -20549,6 +21006,10 @@
     auto.textContent = nextCopy(settings.language).autoplay;
     auto.append(toggle);
     dialog.append(auto);
+    const copy = nextCopy(settings.language);
+    fields(copy.firstPlayReply, [["latest", copy.latestReply], ["in-view", copy.replyInView]], settings.firstPlayReply === "in-view" ? "in-view" : "latest", (value) => {
+      settings = { ...settings, firstPlayReply: value === "in-view" ? "in-view" : "latest" };
+    });
     const mic = document.createElement("button");
     mic.type = "button";
     mic.textContent = nextCopy(settings.language).dictation;
@@ -20604,6 +21065,9 @@
 
   // src/content/layout-geometry.ts
   var FULL_CONTROLS_LENGTH = 400;
+  function fullLength(env) {
+    return FULL_CONTROLS_LENGTH + (env.replyNavigation ? 88 : 0);
+  }
   var COMPACT_CONTROLS_LENGTH = 268;
   var intersects = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
   var fits = (r, v) => r.x >= v.x - 0.5 && r.y >= v.y - 0.5 && r.x + r.width <= v.x + v.width + 0.5 && r.y + r.height <= v.y + v.height + 0.5;
@@ -20618,7 +21082,7 @@
   }
   var rect = (x, y, width, height) => ({ x, y, width, height });
   function dockGeometry(p, v, expanded, composer, rtl = false, narrow = v.width < 744, environment = {}) {
-    return resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, FULL_CONTROLS_LENGTH) || resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, COMPACT_CONTROLS_LENGTH);
+    return resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, fullLength(environment)) || resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, COMPACT_CONTROLS_LENGTH);
   }
   function resolveWithActions(p, v, expanded, composer, rtl, narrow, environment, controlsLength) {
     let area = { ...v };
@@ -20645,10 +21109,10 @@
     if (p.preset === "free") {
       if (narrow)
         return null;
-      const width = Math.min(FULL_CONTROLS_LENGTH + 8, v.width);
+      const width = Math.min(fullLength(environment) + 8, v.width);
       if (width < COMPACT_CONTROLS_LENGTH + 8 || v.height < 100)
         return null;
-      compactControls = width - 8 < FULL_CONTROLS_LENGTH;
+      compactControls = width - 8 < fullLength(environment);
       const position = p.position || { x: 0.5, y: 0.3 };
       const x = v.x + (v.width - width) * position.x;
       const y = v.y + (v.height - 100) * position.y;
@@ -20660,8 +21124,8 @@
     } else if (p.preset === "composer") {
       if (!composer || composer.width < 232)
         return null;
-      const width = composer.width, stacked = narrow, dockControlsLength = width < 600 ? COMPACT_CONTROLS_LENGTH : controlsLength;
-      compactControls = (stacked ? width - 12 : dockControlsLength) < FULL_CONTROLS_LENGTH;
+      const width = composer.width, stacked = narrow, dockControlsLength = width < fullLength(environment) + 200 ? COMPACT_CONTROLS_LENGTH : controlsLength;
+      compactControls = (stacked ? width - 12 : dockControlsLength) < fullLength(environment);
       if (!stacked && width < 430)
         return null;
       const contentWidth = width - 12, controlsHeight = 48;
@@ -20701,7 +21165,7 @@
       }
       circleVisual = rect(circle.x + 6, circle.y + (expanded ? 8 : 16), 32, 28);
     } else if (p.preset === "original" || p.preset === "split-bottom") {
-      const width = Math.min(420, v.width - 50);
+      const width = Math.min(fullLength(environment) + 20, v.width - 50);
       const leftSpace = composer ? composer.x - v.x - gap : 0;
       const rightSpace = composer ? v.x + v.width - composer.x - composer.width - 44 - gap * 2 : 0;
       const controlsSpace = p.seekFirst ? rightSpace : leftSpace;
@@ -20717,7 +21181,7 @@
         b = rect(p.seekFirst ? circle.x + 44 + gap : composer.x - controlsLength - gap, y, controlsLength, 48);
       } else {
         const h = 48;
-        compactControls = width < FULL_CONTROLS_LENGTH;
+        compactControls = width < fullLength(environment);
         if (width < COMPACT_CONTROLS_LENGTH)
           return null;
         const bottom = composer ? Math.min(v.y + v.height, composer.y - 8) : v.y + v.height;
@@ -20941,7 +21405,7 @@
       }
       this.extras.className = "cgpt-ra-extras";
       this.extras.id = "cgpt-ra-extras";
-      for (const el of controls.querySelectorAll(":scope > .cgpt-ra-speed-wrap, :scope > .cgpt-ra-volume-wrap, :scope > .cgpt-ra-download, :scope > .cgpt-ra-help-wrap"))
+      for (const el of controls.querySelectorAll(":scope > .cgpt-ra-reply-nav, :scope > .cgpt-ra-speed-wrap, :scope > .cgpt-ra-volume-wrap, :scope > .cgpt-ra-download, :scope > .cgpt-ra-help-wrap"))
         this.extras.append(el);
       this.more.type = "button";
       this.more.className = "cgpt-ra-icon-btn cgpt-ra-more";
@@ -21035,7 +21499,7 @@
       const c = this.composer ? bounds(this.composer) : undefined;
       const native = this.composer && getComputedStyle(this.composer);
       const radius = (value) => value?.endsWith("%") ? (parseFloat(value) || 0) * (c?.width || 0) / 100 : parseFloat(value || "") || 0;
-      const environment = { actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
+      const environment = { replyNavigation: this.controls.classList.contains("cgpt-ra-with-replies"), actions: unchecked ? [] : this.nativeActions(), cornerLeft: radius(native?.borderTopLeftRadius), cornerRight: radius(native?.borderTopRightRadius) };
       let result = dockGeometry(p, area, expanded, c, languageDirection(this.language()) === "rtl", layoutProfile(innerWidth) === "narrow", environment);
       if (c && expanded && p.preset.startsWith("bottom") && (!result || [result.seek, result.controls, result.circle].some((r) => intersects(r, c)))) {
         result = dockGeometry(p, { ...area, height: c.y - area.y - 8 }, expanded, c, false, false, environment);
@@ -21070,7 +21534,7 @@
       const v = this.viewport(), obstacles = this.obstacles(), c = this.composer && bounds(this.composer);
       const bottoms = [c ? c.y - 8 : v.y + v.height, v.y + v.height, v.y + 100];
       for (const bottom of bottoms) {
-        const g = dockGeometry({ ...profile, preset: "composer" }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === "rtl", true);
+        const g = dockGeometry({ ...profile, preset: "composer" }, v, expanded, { x: v.x, y: bottom, width: v.width, height: 0 }, languageDirection(this.language()) === "rtl", true, { replyNavigation: this.controls.classList.contains("cgpt-ra-with-replies") });
         if (!g)
           continue;
         const parts = expanded ? [g.surface, g.circle] : [g.circle];
@@ -21651,7 +22115,7 @@ html.light #cgpt-ra-floating-toggle,
 #cgpt-ra-status[hidden] { display: none; }
 
 #cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,
-#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,
+#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control:not(.cgpt-ra-play:enabled),
 #cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,
 #cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {
     pointer-events: none !important;
@@ -22051,6 +22515,7 @@ html.light #cgpt-ra-floating-toggle,
 #cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }
 #cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }
 #cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+@media (pointer: fine) { #cgpt-ra-settings-dialog select { min-height: 32px; padding-block: 3px; border-radius: 7px; } }
 #cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }
 #cgpt-ra-settings-dialog::backdrop { background: #0007; }
 
@@ -22123,6 +22588,22 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
 /* Keep these overrides after the shared popover rules. */
 #cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }
 #cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }
+
+/* Use the native input's direction and value for both pointer and keyboard feedback. */
+.cgpt-ra-range { --range-direction: to right; }
+/* The time rail has a physical left-to-right timeline in every locale. */
+#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range, #cgpt-ra-right .cgpt-ra-volume-slider { --range-direction: to top; }
+:is(#cgpt-ra-left, #cgpt-ra-right) input.cgpt-ra-range::-webkit-slider-runnable-track {
+    background: linear-gradient(var(--range-direction), var(--cgpt-ra-accent) var(--range-fill, 0%), var(--cgpt-ra-border) var(--range-fill, 0%));
+}
+.cgpt-ra-reply-nav, .cgpt-ra-reply-nav button span { display: none; }
+.cgpt-ra-with-replies .cgpt-ra-reply-nav { display: contents; }
+.cgpt-ra-reply-nav button[aria-disabled=true] { opacity: .4; cursor: default; }
+#cgpt-ra-right.cgpt-ra-with-replies.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { flex-wrap: wrap; overflow-y: auto; }
+.cgpt-ra-compact-controls.cgpt-ra-with-replies .cgpt-ra-reply-nav { display: grid; width: 100%; }
+#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-reply-nav button { width: 100%; justify-content: start; gap: 8px; text-align: start; }
+.cgpt-ra-compact-controls .cgpt-ra-reply-nav button span { display: inline; font-size: 13px; }
+.cgpt-ra-reply-nav svg { flex-shrink: 0; }
 `;
               previewContents = document.createElement("div");
               Object.assign(previewContents.style, { position: "relative", width: previewBounds.width + "px", height: previewBounds.height + "px", transformOrigin: "0 0" });
@@ -22714,6 +23195,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     playTimer;
     playAttempt = 0;
     stopped = false;
+    candidate = null;
     constructor(retain, changed, failed, retained = () => {}, activity = () => {}) {
       this.retain = retain;
       this.changed = changed;
@@ -22831,7 +23313,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       for (const name of ["play", "playing", "pause", "ended", "waiting", "timeupdate", "seeking", "seeked", "ratechange"]) {
         media.addEventListener(name, () => {
           if (!current()) {
-            if (generation === this.generation && this.stopped && media === this.host && !media.paused)
+            if (generation === this.generation && this.stopped && media === this.host && media !== this.candidate && !media.paused)
               media.pause();
             return;
           }
@@ -22854,6 +23336,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
               this.wantsPlay = this.advancing = false;
           } else if (!media.paused && media.currentTime > this.playAnchor) {
             this.advancing = true;
+            this.savedTime = media.currentTime;
             clearTimeout(this.playTimer);
           }
           this.changed(media);
@@ -22907,11 +23390,56 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         });
         return;
       }
+      this.takeOwnership();
+    }
+    pauseForSwitch() {
+      if (!this.owned)
+        this.takeOwnership();
+      else if (this.wantsPlay)
+        this.toggle();
+    }
+    async trySwitch(media, play, signal) {
+      const source = media.src || media.currentSrc;
+      const cancel = () => {
+        if (this.candidate === media) {
+          this.candidate = null;
+          media.pause();
+        }
+      };
+      this.candidate = media;
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        await play();
+        const sameSource = (media.src || media.currentSrc) === source;
+        if (signal.aborted && !media.paused && this.candidate !== media && this.media !== media)
+          media.pause();
+        if (signal.aborted || media.paused || media.error || !sameSource) {
+          throw new DOMException("Reply playback interrupted", "AbortError");
+        }
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        if (!signal.aborted)
+          this.candidate = null;
+      }
+    }
+    recoverDisplacedHost(media) {
+      if (this.owned || this.media !== media || this.source === (media.src || media.currentSrc))
+        return;
+      const resume = this.wantsPlay;
+      this.takeOwnership(true);
+      if (resume)
+        this.toggle();
+    }
+    takeOwnership(displaced = false) {
       const host = this.media;
+      if (!host)
+        return;
       this.report("pause");
-      this.savedTime = host.currentTime || 0;
-      if (Number.isFinite(host.duration) && host.duration > 0)
-        this.savedDuration = host.duration;
+      if (!displaced) {
+        this.savedTime = host.ended ? 0 : host.currentTime || 0;
+        if (Number.isFinite(host.duration) && host.duration > 0)
+          this.savedDuration = host.duration;
+      }
       const owned = new Audio;
       owned.preload = "auto";
       owned.playbackRate = host.playbackRate;
@@ -22931,10 +23459,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     stop() {
       if (!this.media)
         return;
-      if (!this.owned) {
-        this.wantsPlay = true;
-        this.toggle();
-      }
+      if (!this.owned)
+        this.takeOwnership();
       this.stopped = true;
       this.playAttempt++;
       this.wantsPlay = this.advancing = false;
@@ -23134,7 +23660,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     sources = new Map;
     urls = new Map;
     buffers = new WeakMap;
-    begin(hostSignal) {
+    chunks = new WeakMap;
+    begin(hostSignal, speech) {
       let resolve, reject;
       const promise = new Promise((yes, no) => {
         resolve = yes;
@@ -23146,6 +23673,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         controller,
         retentionController: new AbortController,
         hostSignal,
+        speech,
         promise,
         resolve,
         reject,
@@ -23226,17 +23754,69 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       if (stream)
         this.buffers.set(buffer, stream);
     }
+    trackResponse(response, request) {
+      const arrayBuffer = response.arrayBuffer.bind(response);
+      response.arrayBuffer = async () => {
+        const data = await arrayBuffer();
+        this.chunks.set(data, request);
+        return data;
+      };
+      const body = response.body;
+      if (!body)
+        return;
+      const getReader = body.getReader.bind(body);
+      body.getReader = (options) => {
+        if (options?.mode === "byob")
+          return getReader({ mode: "byob" });
+        const reader = getReader();
+        const read = reader.read.bind(reader);
+        reader.read = async () => {
+          const result = await read();
+          if (!result.done)
+            this.chunks.set(result.value.buffer, request);
+          return result;
+        };
+        return reader;
+      };
+    }
+    identify(url) {
+      const stream = this.urls.get(url);
+      if (!stream || stream.request)
+        return Promise.resolve(stream?.request?.speech);
+      if (!stream.identity) {
+        stream.identity = new Promise((resolve) => {
+          const timeout = setTimeout(() => resolve(undefined), 2500);
+          stream.identified = (speech) => {
+            clearTimeout(timeout);
+            resolve(speech);
+          };
+        });
+        this.matchAppended(stream);
+      }
+      return stream.identity;
+    }
     append(buffer, data) {
       const stream = this.buffers.get(buffer);
       if (!stream || stream.prefix.length >= 4096)
         return;
+      const request = this.chunks.get(ArrayBuffer.isView(data) ? data.buffer : data);
       const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
       const length = Math.min(bytes.length, 4096 - stream.prefix.length);
       const prefix = new Uint8Array(stream.prefix.length + length);
       prefix.set(stream.prefix);
       prefix.set(bytes.subarray(0, length), stream.prefix.length);
       stream.prefix = prefix;
-      if (stream.active && !stream.request && prefix.length >= 1024)
+      if (request && stream.candidates.includes(request))
+        stream.observed = request;
+      if (stream.active || stream.identity)
+        this.matchAppended(stream);
+    }
+    matchAppended(stream) {
+      if (stream.request || stream.settled)
+        return;
+      if (stream.observed && !stream.observed.claimed)
+        this.bind(stream, stream.observed);
+      else if (stream.prefix.length >= 1024)
         this.match(stream);
     }
     async match(stream) {
@@ -23258,6 +23838,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     bind(stream, request) {
       stream.request = request;
       request.claimed = true;
+      stream.identified?.(request.speech);
       request.promise.then(async (blob) => {
         if (stream.settled)
           return;
@@ -23282,8 +23863,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         const eligible = stream.candidates.filter((request) => !request.claimed);
         if (eligible.length === 1)
           this.bind(stream, eligible[0]);
-        else if (stream.prefix.length >= 1024)
-          this.match(stream);
+        else
+          this.matchAppended(stream);
       }
       return stream.promise;
     }
@@ -23409,14 +23990,258 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       if (document.hidden)
         responseLifecycle.interrupted();
     });
+    let responseRows = [];
+    let pendingRefresh = 0;
+    function idlePlayTarget(rows) {
+      if (!rows.length || document.hidden || !pageAllowsPlayer() || responseLifecycle.startDeadline > performance.now())
+        return null;
+      if (getSavedSettings().firstPlayReply !== "in-view")
+        return firstPlayTarget(rows, null);
+      return firstPlayTarget(rows, replyViewport(rows));
+    }
+    function replyViewport(rows) {
+      const view = window.visualViewport;
+      const top = view?.offsetTop ?? 0, bottom = top + (view?.height ?? innerHeight);
+      const composer = getComposer()?.getBoundingClientRect();
+      const bounds = { top, bottom: composer && composer.bottom > top ? Math.min(bottom, composer.top) : bottom };
+      for (let pane = rows[0].element.parentElement;pane && pane !== document.body; pane = pane.parentElement) {
+        if (pane.scrollHeight <= pane.clientHeight || !/^(auto|scroll)$/.test(getComputedStyle(pane).overflowY))
+          continue;
+        if (!pane.contains(rows[rows.length - 1].element))
+          continue;
+        const rect = pane.getBoundingClientRect();
+        bounds.top = Math.max(bounds.top, rect.top + pane.clientTop);
+        bounds.bottom = Math.min(bounds.bottom, rect.top + pane.clientTop + pane.clientHeight);
+      }
+      return bounds;
+    }
+    function refreshIdlePlay() {
+      if (!playButton || activeMedia)
+        return responseLifecycle.messageId;
+      const target = idlePlayTarget(responseRows);
+      const disabled = !target;
+      if (playButton.disabled !== disabled)
+        playButton.disabled = disabled;
+      const label = getI18n().content.tooltips.readAloud;
+      if (playButton.title !== label)
+        playButton.title = label;
+      if (playButton.getAttribute("aria-label") !== label)
+        playButton.setAttribute("aria-label", label);
+      clearTimeout(pendingRefresh);
+      const delay = responseLifecycle.startDeadline - performance.now();
+      playButton.setAttribute("aria-busy", String(delay > 0));
+      if (delay > 0)
+        pendingRefresh = window.setTimeout(syncResponses, delay + 1);
+      return responseKey(target?.element ?? null);
+    }
+    let switchAttempt = null;
+    let cancelledSwitchSession = null;
+    let dispatchingSpeech = null;
+    const speechBlobs = new WeakMap;
+    const speechSources = new Map;
+    const cancelledRequests = new Set;
+    function speechRequest(source) {
+      if (!source.includes("/backend-api/synthesize"))
+        return dispatchingSpeech;
+      const url = URL.parse(source, location.href);
+      const message = url?.origin === location.origin && url.pathname === "/backend-api/synthesize" && url.searchParams.get("message_id");
+      if (!message)
+        return dispatchingSpeech;
+      if (switchAttempt?.request.message === message)
+        return switchAttempt.request;
+      return Array.from(cancelledRequests).find((request) => request.message === message) ?? { message, cancelled: false };
+    }
+    let replyButtons = [];
+    function clearSwitch(outcome = "cancel") {
+      const attempt = switchAttempt;
+      if (!attempt)
+        return;
+      switchAttempt = null;
+      clearTimeout(attempt.timer);
+      if (outcome !== "commit") {
+        const request = attempt.request;
+        request.cancelled = true;
+        if (!attempt.candidate) {
+          cancelledRequests.add(request);
+          window.setTimeout(() => cancelledRequests.delete(request), 30000);
+        }
+      }
+      if (outcome === "restore" && location.pathname === attempt.path && playback.sessionId === attempt.session) {
+        cancelledSwitchSession = attempt.session;
+        responseLifecycle.restoreAssociation(attempt.origin);
+      }
+      attempt.candidate?.abort();
+    }
+    function failSwitch(attempt) {
+      if (switchAttempt !== attempt)
+        return;
+      clearSwitch("restore");
+      if (location.pathname !== attempt.path)
+        return;
+      showStatus(recoveryCopy().playError, true);
+      updateControls();
+      syncResponses();
+    }
+    function isCancelledStart(media) {
+      const source = media.src || media.currentSrc;
+      let request = speechSources.get(source) ?? speechRequest(source);
+      const target = switchAttempt?.request;
+      if (request?.cancelled) {
+        if (cancelledRequests.delete(request) && switchAttempt && !cancelledRequests.size) {
+          switchAttempt.requireIdentity = false;
+        }
+        const selected = responseLifecycle.response;
+        const requested = target?.message ?? (selected && responseLifecycle.startDeadline > performance.now() ? selectionId(selected) || responseKey(selected) : null);
+        if (requested !== request.message)
+          return true;
+        request = target ?? { message: requested, cancelled: false };
+        if (speechSources.has(source))
+          speechSources.set(source, request);
+      }
+      if (target && request)
+        return target.message !== request.message;
+      if (!request && switchAttempt?.requireIdentity) {
+        if (!switchAttempt.candidate)
+          failSwitch(switchAttempt);
+        return true;
+      }
+      if (!request && !target && cancelledRequests.size && source !== playback.url)
+        return true;
+      return cancelledSwitchSession === playback.sessionId && !target && responseLifecycle.startDeadline <= performance.now();
+    }
+    function rememberSpeechSource(source, request) {
+      speechSources.set(source, request);
+      if (speechSources.size > 64)
+        speechSources.delete(speechSources.keys().next().value);
+    }
+    async function playIdentifiedStream(media, source, play) {
+      const attempt = switchAttempt;
+      const session = playback.sessionId;
+      if (media.preload === "none")
+        media.load();
+      const request = await streamingAudio.identify(source);
+      if (request)
+        rememberSpeechSource(source, request);
+      if (source !== (media.src || media.currentSrc) || attempt !== switchAttempt || session !== playback.sessionId || isCancelledStart(media)) {
+        if (source === (media.src || media.currentSrc))
+          playback.recoverDisplacedHost(media);
+        throw new DOMException("Reply switch cancelled", "AbortError");
+      }
+      if (attempt)
+        return playSwitchTarget(attempt, media, play);
+      attachMedia(media, "identified stream", responseLifecycle.manualRequested);
+      return play();
+    }
+    async function playSwitchTarget(attempt, media, play) {
+      attempt.candidate?.abort();
+      const candidate = new AbortController;
+      attempt.candidate = candidate;
+      media.addEventListener("error", () => failSwitch(attempt), { signal: candidate.signal });
+      try {
+        await playback.trySwitch(media, play, candidate.signal);
+        if (candidate.signal.aborted || switchAttempt !== attempt || attempt.path !== location.pathname || attempt.session !== playback.sessionId)
+          throw new DOMException("Reply switch cancelled", "AbortError");
+      } catch (error) {
+        if (!candidate.signal.aborted)
+          failSwitch(attempt);
+        throw error;
+      }
+      attachMedia(media, "reply switch", true);
+    }
+    function anchorId(rows) {
+      return activeMedia ? responseLifecycle.messageId : responseKey(idlePlayTarget(rows)?.element ?? null);
+    }
+    function neighbor(rows, step, id = anchorId(rows)) {
+      if (switchAttempt || responseLifecycle.startDeadline > performance.now() || !pageAllowsPlayer())
+        return null;
+      if (!id)
+        return null;
+      const index = rows.findIndex((row) => responseKey(row.element) === id);
+      if (index < 0)
+        return null;
+      for (let i = index + step;i >= 0 && i < rows.length; i += step) {
+        if (canRead(rows[i]))
+          return rows[i];
+      }
+      return null;
+    }
+    function refreshNavigation(id) {
+      const enabled = getSavedSettings().firstPlayReply === "in-view";
+      rightRail?.classList.toggle("cgpt-ra-with-replies", enabled);
+      if (!enabled)
+        return;
+      const anchor = id === undefined ? anchorId(responseRows) : id;
+      for (const button of replyButtons) {
+        const disabled = String(!neighbor(responseRows, Number(button.dataset.step), anchor));
+        if (button.getAttribute("aria-disabled") !== disabled)
+          button.setAttribute("aria-disabled", disabled);
+      }
+    }
+    function switchReply(step) {
+      if (getSavedSettings().firstPlayReply !== "in-view")
+        return;
+      const rows = observeResponses();
+      const row = neighbor(rows, step);
+      if (!row?.read)
+        return;
+      const message = selectionId(row.element) || responseKey(row.element);
+      if (!message)
+        return;
+      const origin = responseLifecycle.messageId, session = playback.sessionId, path = location.pathname;
+      if (!canRead(row)) {
+        showStatus(recoveryCopy().playError, true);
+        return;
+      }
+      playback.pauseForSwitch();
+      retryIntent++;
+      reloadRead = null;
+      responseLifecycle.manual(row.element);
+      const request = { message, cancelled: false };
+      const attempt = {
+        origin,
+        request,
+        session,
+        path,
+        requireIdentity: Array.from(cancelledRequests).some((old) => old.message !== message),
+        timer: window.setTimeout(() => failSwitch(attempt), 30000)
+      };
+      switchAttempt = attempt;
+      refreshNavigation();
+      updateControls();
+      const rect = row.element.getBoundingClientRect();
+      const { top, bottom } = replyViewport(rows);
+      if (rect.bottom <= top || rect.top >= bottom)
+        row.element.scrollIntoView({ block: "start", behavior: "instant" });
+      dispatchingSpeech = request;
+      try {
+        row.read.click();
+      } finally {
+        dispatchingSpeech = null;
+      }
+    }
+    let scrollFrame = 0;
+    function viewportChanged() {
+      if (activeMedia || scrollFrame || getSavedSettings().firstPlayReply !== "in-view")
+        return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        refreshNavigation(refreshIdlePlay());
+      });
+    }
+    window.addEventListener("scroll", viewportChanged, { capture: true, passive: true });
+    window.addEventListener("resize", viewportChanged);
+    window.visualViewport?.addEventListener("scroll", viewportChanged);
+    window.visualViewport?.addEventListener("resize", viewportChanged);
     function syncResponses() {
       if (wordExperiment && wordResponse && !pageAllowsPlayer()) {
         wordPlayer?.cancel();
         wordResponse = null;
       }
       const rows = observeResponses();
+      responseRows = rows;
       const foreground = !document.hidden && document.hasFocus() && pageAllowsPlayer();
       responseLifecycle.scan(location.pathname, getSavedSettings().autoReadResponses === true, foreground, !!activeMedia && (!playback.paused || playback.loading), rows);
+      refreshNavigation(refreshIdlePlay());
       if (reloadRead) {
         if (reloadRead.path !== location.pathname || Date.now() > reloadRead.expires || activeMedia) {
           reloadRead = null;
@@ -23457,6 +24282,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const button = event.target.closest("button");
       const response = button && responseForReadButton(button);
       if (response) {
+        clearSwitch();
         retryIntent++;
         reloadRead = null;
         freshSpeech = null;
@@ -23624,6 +24450,13 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         const backBtn = rightRail.querySelector(".cgpt-ra-back");
         if (backBtn)
           backBtn.title = t.content.tooltips.back.replace("{s}", String(step));
+        const replyCopy = nextCopy(settingsCache?.language);
+        for (const button of replyButtons) {
+          const label = button.dataset.step === "1" ? replyCopy.nextReply : replyCopy.previousReply;
+          button.title = label;
+          button.setAttribute("aria-label", label);
+          button.querySelector("span").textContent = label;
+        }
         const stopBtn = rightRail.querySelector(".cgpt-ra-stop");
         if (stopBtn) {
           const labels = nextCopy(settingsCache?.language);
@@ -23972,6 +24805,10 @@ Shift + click · ` + labels.regenerate;
     }, (activity) => {
       supportPrompts.observe(activity);
       responseLifecycle.activity(activity);
+      if (activity.event === "start") {
+        clearSwitch("commit");
+        refreshNavigation();
+      }
       if (wordExperiment && activity.event === "start") {
         const response = responseLifecycle.response;
         const manual = wordIntent?.response === response && wordIntent && performance.now() <= wordIntent.until;
@@ -23984,6 +24821,7 @@ Shift + click · ` + labels.regenerate;
       }
     });
     window.addEventListener("pagehide", () => {
+      clearSwitch();
       responseLifecycle.reset();
       playback.dispose();
       activeMedia = null;
@@ -24000,6 +24838,9 @@ Shift + click · ` + labels.regenerate;
         const originalRevoke = urlObj.revokeObjectURL.bind(urlObj);
         urlObj.createObjectURL = function(object) {
           const url = originalCreate(object);
+          const request = speechBlobs.get(object) ?? (object instanceof PAGE.Blob && !looksLikeAudio(url, object.type) ? null : dispatchingSpeech);
+          if (request)
+            rememberSpeechSource(url, request);
           if (PAGE.MediaSource && object instanceof PAGE.MediaSource)
             streamingAudio.register(object, url);
           try {
@@ -24011,6 +24852,7 @@ Shift + click · ` + labels.regenerate;
           return url;
         };
         urlObj.revokeObjectURL = function(url) {
+          speechSources.delete(url);
           removeBlobURL(url);
           return originalRevoke(url);
         };
@@ -24030,7 +24872,9 @@ Shift + click · ` + labels.regenerate;
         async function wrappedFetch(...args) {
           const inputURL = typeof args[0] === "string" ? args[0] : args[0]?.url || args[0]?.href || "";
           const signal = args[1]?.signal || args[0]?.signal;
-          const capture = looksLikeAudio(inputURL, "") && !signal?.aborted ? streamingAudio.begin(signal) : null;
+          const audio = looksLikeAudio(inputURL, "") && !signal?.aborted;
+          const request = audio ? speechRequest(inputURL) : null;
+          const capture = audio ? streamingAudio.begin(signal, request ?? undefined) : null;
           let response;
           try {
             const init = capture ? { ...args[1], signal: capture.controller.signal } : null;
@@ -24053,10 +24897,20 @@ Shift + click · ` + labels.regenerate;
             const requestURL = typeof args[0] === "string" ? args[0] : args[0]?.url || response.url || "";
             const type = response.headers?.get("content-type") || "";
             if (looksLikeAudio(requestURL, type)) {
+              if (request) {
+                const blob = response.blob.bind(response);
+                response.blob = async () => {
+                  const data = await blob();
+                  speechBlobs.set(data, request);
+                  return data;
+                };
+              }
               const pending = readAudio(response.clone(), capture?.retentionController.signal, capture ? () => streamingAudio.progress(capture) : undefined);
               if (capture)
                 streamingAudio.complete(capture, pending);
               pending.catch(() => {});
+              if (request && capture)
+                streamingAudio.trackResponse(response, capture);
             } else if (capture)
               streamingAudio.complete(capture, Promise.reject(new Error("Not audio")));
           } catch (_) {}
@@ -24099,20 +24953,32 @@ Shift + click · ` + labels.regenerate;
           return originalOpen.call(this, method, url, ...rest);
         };
         proto.send = function(...args) {
-          this.addEventListener("load", () => {
+          const request = speechRequest(this.__cgptRAURL || "");
+          const done = () => {
+            if (this.readyState !== PAGE.XMLHttpRequest.DONE)
+              return;
+            this.removeEventListener("readystatechange", done);
             try {
               const type = this.getResponseHeader("content-type") || "";
               const url = this.responseURL || this.__cgptRAURL || "";
               if (!looksLikeAudio(url, type))
                 return;
               if (this.response instanceof PAGE.Blob) {
+                if (request)
+                  speechBlobs.set(this.response, request);
                 rememberAudioBlob(this.response, url);
               } else if (this.response instanceof PAGE.ArrayBuffer) {
                 rememberAudioBlob(new Blob([this.response], { type }), url);
               }
             } catch (_) {}
-          }, { once: true });
-          return originalSend.apply(this, args);
+          };
+          this.addEventListener("readystatechange", done);
+          try {
+            return originalSend.apply(this, args);
+          } catch (error) {
+            this.removeEventListener("readystatechange", done);
+            throw error;
+          }
         };
         Object.defineProperty(proto, "__cgptRAXHRHook", {
           value: true,
@@ -24152,7 +25018,7 @@ Shift + click · ` + labels.regenerate;
       if (media.tagName !== "AUDIO")
         return false;
       const source = media.src || media.currentSrc || "";
-      return blobURLMap.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
+      return blobURLMap.has(source) || speechSources.has(source) || streamingAudio.has(source) || looksLikeAudio(source, "");
     }
     function attachMedia(media, reason = "detected", explicitNativePlay = false) {
       if (!media || playback.isOwned(media) || typeof media.play !== "function" || !isReadAloudMedia(media))
@@ -24227,6 +25093,17 @@ Shift + click · ` + labels.regenerate;
           let isReadAloud = false;
           try {
             isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+            const source = this.src || this.currentSrc;
+            if (isReadAloud && (switchAttempt?.requireIdentity || cancelledRequests.size) && streamingAudio.has(source) && !speechSources.has(source) && source !== playback.url) {
+              return playIdentifiedStream(this, source, () => originalPlay.apply(this, args));
+            }
+            if (isReadAloud && isCancelledStart(this)) {
+              playback.recoverDisplacedHost(this);
+              return Promise.reject(new DOMException("Reply switch cancelled", "AbortError"));
+            }
+            if (isReadAloud && switchAttempt) {
+              return playSwitchTarget(switchAttempt, this, () => originalPlay.apply(this, args));
+            }
             if (isReadAloud && freshSpeech) {
               const retry = freshSpeech;
               const fresh = retry.expires > Date.now() && (retry.confirmed || performance.getEntriesByType("resource").some((entry) => entry.startTime >= retry.since && entry.transferSize > 0 && matchesFreshSpeech(new URL(entry.name), retry.message)));
@@ -24307,7 +25184,7 @@ Shift + click · ` + labels.regenerate;
       rightRail.id = "cgpt-ra-right";
       rightRail.className = "cgpt-ra-no-media cgpt-ra-collapsed";
       rightRail.innerHTML = `
-      <div class="cgpt-ra-transport-row cgpt-ra-media-control">
+      <div class="cgpt-ra-transport-row">
         <button class="cgpt-ra-icon-btn cgpt-ra-play cgpt-ra-media-control"
                 disabled>
           ${getLucideSvg("play")}
@@ -24327,6 +25204,10 @@ Shift + click · ` + labels.regenerate;
         </button>
       </div>
 
+      <div class="cgpt-ra-reply-nav">
+        <button type="button" class="cgpt-ra-icon-btn" data-step="-1">${getLucideSvg("skip-back")}<span></span></button>
+        <button type="button" class="cgpt-ra-icon-btn" data-step="1">${getLucideSvg("skip-forward")}<span></span></button>
+      </div>
       <div class="cgpt-ra-speed-wrap cgpt-ra-media-control">
         <button class="cgpt-ra-icon-btn cgpt-ra-speed-btn" disabled>
           ${getSavedSpeed()}×
@@ -24365,10 +25246,15 @@ Shift + click · ` + labels.regenerate;
       currentLabel = leftRail.querySelector(".cgpt-ra-current");
       durationLabel = leftRail.querySelector(".cgpt-ra-duration");
       playButton = rightRail.querySelector(".cgpt-ra-play");
+      replyButtons = Array.from(rightRail.querySelectorAll(".cgpt-ra-reply-nav button"));
+      for (const b of replyButtons)
+        b.onclick = () => switchReply(Number(b.dataset.step));
       speedButton = rightRail.querySelector(".cgpt-ra-speed-btn");
       speedMenu = rightRail.querySelector(".cgpt-ra-speed-menu");
       volumeWrap = rightRail.querySelector(".cgpt-ra-volume-wrap");
       volumeSlider = rightRail.querySelector(".cgpt-ra-volume-slider");
+      if (volumeSlider)
+        updateRangeFill(volumeSlider);
       volumeLabel = rightRail.querySelector(".cgpt-ra-volume-value");
       downloadButton = rightRail.querySelector(".cgpt-ra-download");
       CONFIG.speeds.forEach((speed) => {
@@ -24413,6 +25299,7 @@ Shift + click · ` + labels.regenerate;
       seekSlider?.addEventListener("input", () => {
         if (!activeMedia || !seekSlider || !currentLabel)
           return;
+        updateRangeFill(seekSlider);
         const target = parseFloat(seekSlider.value);
         seekAbsolute(target, false);
         currentLabel.textContent = formatTime(target);
@@ -24441,6 +25328,7 @@ Shift + click · ` + labels.regenerate;
       downloadButton?.addEventListener("click", downloadCurrentAudio);
       applyI18nLabels();
       setControlsEnabled(Boolean(activeMedia));
+      refreshNavigation(refreshIdlePlay());
       detectAndCacheChatGPTTheme();
       syncComposerLayout();
     }
@@ -24679,6 +25567,18 @@ Shift + click · ` + labels.regenerate;
       seekAbsolute(playback.time + seconds, update);
     }
     function togglePlayback() {
+      if (switchAttempt)
+        return;
+      if (!activeMedia) {
+        const row = idlePlayTarget(observeResponses());
+        if (!row?.read)
+          return;
+        retryIntent++;
+        responseLifecycle.manual(row.element);
+        refreshIdlePlay();
+        row.read.click();
+        return;
+      }
       playback.toggle();
       updateControls();
       broadcastLiveAudioState(true);
@@ -24736,11 +25636,16 @@ Shift + click · ` + labels.regenerate;
           feedback.hidden = true;
       }, 1500);
     }
+    function updateRangeFill(slider) {
+      slider.style.setProperty("--range-fill", slider.disabled && slider === seekSlider ? "0%" : rangeFill(slider.valueAsNumber, Number(slider.min), Number(slider.max)));
+    }
     function updateControls() {
       if (!leftRail || !rightRail)
         return;
       if (!activeMedia) {
+        seekSlider?.style.setProperty("--range-fill", "0%");
         setControlsEnabled(false);
+        refreshIdlePlay();
         return;
       }
       setControlsEnabled(true);
@@ -24769,13 +25674,15 @@ Shift + click · ` + labels.regenerate;
         } else if (!seekSlider.disabled) {
           seekSlider.disabled = true;
         }
+        updateRangeFill(seekSlider);
       }
       const isPaused = playback.paused;
-      playButton?.setAttribute("aria-busy", String(playback.loading));
-      playButton?.classList.toggle("cgpt-ra-buffering", playback.loading);
+      const loading = !!switchAttempt || playback.loading;
+      playButton?.setAttribute("aria-busy", String(loading));
+      playButton?.classList.toggle("cgpt-ra-buffering", loading);
       if (playButton) {
         playButton.dataset.defaultTitle ||= playButton.title;
-        playButton.title = playback.loading ? recoveryCopy().pending : playButton.dataset.defaultTitle;
+        playButton.title = loading ? recoveryCopy().pending : playButton.dataset.defaultTitle;
         playButton.setAttribute("aria-label", playButton.title);
       }
       if (cache.isPaused !== isPaused) {
@@ -24796,8 +25703,10 @@ Shift + click · ` + labels.regenerate;
       if (cache.volume !== volume || cache.isMuted !== isMuted) {
         cache.volume = volume;
         cache.isMuted = isMuted;
-        if (volumeSlider)
-          volumeSlider.value = String(volume);
+        if (volumeSlider) {
+          volumeSlider.value = String(isMuted ? 0 : volume);
+          updateRangeFill(volumeSlider);
+        }
         if (volumeLabel)
           volumeLabel.textContent = `${Math.round((isMuted ? 0 : volume) * 100)}%`;
         const volumeButton = rightRail.querySelector(".cgpt-ra-volume-btn");
@@ -24874,10 +25783,10 @@ Shift + click · ` + labels.regenerate;
       if (target?.matches("input, textarea, select, [contenteditable='true']") || target?.isContentEditable || target?.closest("button, a, input, textarea, select, [role='button']")) {
         return;
       }
-      if (!activeMedia)
-        return;
       const action = playbackAction(event);
       if (!action || Object.values(commandBindings).some((binding) => binding && matchesShortcut(event, binding)))
+        return;
+      if (!activeMedia && (action !== "play" || !idlePlayTarget(observeResponses())))
         return;
       event.preventDefault();
       event.stopPropagation();
@@ -24900,7 +25809,7 @@ Shift + click · ` + labels.regenerate;
     }
     async function regenerateAudio() {
       const id = responseLifecycle.messageId, path = location.pathname;
-      const findResponse = () => observeResponses().find((row) => row.id === id)?.element;
+      const findResponse = () => observeResponses().find((row) => responseKey(row.element) === id)?.element;
       const target = findResponse();
       if (!id || !target || path !== conversationPath || !pageAllowsPlayer()) {
         showStatus(recoveryCopy().nativeHelp, true);
@@ -24915,7 +25824,7 @@ Shift + click · ` + labels.regenerate;
         if (!window.confirm(nextCopy(settingsCache?.language).reloadAudio))
           return;
         try {
-          sessionStorage.setItem(retryKey, JSON.stringify({ path, turn: id, message, expires: Date.now() + 60000 }));
+          sessionStorage.setItem(retryKey, JSON.stringify({ path, turn: target.closest("[data-turn-key]")?.dataset.turnKey || id, message, expires: Date.now() + 60000 }));
         } catch {
           showStatus(recoveryCopy().savedError, true);
           return;
@@ -24984,6 +25893,7 @@ Shift + click · ` + labels.regenerate;
         if (standalone3)
           openStandaloneSettings(settingsCache || DEFAULT_SETTINGS, (value) => {
             settingsCache = value;
+            syncResponses();
             readyToast.clear();
             applyI18nLabels();
             scheduleLayoutSync();
@@ -24991,18 +25901,20 @@ Shift + click · ` + labels.regenerate;
         return;
       }
       if (command === "stop-audio") {
+        clearSwitch("restore");
         retryIntent++;
         playback.stop();
+        syncResponses();
         return;
       }
+      if (command === "play-pause")
+        return togglePlayback();
       if (!activeMedia)
         return;
       if (command === "regenerate-audio") {
         regenerateAudio();
         return;
       }
-      if (command === "play-pause")
-        togglePlayback();
       if (command === "seek-back")
         seekRelative(-step);
       if (command === "seek-forward")
@@ -25040,7 +25952,14 @@ Shift + click · ` + labels.regenerate;
     }
     function scanDOMForPlayingMedia() {
       document.querySelectorAll("audio, video").forEach((media) => {
-        if (!media.paused && !media.ended && isReadAloudMedia(media)) {
+        if (!media.paused && !media.ended && !playback.isOwned(media) && isReadAloudMedia(media)) {
+          if (switchAttempt)
+            return;
+          if (isCancelledStart(media)) {
+            playback.recoverDisplacedHost(media);
+            media.pause();
+            return;
+          }
           attachMedia(media, "DOM fallback");
         }
       });
@@ -25086,6 +26005,9 @@ Shift + click · ` + labels.regenerate;
         attributeFilter: ["open", "aria-modal", "aria-hidden", "disabled", "aria-disabled", "aria-label", "aria-pressed", "data-message-id", "data-is-streaming", "data-talvt-turn-state", "data-final-response", "data-turn-key"]
       });
       const resetResponse = () => {
+        clearSwitch();
+        cancelledSwitchSession = null;
+        cancelledRequests.clear();
         responseLifecycle.reset();
         if (wordExperiment) {
           wordPlayer?.cancel();
@@ -25166,4 +26088,4 @@ Shift + click · ` + labels.regenerate;
   })();
 })();
 
-(function addPlayerStyle(){const root=document.documentElement;if(!root){requestAnimationFrame(addPlayerStyle);return;}const style=document.createElement('style');style.id='cgpt-ra-userscript-style';style.textContent="/*\n * ChatGPT Audio Controls Styles\n * Extension-owned player styles. Native composer styling is never overridden.\n */\n\n#cgpt-ra-support-prompt,\n#cgpt-ra-dock.cgpt-ra-free-surface,\n#cgpt-ra-left,\n#cgpt-ra-right,\n#cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));\n    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));\n    --cgpt-ra-text: var(--text-primary, #ffffff);\n    --cgpt-ra-muted: var(--text-tertiary, #afafaf);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\nhtml.light #cgpt-ra-support-prompt,\n[data-theme='light'] #cgpt-ra-support-prompt,\nhtml.light #cgpt-ra-dock.cgpt-ra-free-surface,\n[data-theme='light'] #cgpt-ra-dock.cgpt-ra-free-surface,\nhtml.light #cgpt-ra-left,\nhtml.light #cgpt-ra-right,\nhtml.light #cgpt-ra-floating-toggle,\n[data-theme='light'] #cgpt-ra-left,\n[data-theme='light'] #cgpt-ra-right,\n[data-theme='light'] #cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));\n    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));\n    --cgpt-ra-text: var(--text-primary, #0d0d0d);\n    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\n/*\n * ChatGPT defines these theme variables on the [data-chat-theme] subtree.\n * Reuse them only on our own elements; no rule here targets native ChatGPT\n * controls or writes variables on :root/body.\n */\n[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);\n    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);\n    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);\n    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);\n    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);\n    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);\n    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);\n    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);\n}\n\n#cgpt-ra-left,\n#cgpt-ra-right {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    /* Fixed popovers must use the viewport, not a filter-created containing block. */\n    backdrop-filter: none;\n    -webkit-backdrop-filter: none;\n    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);\n    opacity: 1 !important;\n    transition: opacity .18s ease, visibility .18s ease;\n}\n\n/*\n * Fused left player layout (Height 48px, Radius 24px)\n */\n#cgpt-ra-left {\n    min-width: 240px;\n    max-width: 430px;\n    height: 48px;\n    display: block;\n    padding: 0 14px;\n    border-radius: 24px;\n    overflow: visible;\n}\n\n/* Transport controls live in the right rail beside speed/volume controls. */\n.cgpt-ra-transport-row {\n    position: static;\n    z-index: auto;\n    height: 36px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    gap: 2px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n    border-radius: 0;\n    background: transparent;\n    box-shadow: none;\n}\n\n.cgpt-ra-transport-row > * {\n    position: relative;\n    z-index: 1;\n}\n\n/* Buttons in transport row: 36px size, play button 40px primary */\n.cgpt-ra-transport-row .cgpt-ra-icon-btn {\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    border-radius: 50%;\n}\n\n.cgpt-ra-play {\n    width: 44px !important;\n    height: 44px !important;\n    flex: 0 0 44px !important;\n    border-radius: 50% !important;\n    background-color: var(--cgpt-ra-accent) !important;\n    color: var(--cgpt-ra-accent-text) !important;\n    box-shadow: none !important;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.cgpt-ra-play:hover {\n    filter: brightness(1.08);\n}\n\n.cgpt-ra-play svg {\n    stroke: currentColor;\n    fill: currentColor;\n}\n\n.cgpt-ra-seek10 {\n    position: relative;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-lucide {\n    width: 22px;\n    height: 22px;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-ten {\n    position: absolute;\n    inset: 0;\n    display: grid;\n    place-items: center;\n    padding-top: 2px;\n    font-size: 9px;\n    font-weight: 700;\n    font-family: system-ui, sans-serif;\n    pointer-events: none;\n}\n\n.cgpt-ra-progress-row {\n    height: 46px;\n    display: grid;\n    grid-template-columns: 70px minmax(0, 1fr);\n    align-items: center;\n    gap: 10px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n}\n\n/* Right rail (Height 48px, Radius 24px) */\n#cgpt-ra-right {\n    width: max-content;\n    min-width: 0;\n    height: 48px;\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    padding: 5px 8px;\n    border-radius: 24px;\n    white-space: nowrap;\n}\n\n/* Right rail ordering */\n.cgpt-ra-speed-wrap { order: 1; }\n.cgpt-ra-volume-wrap { order: 2; }\n.cgpt-ra-download { order: 3; margin-left: 2px; }\n.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }\n.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }\n\n/* Floating Mini Toggle Button (shown when collapsed / idle) */\n#cgpt-ra-floating-toggle {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    width: 42px;\n    height: 42px;\n    border-radius: 50%;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    backdrop-filter: blur(16px);\n    -webkit-backdrop-filter: blur(16px);\n    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    cursor: pointer;\n    padding: 0;\n    transition: transform .15s ease, background .15s ease, opacity .15s ease;\n}\n\n#cgpt-ra-floating-toggle:hover {\n    transform: scale(1.08);\n    border-color: var(--cgpt-ra-accent);\n}\n\n#cgpt-ra-floating-toggle img,\n#cgpt-ra-floating-toggle svg {\n    width: 24px;\n    height: 24px;\n    display: block;\n}\n\n#cgpt-ra-floating-toggle.cgpt-ra-hidden {\n    display: none !important;\n}\n\n#cgpt-ra-left.cgpt-ra-collapsed,\n#cgpt-ra-right.cgpt-ra-collapsed {\n    opacity: 0 !important;\n    visibility: hidden;\n    pointer-events: none !important;\n    /* Do not create a containing block for viewport-positioned popovers. */\n}\n\n/* Disabled controls */\n#cgpt-ra-left.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    border-radius: 24px;\n}\n#cgpt-ra-right.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    height: auto;\n    min-height: 48px;\n    flex-wrap: wrap;\n    justify-content: center;\n    border-radius: 24px;\n    padding: 5px;\n}\n#cgpt-ra-status {\n    position: fixed;\n    z-index: 10001;\n    bottom: 16px;\n    left: 50%;\n    transform: translateX(-50%);\n    max-width: min(540px, calc(100vw - 32px));\n    padding: 12px 16px;\n    border-radius: 10px;\n    background: #202938;\n    color: #fff;\n    box-shadow: 0 2px 12px #0004;\n    font: 14px/1.5 system-ui, sans-serif;\n}\n#cgpt-ra-status[hidden] { display: none; }\n\n#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {\n    pointer-events: none !important;\n}\n\n.cgpt-ra-icon-btn {\n    position: relative;\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 50%;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    padding: 0;\n    font-size: 17px;\n    transition: background .12s ease, opacity .12s ease;\n}\n\n.cgpt-ra-icon-btn:hover {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n.cgpt-ra-icon-btn:disabled {\n    opacity: 0.38;\n    cursor: default;\n    background: transparent;\n}\n\n.cgpt-ra-lucide {\n    display: block;\n    width: 19px;\n    height: 19px;\n    flex: 0 0 19px;\n    overflow: visible;\n    pointer-events: none;\n}\n\n.cgpt-ra-icon-btn svg {\n    stroke: currentColor;\n}\n\n.cgpt-ra-time {\n    min-width: 0;\n    color: var(--cgpt-ra-muted);\n    font-size: 10.5px;\n    line-height: 1;\n    font-variant-numeric: tabular-nums;\n    white-space: nowrap;\n    text-align: left;\n}\n\n.cgpt-ra-seek-wrap {\n    min-width: 0;\n    display: flex;\n    align-items: center;\n    padding: 0;\n}\n\n/*\n * Sleek seeker range track:\n * - 2px visual track normally\n * - 4px track on hover / focus\n */\n.cgpt-ra-range {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 100%;\n    height: 18px;\n    margin: 0;\n    padding: 0;\n    border: 0;\n    outline: 0;\n    cursor: pointer;\n    color: var(--cgpt-ra-text);\n    background: transparent;\n}\n\n.cgpt-ra-range::-webkit-slider-runnable-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-runnable-track,\n.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-webkit-slider-thumb {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 10px;\n    height: 10px;\n    margin-top: -4px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);\n    transition: width .12s ease, height .12s ease, margin-top .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-thumb,\n.cgpt-ra-range:focus-visible::-webkit-slider-thumb {\n    width: 11px;\n    height: 11px;\n    margin-top: -3.5px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-moz-range-track,\n.cgpt-ra-range:focus-visible::-moz-range-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-progress {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-thumb {\n    width: 10px;\n    height: 10px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n}\n\n.cgpt-ra-range:disabled {\n    opacity: .35;\n    cursor: default;\n}\n\n.cgpt-ra-speed-wrap,\n.cgpt-ra-volume-wrap,\n.cgpt-ra-help-wrap {\n    position: relative;\n}\n\n.cgpt-ra-speed-btn {\n    width: auto;\n    min-width: 48px;\n    height: 36px;\n    padding: 0 10px;\n    border-radius: 18px;\n    font-size: 12.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n}\n\n.cgpt-ra-popover {\n    position: absolute;\n    right: 0;\n    bottom: calc(100% + 9px);\n    display: none;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 12px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    overflow: hidden;\n    z-index: 10002;\n}\n\n.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,\n.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {\n    display: block;\n}\n\n.cgpt-ra-speed-menu {\n    min-width: 90px;\n    padding: 5px;\n}\n\n.cgpt-ra-speed-option {\n    width: 100%;\n    height: 30px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 7px;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    font-size: 12px;\n}\n\n.cgpt-ra-speed-option:hover,\n.cgpt-ra-speed-option.cgpt-selected {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n/* Vertical Volume Popover */\n.cgpt-ra-volume-popover {\n    position: absolute;\n    left: 50%;\n    bottom: calc(100% + 6px);\n    transform: translateX(-50%);\n    width: 44px;\n    height: 165px;\n    display: flex;\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    flex-direction: column;\n    align-items: center;\n    justify-content: flex-start;\n    gap: 0;\n    padding: 6px 5px 6px;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 22px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    transition: opacity .12s ease, visibility .12s ease;\n    z-index: 10002;\n}\n\n.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {\n    opacity: 1;\n    visibility: visible;\n    pointer-events: auto;\n}\n\n.cgpt-ra-volume-popover input[type=\"range\"] {\n    position: absolute;\n    top: 56px;\n    left: 50%;\n    width: 96px;\n    height: 18px;\n    margin: 0;\n    transform: translate(-50%, -50%) rotate(-90deg);\n    cursor: pointer;\n}\n\n.cgpt-ra-volume-value {\n    position: absolute;\n    left: 4px;\n    right: 4px;\n    bottom: 6px;\n    height: 24px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-top: 1px solid var(--cgpt-ra-border);\n    font-size: 9.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n    line-height: 1;\n    color: inherit;\n    opacity: .80;\n    text-align: center;\n}\n\n.cgpt-ra-help {\n    width: 300px;\n    padding: 12px 14px;\n    font-family: system-ui, sans-serif;\n}\n\n/* Compact help: wrap translated labels without a horizontal scroll area. */\n#cgpt-ra-right .cgpt-ra-help { width: 360px; padding: 8px 14px; white-space: normal; overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-help .cgpt-ra-shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, auto); gap: 10px; padding: 2px 0; font-size: 12px; line-height: 1.4; }\n.cgpt-ra-help .cgpt-ra-shortcut-row > span { min-width: 0; overflow-wrap: anywhere; }\n.cgpt-ra-help .cgpt-ra-shortcut-key { white-space: normal; text-align: end; max-width: 150px; }\n.cgpt-ra-help p { font-size: 11px; line-height: 1.4; margin: 6px 0; }\n.cgpt-ra-help-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--cgpt-ra-border); }\n#cgpt-ra-right .cgpt-ra-help-links button { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 4px 0; color: var(--cgpt-ra-accent); font: inherit; font-size: 12px; line-height: 1.4; white-space: normal; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }\n.cgpt-ra-volume-feedback { position: absolute; bottom: 100%; inset-inline-start: 50%; transform: translateX(-50%); padding: 4px 7px; border: 1px solid var(--cgpt-ra-border); border-radius: 8px; background: var(--cgpt-ra-bg); color: var(--cgpt-ra-text); font-size: 12px; line-height: 1.4; pointer-events: none; direction: ltr; white-space: nowrap; }\n.cgpt-ra-volume-feedback[hidden] { display: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle { background: transparent; border-color: transparent; box-shadow: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle:is(:hover, :focus-visible) { background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-dock.cgpt-ra-free-surface { border-bottom: 1px solid var(--cgpt-ra-border); }\n\n.cgpt-ra-help-title {\n    margin-bottom: 8px;\n    font-size: 12px;\n    font-weight: 700;\n}\n\n.cgpt-ra-shortcut-row {\n    display: flex;\n    justify-content: space-between;\n    gap: 20px;\n    padding: 4px 0;\n    font-size: 11px;\n}\n\n.cgpt-ra-shortcut-key {\n    color: inherit;\n    opacity: .65;\n    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n    white-space: nowrap;\n}\n\n.cgpt-ra-download-busy svg {\n    animation: cgpt-ra-spin .8s linear infinite;\n}\n\n@keyframes cgpt-ra-spin {\n    to { transform: rotate(360deg); }\n}\n/* Keep Pause available while a retained source is loading. */\n.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }\n\n\n/* Geometry and previews share 48px capsules and 44px interaction targets. */\n#cgpt-ra-left, #cgpt-ra-right {\n  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;\n  display: flex; gap: 0; align-items: center; box-sizing: border-box;\n  backdrop-filter: none; -webkit-backdrop-filter: none;\n  box-shadow: 0 1px 5px #0000000d; transition: none;\n  font-family: inherit;\n}\n#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }\n#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }\n#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }\n#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }\n#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }\n#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {\n  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;\n  padding: 10px; box-sizing: border-box; margin: 0;\n}\n#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }\n#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }\n.cgpt-ra-extras { display: contents; }\n#cgpt-ra-right .cgpt-ra-more { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }\n/* On very narrow composers, the seek grip still swaps both pills. */\n#cgpt-ra-right.cgpt-ra-tight-controls > .cgpt-ra-grip { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }\n#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }\n#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }\n.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }\n.cgpt-ra-grip svg { width: 16px; height: 16px; }\n.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }\n.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }\n#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }\n#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }\n#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }\n#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }\n#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }\n#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }\n#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }\n.cgpt-ra-volume-popover input[type=\"range\"] { height: 44px; }\n#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }\n#cgpt-ra-dock[hidden] { display: none; }\n#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }\n.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }\n.cgpt-ra-dock-join[hidden] { display: none; }\n.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }\n.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }\n.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }\n.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }\n#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }\n#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }\n#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }\n#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }\n.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }\n.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }\n#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }\n#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }\n#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }\n#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }\n#cgpt-ra-settings-dialog::backdrop { background: #0007; }\n\n@media (prefers-reduced-motion: reduce) {\n  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }\n}\n\n/* One owned stacking context keeps native ChatGPT menus above the player. */\n#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }\n#cgpt-ra-layer[hidden] { display: none !important; }\n#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }\n#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }\n#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }\n#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }\n#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }\n#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }\n#cgpt-ra-ready-toast button:hover { background: #16804a12; }\n#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }\n#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }\n#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }\n.cgpt-ra-toast-success { display: flex; }\nhtml.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }\n\n#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }\n\n/* Optional, non-modal support requests. No page or composer styles are changed. */\n#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }\n#cgpt-ra-support-prompt * { box-sizing:border-box; }\n#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }\n#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }\n#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }\n#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }\n#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }\n#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }\n#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }\n#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }\n.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}\n#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}\n#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}\n.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}\n@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}\n@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}\n.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}\n#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}\n\n.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}\n\n/* Keep these overrides after the shared popover rules. */\n#cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }\n";const mount=()=>{if(!style.isConnected)root.append(style);};mount();new MutationObserver(mount).observe(root,{childList:true,subtree:true});})();
+(function addPlayerStyle(){const root=document.documentElement;if(!root){requestAnimationFrame(addPlayerStyle);return;}const style=document.createElement('style');style.id='cgpt-ra-userscript-style';style.textContent="/*\n * ChatGPT Audio Controls Styles\n * Extension-owned player styles. Native composer styling is never overridden.\n */\n\n#cgpt-ra-support-prompt,\n#cgpt-ra-dock.cgpt-ra-free-surface,\n#cgpt-ra-left,\n#cgpt-ra-right,\n#cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #212121));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #303030));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(255, 255, 255, .10));\n    --cgpt-ra-border: var(--border-default, rgba(255, 255, 255, .15));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(255, 255, 255, .10));\n    --cgpt-ra-text: var(--text-primary, #ffffff);\n    --cgpt-ra-muted: var(--text-tertiary, #afafaf);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(255, 255, 255, .28));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\nhtml.light #cgpt-ra-support-prompt,\n[data-theme='light'] #cgpt-ra-support-prompt,\nhtml.light #cgpt-ra-dock.cgpt-ra-free-surface,\n[data-theme='light'] #cgpt-ra-dock.cgpt-ra-free-surface,\nhtml.light #cgpt-ra-left,\nhtml.light #cgpt-ra-right,\nhtml.light #cgpt-ra-floating-toggle,\n[data-theme='light'] #cgpt-ra-left,\n[data-theme='light'] #cgpt-ra-right,\n[data-theme='light'] #cgpt-ra-floating-toggle {\n    --cgpt-ra-bg: var(--main-surface-primary, var(--bg-primary, #ffffff));\n    --cgpt-ra-bg-surface: var(--main-surface-secondary, var(--bg-secondary, #f9f9f9));\n    --cgpt-ra-bg-surface-hover: var(--interactive-bg-secondary-hover, rgba(0, 0, 0, .07));\n    --cgpt-ra-border: var(--border-default, rgba(0, 0, 0, .12));\n    --cgpt-ra-border-light: var(--border-extra-light, rgba(0, 0, 0, .08));\n    --cgpt-ra-text: var(--text-primary, #0d0d0d);\n    --cgpt-ra-muted: var(--text-tertiary, #5d5d5d);\n    --cgpt-ra-disabled: var(--border-extra-light, rgba(0, 0, 0, .25));\n    --cgpt-ra-accent: var(--theme-submit-btn-bg, var(--interactive-bg-accent-secondary-default, var(--theme-blue-default, #3a83f7)));\n    --cgpt-ra-accent-text: var(--theme-submit-btn-text, var(--interactive-label-primary-default, #ffffff));\n}\n\n/*\n * ChatGPT defines these theme variables on the [data-chat-theme] subtree.\n * Reuse them only on our own elements; no rule here targets native ChatGPT\n * controls or writes variables on :root/body.\n */\n[data-chat-theme='blue'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--blue-theme-submit-btn-bg, #3a83f7);\n    --cgpt-ra-accent-text: var(--blue-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='green'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--green-theme-submit-btn-bg, #53b559);\n    --cgpt-ra-accent-text: var(--green-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='purple'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--purple-theme-submit-btn-bg, #8952ee);\n    --cgpt-ra-accent-text: var(--purple-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='orange'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--orange-theme-submit-btn-bg, #ee7c37);\n    --cgpt-ra-accent-text: var(--orange-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='pink'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--pink-theme-submit-btn-bg, #f077af);\n    --cgpt-ra-accent-text: var(--pink-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='yellow'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--yellow-theme-submit-btn-bg, #f6c543);\n    --cgpt-ra-accent-text: var(--yellow-theme-submit-btn-text, #ffffff);\n}\n\n[data-chat-theme='black'] :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) {\n    --cgpt-ra-accent: var(--black-theme-submit-btn-bg, #000000);\n    --cgpt-ra-accent-text: var(--black-theme-submit-btn-text, #ffffff);\n}\n\n#cgpt-ra-left,\n#cgpt-ra-right {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    /* Fixed popovers must use the viewport, not a filter-created containing block. */\n    backdrop-filter: none;\n    -webkit-backdrop-filter: none;\n    box-shadow: 0 2px 10px rgba(0, 0, 0, .14);\n    opacity: 1 !important;\n    transition: opacity .18s ease, visibility .18s ease;\n}\n\n/*\n * Fused left player layout (Height 48px, Radius 24px)\n */\n#cgpt-ra-left {\n    min-width: 240px;\n    max-width: 430px;\n    height: 48px;\n    display: block;\n    padding: 0 14px;\n    border-radius: 24px;\n    overflow: visible;\n}\n\n/* Transport controls live in the right rail beside speed/volume controls. */\n.cgpt-ra-transport-row {\n    position: static;\n    z-index: auto;\n    height: 36px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    gap: 2px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n    border-radius: 0;\n    background: transparent;\n    box-shadow: none;\n}\n\n.cgpt-ra-transport-row > * {\n    position: relative;\n    z-index: 1;\n}\n\n/* Buttons in transport row: 36px size, play button 40px primary */\n.cgpt-ra-transport-row .cgpt-ra-icon-btn {\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    border-radius: 50%;\n}\n\n.cgpt-ra-play {\n    width: 44px !important;\n    height: 44px !important;\n    flex: 0 0 44px !important;\n    border-radius: 50% !important;\n    background-color: var(--cgpt-ra-accent) !important;\n    color: var(--cgpt-ra-accent-text) !important;\n    box-shadow: none !important;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.cgpt-ra-play:hover {\n    filter: brightness(1.08);\n}\n\n.cgpt-ra-play svg {\n    stroke: currentColor;\n    fill: currentColor;\n}\n\n.cgpt-ra-seek10 {\n    position: relative;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-lucide {\n    width: 22px;\n    height: 22px;\n}\n\n.cgpt-ra-seek10 .cgpt-ra-ten {\n    position: absolute;\n    inset: 0;\n    display: grid;\n    place-items: center;\n    padding-top: 2px;\n    font-size: 9px;\n    font-weight: 700;\n    font-family: system-ui, sans-serif;\n    pointer-events: none;\n}\n\n.cgpt-ra-progress-row {\n    height: 46px;\n    display: grid;\n    grid-template-columns: 70px minmax(0, 1fr);\n    align-items: center;\n    gap: 10px;\n    padding: 0;\n    margin: 0;\n    border: 0;\n}\n\n/* Right rail (Height 48px, Radius 24px) */\n#cgpt-ra-right {\n    width: max-content;\n    min-width: 0;\n    height: 48px;\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    padding: 5px 8px;\n    border-radius: 24px;\n    white-space: nowrap;\n}\n\n/* Right rail ordering */\n.cgpt-ra-speed-wrap { order: 1; }\n.cgpt-ra-volume-wrap { order: 2; }\n.cgpt-ra-download { order: 3; margin-left: 2px; }\n.cgpt-ra-help-wrap { order: 4; margin-left: 2px; }\n.cgpt-ra-collapse-btn { order: 5; margin-left: 4px; }\n\n/* Floating Mini Toggle Button (shown when collapsed / idle) */\n#cgpt-ra-floating-toggle {\n    box-sizing: border-box;\n    position: fixed;\n    z-index: 9999;\n    width: 42px;\n    height: 42px;\n    border-radius: 50%;\n    border: 1px solid var(--cgpt-ra-border);\n    background: var(--cgpt-ra-bg);\n    color: var(--cgpt-ra-text);\n    backdrop-filter: blur(16px);\n    -webkit-backdrop-filter: blur(16px);\n    box-shadow: 0 2px 8px rgba(0, 0, 0, .14);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    cursor: pointer;\n    padding: 0;\n    transition: transform .15s ease, background .15s ease, opacity .15s ease;\n}\n\n#cgpt-ra-floating-toggle:hover {\n    transform: scale(1.08);\n    border-color: var(--cgpt-ra-accent);\n}\n\n#cgpt-ra-floating-toggle img,\n#cgpt-ra-floating-toggle svg {\n    width: 24px;\n    height: 24px;\n    display: block;\n}\n\n#cgpt-ra-floating-toggle.cgpt-ra-hidden {\n    display: none !important;\n}\n\n#cgpt-ra-left.cgpt-ra-collapsed,\n#cgpt-ra-right.cgpt-ra-collapsed {\n    opacity: 0 !important;\n    visibility: hidden;\n    pointer-events: none !important;\n    /* Do not create a containing block for viewport-positioned popovers. */\n}\n\n/* Disabled controls */\n#cgpt-ra-left.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    border-radius: 24px;\n}\n#cgpt-ra-right.cgpt-ra-compact {\n    min-width: 0;\n    box-sizing: border-box;\n    height: auto;\n    min-height: 48px;\n    flex-wrap: wrap;\n    justify-content: center;\n    border-radius: 24px;\n    padding: 5px;\n}\n#cgpt-ra-status {\n    position: fixed;\n    z-index: 10001;\n    bottom: 16px;\n    left: 50%;\n    transform: translateX(-50%);\n    max-width: min(540px, calc(100vw - 32px));\n    padding: 12px 16px;\n    border-radius: 10px;\n    background: #202938;\n    color: #fff;\n    box-shadow: 0 2px 12px #0004;\n    font: 14px/1.5 system-ui, sans-serif;\n}\n#cgpt-ra-status[hidden] { display: none; }\n\n#cgpt-ra-left.cgpt-ra-no-media .cgpt-ra-media-control,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-media-control:not(.cgpt-ra-play:enabled),\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-volume-popover,\n#cgpt-ra-right.cgpt-ra-no-media .cgpt-ra-speed-menu {\n    pointer-events: none !important;\n}\n\n.cgpt-ra-icon-btn {\n    position: relative;\n    width: 36px;\n    height: 36px;\n    flex: 0 0 36px;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 50%;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    padding: 0;\n    font-size: 17px;\n    transition: background .12s ease, opacity .12s ease;\n}\n\n.cgpt-ra-icon-btn:hover {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n.cgpt-ra-icon-btn:disabled {\n    opacity: 0.38;\n    cursor: default;\n    background: transparent;\n}\n\n.cgpt-ra-lucide {\n    display: block;\n    width: 19px;\n    height: 19px;\n    flex: 0 0 19px;\n    overflow: visible;\n    pointer-events: none;\n}\n\n.cgpt-ra-icon-btn svg {\n    stroke: currentColor;\n}\n\n.cgpt-ra-time {\n    min-width: 0;\n    color: var(--cgpt-ra-muted);\n    font-size: 10.5px;\n    line-height: 1;\n    font-variant-numeric: tabular-nums;\n    white-space: nowrap;\n    text-align: left;\n}\n\n.cgpt-ra-seek-wrap {\n    min-width: 0;\n    display: flex;\n    align-items: center;\n    padding: 0;\n}\n\n/*\n * Sleek seeker range track:\n * - 2px visual track normally\n * - 4px track on hover / focus\n */\n.cgpt-ra-range {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 100%;\n    height: 18px;\n    margin: 0;\n    padding: 0;\n    border: 0;\n    outline: 0;\n    cursor: pointer;\n    color: var(--cgpt-ra-text);\n    background: transparent;\n}\n\n.cgpt-ra-range::-webkit-slider-runnable-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-runnable-track,\n.cgpt-ra-range:focus-visible::-webkit-slider-runnable-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-webkit-slider-thumb {\n    -webkit-appearance: none;\n    appearance: none;\n    width: 10px;\n    height: 10px;\n    margin-top: -4px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n    box-shadow: 0 0 0 1px var(--cgpt-ra-bg);\n    transition: width .12s ease, height .12s ease, margin-top .12s ease;\n}\n\n.cgpt-ra-range:hover::-webkit-slider-thumb,\n.cgpt-ra-range:focus-visible::-webkit-slider-thumb {\n    width: 11px;\n    height: 11px;\n    margin-top: -3.5px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-track {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-border);\n    transition: height .12s ease, background .12s ease;\n}\n\n.cgpt-ra-range:hover::-moz-range-track,\n.cgpt-ra-range:focus-visible::-moz-range-track {\n    height: 4px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-progress {\n    height: 2px;\n    border: 0;\n    border-radius: 999px;\n    background: var(--cgpt-ra-accent);\n}\n\n.cgpt-ra-range::-moz-range-thumb {\n    width: 10px;\n    height: 10px;\n    border: 0;\n    border-radius: 50%;\n    background: var(--cgpt-ra-text);\n}\n\n.cgpt-ra-range:disabled {\n    opacity: .35;\n    cursor: default;\n}\n\n.cgpt-ra-speed-wrap,\n.cgpt-ra-volume-wrap,\n.cgpt-ra-help-wrap {\n    position: relative;\n}\n\n.cgpt-ra-speed-btn {\n    width: auto;\n    min-width: 48px;\n    height: 36px;\n    padding: 0 10px;\n    border-radius: 18px;\n    font-size: 12.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n}\n\n.cgpt-ra-popover {\n    position: absolute;\n    right: 0;\n    bottom: calc(100% + 9px);\n    display: none;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 12px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    overflow: hidden;\n    z-index: 10002;\n}\n\n.cgpt-ra-speed-wrap.cgpt-open .cgpt-ra-popover,\n.cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover {\n    display: block;\n}\n\n.cgpt-ra-speed-menu {\n    min-width: 90px;\n    padding: 5px;\n}\n\n.cgpt-ra-speed-option {\n    width: 100%;\n    height: 30px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border: 0;\n    border-radius: 7px;\n    background: transparent;\n    color: inherit;\n    cursor: pointer;\n    font-size: 12px;\n}\n\n.cgpt-ra-speed-option:hover,\n.cgpt-ra-speed-option.cgpt-selected {\n    background: var(--cgpt-ra-bg-surface-hover);\n}\n\n/* Vertical Volume Popover */\n.cgpt-ra-volume-popover {\n    position: absolute;\n    left: 50%;\n    bottom: calc(100% + 6px);\n    transform: translateX(-50%);\n    width: 44px;\n    height: 165px;\n    display: flex;\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    flex-direction: column;\n    align-items: center;\n    justify-content: flex-start;\n    gap: 0;\n    padding: 6px 5px 6px;\n    border: 1px solid var(--cgpt-ra-border);\n    border-radius: 22px;\n    background: var(--cgpt-ra-bg-surface);\n    color: var(--cgpt-ra-text);\n    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);\n    transition: opacity .12s ease, visibility .12s ease;\n    z-index: 10002;\n}\n\n.cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover {\n    opacity: 1;\n    visibility: visible;\n    pointer-events: auto;\n}\n\n.cgpt-ra-volume-popover input[type=\"range\"] {\n    position: absolute;\n    top: 56px;\n    left: 50%;\n    width: 96px;\n    height: 18px;\n    margin: 0;\n    transform: translate(-50%, -50%) rotate(-90deg);\n    cursor: pointer;\n}\n\n.cgpt-ra-volume-value {\n    position: absolute;\n    left: 4px;\n    right: 4px;\n    bottom: 6px;\n    height: 24px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-top: 1px solid var(--cgpt-ra-border);\n    font-size: 9.5px;\n    font-weight: 600;\n    font-family: system-ui, sans-serif;\n    line-height: 1;\n    color: inherit;\n    opacity: .80;\n    text-align: center;\n}\n\n.cgpt-ra-help {\n    width: 300px;\n    padding: 12px 14px;\n    font-family: system-ui, sans-serif;\n}\n\n/* Compact help: wrap translated labels without a horizontal scroll area. */\n#cgpt-ra-right .cgpt-ra-help { width: 360px; padding: 8px 14px; white-space: normal; overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-help .cgpt-ra-shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, auto); gap: 10px; padding: 2px 0; font-size: 12px; line-height: 1.4; }\n.cgpt-ra-help .cgpt-ra-shortcut-row > span { min-width: 0; overflow-wrap: anywhere; }\n.cgpt-ra-help .cgpt-ra-shortcut-key { white-space: normal; text-align: end; max-width: 150px; }\n.cgpt-ra-help p { font-size: 11px; line-height: 1.4; margin: 6px 0; }\n.cgpt-ra-help-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--cgpt-ra-border); }\n#cgpt-ra-right .cgpt-ra-help-links button { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 4px 0; color: var(--cgpt-ra-accent); font: inherit; font-size: 12px; line-height: 1.4; white-space: normal; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }\n.cgpt-ra-volume-feedback { position: absolute; bottom: 100%; inset-inline-start: 50%; transform: translateX(-50%); padding: 4px 7px; border: 1px solid var(--cgpt-ra-border); border-radius: 8px; background: var(--cgpt-ra-bg); color: var(--cgpt-ra-text); font-size: 12px; line-height: 1.4; pointer-events: none; direction: ltr; white-space: nowrap; }\n.cgpt-ra-volume-feedback[hidden] { display: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle { background: transparent; border-color: transparent; box-shadow: none; }\n#cgpt-ra-floating-toggle.cgpt-ra-free-toggle:is(:hover, :focus-visible) { background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-dock.cgpt-ra-free-surface { border-bottom: 1px solid var(--cgpt-ra-border); }\n\n.cgpt-ra-help-title {\n    margin-bottom: 8px;\n    font-size: 12px;\n    font-weight: 700;\n}\n\n.cgpt-ra-shortcut-row {\n    display: flex;\n    justify-content: space-between;\n    gap: 20px;\n    padding: 4px 0;\n    font-size: 11px;\n}\n\n.cgpt-ra-shortcut-key {\n    color: inherit;\n    opacity: .65;\n    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n    white-space: nowrap;\n}\n\n.cgpt-ra-download-busy svg {\n    animation: cgpt-ra-spin .8s linear infinite;\n}\n\n@keyframes cgpt-ra-spin {\n    to { transform: rotate(360deg); }\n}\n/* Keep Pause available while a retained source is loading. */\n.cgpt-ra-buffering { outline: 2px dotted currentColor !important; outline-offset: -3px; }\n\n\n/* Geometry and previews share 48px capsules and 44px interaction targets. */\n#cgpt-ra-left, #cgpt-ra-right {\n  min-width: 0; max-width: none; min-height: 0; padding: 1px; border-radius: 24px;\n  display: flex; gap: 0; align-items: center; box-sizing: border-box;\n  backdrop-filter: none; -webkit-backdrop-filter: none;\n  box-shadow: 0 1px 5px #0000000d; transition: none;\n  font-family: inherit;\n}\n#cgpt-ra-left .cgpt-ra-progress-row { display: flex; flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 8px 0 0; gap: 8px; }\n#cgpt-ra-left .cgpt-ra-time { font-size: 10px; flex-shrink: 0; }\n#cgpt-ra-left .cgpt-ra-seek-wrap { flex: 1; min-width: 24px; }\n#cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider { height: 44px; }\n#cgpt-ra-right .cgpt-ra-transport-row { display: contents; }\n#cgpt-ra-right .cgpt-ra-icon-btn, .cgpt-ra-grip {\n  width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px;\n  padding: 10px; box-sizing: border-box; margin: 0;\n}\n#cgpt-ra-right .cgpt-ra-speed-btn { min-width: 44px; width: 44px; padding: 0; }\n#cgpt-ra-right .cgpt-ra-speed-wrap, #cgpt-ra-right .cgpt-ra-volume-wrap, #cgpt-ra-right .cgpt-ra-help-wrap { flex: 0 0 44px; margin: 0; }\n.cgpt-ra-extras { display: contents; }\n#cgpt-ra-right .cgpt-ra-more { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls { flex-wrap: nowrap; }\n/* On very narrow composers, the seek grip still swaps both pills. */\n#cgpt-ra-right.cgpt-ra-tight-controls > .cgpt-ra-grip { display: none; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-more { display: grid; place-items: center; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras { display: none; position: fixed; width: 196px; padding: 8px; border: 1px solid var(--cgpt-ra-border); border-radius: 16px; background: var(--cgpt-ra-bg); box-shadow: 0 4px 18px #0002; box-sizing: border-box; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { display: flex; }\n#cgpt-ra-left.cgpt-ra-vertical, #cgpt-ra-right.cgpt-ra-vertical { flex-direction: column; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-progress-row { flex-direction: column; height: auto; min-height: 0; width: 44px; padding: 0 0 10px; gap: 6px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-time { font-size: 9px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-wrap { width: 44px; min-height: 0; height: auto; justify-content: center; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-seek-slider { writing-mode: vertical-lr; direction: rtl; height: 100%; width: 44px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-runnable-track { width: 4px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range:hover::-webkit-slider-thumb { margin-left: -3.5px; }\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-track, #cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range::-moz-range-progress { width: 2px; height: 100%; }\n#cgpt-ra-left .cgpt-ra-time, #cgpt-ra-left:not(.cgpt-ra-vertical) .cgpt-ra-seek-slider, .cgpt-ra-shortcut-key { direction: ltr; unicode-bidi: isolate; }\n.cgpt-ra-grip { border: 0; background: transparent; color: inherit; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; display: grid; place-items: center; opacity: .45; }\n.cgpt-ra-grip svg { width: 16px; height: 16px; }\n.cgpt-ra-vertical > .cgpt-ra-grip svg { transform: rotate(90deg); }\n.cgpt-ra-grip:hover, .cgpt-ra-grip:focus-visible { opacity: 1; background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-floating-toggle { touch-action: none; cursor: grab; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; backdrop-filter: none; transition: background .15s; box-shadow: 0 1px 5px #0000000d; --cgpt-safe-left: env(safe-area-inset-left, 0px); --cgpt-safe-right: env(safe-area-inset-right, 0px); --cgpt-safe-top: env(safe-area-inset-top, 0px); --cgpt-safe-bottom: env(safe-area-inset-bottom, 0px); }\n#cgpt-ra-floating-toggle svg { width: 18px; height: 18px; }\n#cgpt-ra-floating-toggle:hover { transform: none; border-color: var(--cgpt-ra-border); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-left.cgpt-ra-fit-hidden, #cgpt-ra-right.cgpt-ra-fit-hidden { display: none !important; }\n#cgpt-ra-right .cgpt-ra-popover, #cgpt-ra-right .cgpt-ra-volume-popover { position: fixed; right: auto; bottom: auto; transform: none; overflow: auto; box-sizing: border-box; }\n#cgpt-ra-right .cgpt-ra-help-wrap.cgpt-open .cgpt-ra-popover { display: block; }\n#cgpt-ra-right .cgpt-ra-volume-wrap.cgpt-open .cgpt-ra-volume-popover { opacity: 1; visibility: visible; pointer-events: auto; }\n#cgpt-ra-right .cgpt-ra-shortcut-row { gap: 8px; flex-wrap: wrap; }\n#cgpt-ra-right .cgpt-ra-popover button { min-height: 44px; }\n.cgpt-ra-volume-popover input[type=\"range\"] { height: 44px; }\n#cgpt-ra-dock { position: fixed; z-index: 9998; pointer-events: none; box-sizing: border-box; border: 1px solid var(--border-light, #8883); border-bottom: 0; border-radius: 28px 28px 0 0; transform-origin: top left; }\n#cgpt-ra-dock[hidden] { display: none; }\n#cgpt-ra-dock.cgpt-ra-dock-closed { visibility: hidden; }\n.cgpt-ra-dock-join { position: fixed; pointer-events: none; transform-origin: top left; }\n.cgpt-ra-dock-join[hidden] { display: none; }\n.cgpt-ra-dock-join::before, .cgpt-ra-dock-join::after { content: ''; position: absolute; top: 0; background: var(--join-color); }\n.cgpt-ra-dock-join::before { left: 0; width: var(--join-left-x); height: var(--join-left-y); mask: radial-gradient(ellipse farthest-side at 100% 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join::after { right: 0; width: var(--join-right-x); height: var(--join-right-y); mask: radial-gradient(ellipse farthest-side at 0 100%, transparent 100%, #000 100%); }\n.cgpt-ra-dock-join.cgpt-ra-dragging { opacity: .25; will-change: transform; }\n.cgpt-ra-drop-target { --cgpt-drop-fill: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); }\n.cgpt-ra-drop-target.cgpt-ra-drop-active { --cgpt-drop-fill: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-left.cgpt-ra-in-dock, #cgpt-ra-right.cgpt-ra-in-dock { background: transparent; border: 0; border-radius: 0; box-shadow: none; }\n#cgpt-ra-left.cgpt-ra-in-dock.cgpt-ra-collapsed, #cgpt-ra-right.cgpt-ra-in-dock.cgpt-ra-collapsed { opacity: 1 !important; visibility: hidden; }\n#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle { transform-origin: top left; }\n#cgpt-ra-left.cgpt-ra-dragging, #cgpt-ra-right.cgpt-ra-dragging, #cgpt-ra-floating-toggle.cgpt-ra-dragging, #cgpt-ra-dock.cgpt-ra-dragging { opacity: .25 !important; will-change: transform; }\n#cgpt-ra-drop-targets { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; }\n.cgpt-ra-drop-shape { position: absolute; box-sizing: border-box; border: 1px dashed var(--text-tertiary, #999); background: color-mix(in srgb, var(--main-surface-primary, #212121) 6%, transparent); opacity: .7; transition: background 120ms, opacity 120ms, border-color 120ms; }\n.cgpt-ra-drop-active .cgpt-ra-drop-shape { border: 1px solid var(--text-primary, #eee); opacity: .85; background: color-mix(in srgb, var(--text-primary, #eee) 12%, transparent); }\n#cgpt-ra-ready-toast, #cgpt-ra-settings-dialog { color: var(--text-primary, #fff); background: var(--main-surface-primary, #212121); border: 1px solid #888; border-radius: 16px; padding: 14px; font: 14px/1.5 system-ui; box-sizing: border-box; }\n#cgpt-ra-ready-toast { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; z-index: 2147483645; box-shadow: 0 3px 16px #0005; }\n#cgpt-ra-ready-toast button, #cgpt-ra-settings-dialog button, #cgpt-ra-settings-dialog select { min-height: 44px; padding: 8px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; font: inherit; }\n#cgpt-ra-settings-dialog { width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }\n@media (pointer: fine) { #cgpt-ra-settings-dialog select { min-height: 32px; padding-block: 3px; border-radius: 7px; } }\n#cgpt-ra-settings-dialog label { display: grid; gap: 8px; margin-block: 12px; }\n#cgpt-ra-settings-dialog::backdrop { background: #0007; }\n\n@media (prefers-reduced-motion: reduce) {\n  #cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle, .cgpt-ra-drop-shape { transition: none; }\n}\n\n/* One owned stacking context keeps native ChatGPT menus above the player. */\n#cgpt-ra-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }\n#cgpt-ra-layer[hidden] { display: none !important; }\n#cgpt-ra-layer > :is(#cgpt-ra-left, #cgpt-ra-right, #cgpt-ra-floating-toggle) { pointer-events: auto; }\n#cgpt-ra-floating-toggle.cgpt-ra-logo svg { width: 24px; height: 24px; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle { border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle::before { content: ''; position: absolute; left: 6px; top: var(--toggle-top, 8px); width: 32px; height: 28px; box-sizing: border-box; border: 1px solid transparent; border-radius: 14px; background: transparent; }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle svg { position: absolute; width: 18px; height: 18px; left: 13px; top: calc(var(--toggle-top, 8px) + 5px); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle.cgpt-ra-logo::before { border: var(--dock-border-width, 1px) var(--dock-border-style, solid) var(--dock-border, var(--cgpt-ra-border)); border-bottom: 0; box-shadow: var(--dock-shadow, none); clip-path: inset(-8px -8px 0); border-radius: 16px 16px 0 0; background: var(--dock-background, var(--cgpt-ra-bg)); }\n#cgpt-ra-floating-toggle.cgpt-ra-dock-toggle:is(:hover, :focus-visible)::before { border-color: var(--dock-border, var(--cgpt-ra-border)); background: var(--cgpt-ra-bg-surface-hover); }\n#cgpt-ra-right .cgpt-ra-volume-popover { overflow: hidden; scrollbar-width: none; width: 52px; padding: 6px 3px 32px; }\n#cgpt-ra-right .cgpt-ra-volume-popover::-webkit-scrollbar { display: none; }\n#cgpt-ra-right .cgpt-ra-volume-popover input[type=range] { position: static; transform: none; writing-mode: vertical-lr; direction: rtl; width: 44px; height: 100%; min-height: 44px; margin: 0; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-runnable-track { width: 2px; height: 100%; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-webkit-slider-thumb { margin-top: 0; margin-left: -4px; }\n.cgpt-ra-volume-popover .cgpt-ra-range::-moz-range-track { width: 2px; height: 100%; }\n#cgpt-ra-ready-toast { padding: 4px 8px 4px 12px; gap: 8px; border-radius: 14px; border-color: #22a06b66; background: #edf9f1; color: #145c36; font-size: 13px; box-shadow: 0 3px 12px #0001; }\n#cgpt-ra-ready-toast button { border: 0; font-size: 12px; font-weight: 600; cursor: pointer; }\n#cgpt-ra-ready-toast button:hover { background: #16804a12; }\n#cgpt-ra-ready-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }\n#cgpt-ra-ready-toast svg { width: 18px; height: 18px; }\n#cgpt-ra-ready-toast .cgpt-ra-toast-dismiss { width: 44px; display: grid; place-items: center; }\n.cgpt-ra-toast-success { display: flex; }\nhtml.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { background: #142d22; color: #b6e8c8; }\n\n#cgpt-ra-settings-dialog .cgpt-ra-danger { color: #cf3434; border-color: #cf343466; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:hover { background: #cf343412; }\n#cgpt-ra-settings-dialog .cgpt-ra-danger:focus-visible { outline: 2px solid #cf3434; outline-offset: 2px; }\n\n/* Optional, non-modal support requests. No page or composer styles are changed. */\n#cgpt-ra-support-prompt { position:fixed; z-index:10001; box-sizing:border-box; padding:20px; border:1px solid #db709355; border-radius:16px; background:var(--cgpt-ra-bg); color:var(--cgpt-ra-text); box-shadow:0 8px 28px #0002; font:13px/1.5 system-ui,sans-serif; text-align:start; }\n#cgpt-ra-support-prompt * { box-sizing:border-box; }\n#cgpt-ra-support-prompt h2 { margin:0; padding-inline-end:32px; font-size:16px; line-height:1.4; font-weight:600; color:inherit; }\n#cgpt-ra-support-prompt p { margin:12px 0; color:var(--cgpt-ra-muted); font-size:13px; line-height:1.5; }\n#cgpt-ra-support-prompt .cgpt-ra-support-actions { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-support-prompt :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 10px; border:1px solid #db709355; border-radius:9px; font:inherit; color:inherit; background:transparent; text-decoration:none; cursor:pointer; overflow-wrap:normal; }\n#cgpt-ra-support-prompt :is(a,button):hover { background:#db709317; }\n#cgpt-ra-support-prompt :is(a,button):focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-support-prompt .secondary { margin-block-start:12px; }\n#cgpt-ra-support-prompt .secondary button { border-color:var(--cgpt-ra-border); }\n#cgpt-ra-support-prompt .cgpt-ra-support-close { position:absolute; inset-inline-end:8px; top:8px; width:44px; border:0; }\n#cgpt-ra-support-prompt .cgpt-ra-support-close svg { width:16px; height:16px; }\n.cgpt-ra-support-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support { padding-block-end:16px; border-block-end:1px solid #8884; }\n#cgpt-ra-settings-dialog .cgpt-ra-standalone-support p { font-size:13px; line-height:1.5; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links { display:flex; flex-wrap:wrap; gap:8px; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px; color:inherit; border:1px solid #db709366; border-radius:8px; text-decoration:none; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:hover { background:#db70931a; }\n#cgpt-ra-settings-dialog .cgpt-ra-support-links a:focus-visible { outline:2px solid #c84c7a; outline-offset:2px; }\n#cgpt-ra-drop-targets .cgpt-ra-drag-preview{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;opacity:.25;filter:drop-shadow(0 8px 12px #0003);z-index:1}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-target-detail{visibility:hidden}\n#cgpt-ra-drop-targets.cgpt-ra-group-drag .cgpt-ra-drop-active .cgpt-ra-target-detail{visibility:visible}\n#cgpt-ra-drop-targets .cgpt-ra-drop-marker{border-radius:50%;animation:cgpt-target-arrive 160ms cubic-bezier(.2,.8,.2,1)}\n#cgpt-ra-drop-targets .cgpt-ra-drop-active .cgpt-ra-drop-marker{visibility:hidden}\n.cgpt-ra-drag-source{opacity:0!important;pointer-events:none!important}\n@keyframes cgpt-target-arrive{from{opacity:0;transform:scale(.85)}to{opacity:.7;transform:scale(1)}}\n@media(prefers-reduced-motion:reduce){#cgpt-ra-drop-targets .cgpt-ra-drop-marker{animation:none}}\n.cgpt-ra-support-provider{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:12px 0 4px!important}\n#cgpt-ra-left.cgpt-ra-drag-source,#cgpt-ra-right.cgpt-ra-drag-source,#cgpt-ra-floating-toggle.cgpt-ra-drag-source,#cgpt-ra-dock.cgpt-ra-drag-source{opacity:0!important}\n\n.cgpt-ra-dock-join.cgpt-ra-drag-source{opacity:0!important}\n\n/* Keep these overrides after the shared popover rules. */\n#cgpt-ra-right .cgpt-ra-help { overflow-x: hidden; }\n#cgpt-ra-right .cgpt-ra-volume-feedback { position: fixed; inset-inline-start: auto; bottom: auto; transform: none; z-index: 2; }\n\n/* Use the native input's direction and value for both pointer and keyboard feedback. */\n.cgpt-ra-range { --range-direction: to right; }\n/* The time rail has a physical left-to-right timeline in every locale. */\n#cgpt-ra-left.cgpt-ra-vertical .cgpt-ra-range, #cgpt-ra-right .cgpt-ra-volume-slider { --range-direction: to top; }\n:is(#cgpt-ra-left, #cgpt-ra-right) input.cgpt-ra-range::-webkit-slider-runnable-track {\n    background: linear-gradient(var(--range-direction), var(--cgpt-ra-accent) var(--range-fill, 0%), var(--cgpt-ra-border) var(--range-fill, 0%));\n}\n.cgpt-ra-reply-nav, .cgpt-ra-reply-nav button span { display: none; }\n.cgpt-ra-with-replies .cgpt-ra-reply-nav { display: contents; }\n.cgpt-ra-reply-nav button[aria-disabled=true] { opacity: .4; cursor: default; }\n#cgpt-ra-right.cgpt-ra-with-replies.cgpt-ra-compact-controls .cgpt-ra-extras.cgpt-open { flex-wrap: wrap; overflow-y: auto; }\n.cgpt-ra-compact-controls.cgpt-ra-with-replies .cgpt-ra-reply-nav { display: grid; width: 100%; }\n#cgpt-ra-right.cgpt-ra-compact-controls .cgpt-ra-reply-nav button { width: 100%; justify-content: start; gap: 8px; text-align: start; }\n.cgpt-ra-compact-controls .cgpt-ra-reply-nav button span { display: inline; font-size: 13px; }\n.cgpt-ra-reply-nav svg { flex-shrink: 0; }\n";const mount=()=>{if(!style.isConnected)root.append(style);};mount();new MutationObserver(mount).observe(root,{childList:true,subtree:true});})();

@@ -3,6 +3,20 @@
 Prepared 23 November 2026 from current `develop` (PR #29 merged). The unpublished
 1.4.2 corrections are included in 1.5.0. Existing device acceptance is not reused.
 
+## Starting playback from the player
+
+The December 8 candidate exposes **When starting Read Aloud** in popup Controls, dashboard preferences, and standalone settings. With no recording loaded, **Latest reply** waits for the newest turn's native action. **Reply in view** starts the readable reply nearest the middle of the visible transcript above the composer. An existing recording retains its pause, resume, and replay behavior.
+
+Chromium fixtures for both distributions cover a missing or late native action, a newer streaming reply, scrolling, settings persistence, keyboard use outside the editor, pending requests, manual retry, and Stop/replay. The extension fixture also exercises the browser-command bridge. These checks use locally served replies and audio.
+
+In Reply in view mode, Chromium fixtures for the extension and userscript check previous/next navigation relative to the playing turn after scrolling away, skipping an unreadable turn, duplicate activation during startup, focus retention, Stop, and More at 360px.
+
+A separate failed-switch fixture verifies that the prior recording can still be downloaded byte-for-byte and that only an explicit retry starts the next reply. The actual Chrome and Edge toolbar popups retained the header and tabs during scrolling in English, German and Arabic. Both rendered the 85% volume setting and compact selects. Dashboard checks covered a mirrored 85% fill in Arabic and a 44px select with touch input emulated.
+
+On December 9 the rebuilt 1.5.0 package passed type checking, 115 unit tests, locale and version checks, and exact userscript parity. The broad browser run had 192 passes, one extension-only skip in userscript mode, and one stale test selector. The standalone settings test passed after it selected Placement by its label. Focused regressions for reply switching and retry passed in both distributions. The local ZIP was validated against all 99 files in the unpacked build.
+
+Live acceptance is pending. On December 8, the latest reply in the signed-in Edge test chat exposed no Read Aloud action on its toolbar or under More actions. The owner deferred live playback testing during the service interruption. ADB listed no connected Android device. When service returns, verify both preferences on a multi-reply chat with the rebuilt candidate before release.
+
 ## Scope and checks
 
 - Shared Stop lifecycle: reset to zero, retained bytes, pending retention, stale

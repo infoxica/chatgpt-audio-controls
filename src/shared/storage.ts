@@ -18,6 +18,7 @@ export function getStoredSettings(data: Record<string, unknown>): ExtensionSetti
     ...flatSettings,
   } as ExtensionSettings;
   result.autoReadResponses = result.autoReadResponses === true;
+  result.firstPlayReply = result.firstPlayReply === 'in-view' ? 'in-view' : 'latest';
   return result;
 }
 
@@ -40,6 +41,7 @@ export async function getSettings(): Promise<ExtensionSettings> {
 }
 
 export async function saveSettings(settings: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  if (settings.firstPlayReply !== undefined && !['latest', 'in-view'].includes(settings.firstPlayReply)) throw new Error('Invalid first Play reply');
   if (settings.autoReadResponses !== undefined && typeof settings.autoReadResponses !== 'boolean') throw new Error('Invalid autoplay preference');
   const current = await getSettings();
   const updated = { ...current, ...settings };

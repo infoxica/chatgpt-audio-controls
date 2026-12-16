@@ -225,6 +225,468 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await page.screenshot({path:`build/acceptance-1.5.0/${distribution}-stop-replay.png`});
     await page.close();
   });
+  test('first Play starts the latest reply and keeps native playback attached for pause and replay', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await setting(page, {language:'en'});
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    const play = page.locator('.cgpt-ra-play');
+    await expect(play).toBeDisabled();
+    await page.evaluate(() => {
+      document.querySelector('main').innerHTML = ['older','latest'].map(id =>
+        `<article><p data-message-author-role="assistant" data-message-id="${id}">A sample reply.</p><button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+      window.firstReads = [];
+      for (const button of document.querySelectorAll('article button')) button.onclick = () => {
+        window.firstReads.push(button.previousElementSibling.dataset.messageId);
+        void start();
+      };
+    });
+    await expect(play).toBeEnabled();
+    await expect(page.locator('.cgpt-ra-stop')).toBeDisabled();
+    await play.click();
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    await play.click();
+    await page.locator('.cgpt-ra-stop').click();
+    await play.click();
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.firstReads)).toEqual(['latest']);
+    await page.close();
+  });
+  test('first Play shortcut targets the reply in view and suppresses duplicate native requests', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await page.evaluate(() => {
+      const turn = (id, state) => `<article data-turn-key="${id}"><div data-talvt-turn-state="${state}"></div>
+        <p data-chatgpt-assistant-response data-final-response style="height:900px">A long reply.</p>
+        <div class="turn-action-controls"><button aria-label="Read aloud">Read aloud</button></div></article>`;
+      document.querySelector('main').innerHTML = '<section data-rail-chat-transcript>' + turn('visible','complete') + turn('new','streaming') + '</section>';
+      window.firstReads = [];
+      for (const b of document.querySelectorAll('article button')) b.onclick = () => window.firstReads.push(b.closest('article').dataset.turnKey);
+    });
+    const play = page.locator('.cgpt-ra-play');
+    await setting(page, {language:'en',firstPlayReply:'latest'});
+    await expect(play).toBeDisabled();
+    await setting(page, {language:'en',firstPlayReply:'in-view'});
+    await expect(play).toBeEnabled();
+    await page.locator('[data-composer-markdown]').focus();
+    await page.keyboard.press('k');
+    expect(await page.evaluate(() => window.firstReads)).toEqual([]);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('k');
+    await page.keyboard.press('Alt+p');
+    await expect(play).toBeDisabled();
+    expect(await page.evaluate(() => window.firstReads)).toEqual(['visible']);
+    await setting(page, {language:'en',firstPlayReply:'latest'});
+    await page.close();
+  });
+  test('reply navigation follows the playing turn and skips unreadable turns', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await layout(page, profile({preset:'composer'}));
+    await setting(page, {language:'en', firstPlayReply:'in-view'});
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await page.evaluate(() => {
+      document.querySelector('main').setAttribute('data-rail-chat-transcript','');
+      document.querySelector('main').innerHTML = ['a','b','unavailable','c'].map(id =>
+        `<article data-turn-key="turn-${id}"><p data-chatgpt-assistant-response data-final-response data-message-id="${id}" style="height:900px">Reply ${id}</p>
+        <button data-testid="voice-play-turn-action-button" ${id === 'unavailable' ? 'disabled' : ''}>Read aloud</button></article>`).join('');
+      window.reads = [];
+      for (const button of document.querySelectorAll('article button')) button.onclick = () => {
+        window.reads.push(button.previousElementSibling.dataset.messageId);
+        if (window.reads.length === 2) setTimeout(start, 200);
+        else void start();
+      };
+      document.querySelector('[data-message-id=b]').scrollIntoView({block:'center'});
+    });
+    const prev = page.getByRole('button', {name:'Previous reply', exact:true});
+    const next = page.getByRole('button', {name:'Next reply', exact:true});
+    await expect(prev).toBeEnabled();
+    await page.locator('.cgpt-ra-play').click();
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    await page.locator('[data-message-id=a]').evaluate(el => el.scrollIntoView());
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.reads)).toEqual(['b','c']);
+    await expect(next).toBeDisabled();
+    await expect(prev).toBeEnabled();
+    await expect(next).toBeFocused();
+    await expect(page.locator('[data-message-id=c]')).toBeInViewport();
+    await page.locator('.cgpt-ra-stop').click();
+    await prev.click();
+    await expect.poll(() => page.evaluate(() => window.reads)).toEqual(['b','c','b']);
+    await expect(next).toBeEnabled();
+    await page.setViewportSize({width:360,height:800});
+    await expect(next).toBeHidden();
+    await revealSecondary(page);
+    await expect(next).toBeVisible();
+    await setting(page, {language:'en', firstPlayReply:'latest'});
+    await expect(next).toBeHidden();
+    await page.close();
+  });
+  for (const scenario of ['late reused host','late separate host','rejected play','pending play']) {
+    test(`reply switch protects the original recording on ${scenario}`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view'});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      await page.evaluate(scenario => {
+        document.querySelector('main').innerHTML = ['a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        const [a,b] = document.querySelectorAll('article button');
+        a.onclick = start;
+        b.onclick = () => {
+          window.target = scenario === 'late separate host' ? new Audio() : host;
+          window.deliver = async () => {
+            if (scenario === 'pending play') target.src = '/delayed.wav';
+            else {
+              const blob = scenario === 'rejected play' ? new Blob(['invalid'], {type:'audio/wav'}) :
+                await (await fetch('/speech.mp3')).blob();
+              target.src = URL.createObjectURL(blob);
+            }
+            try { await target.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+        };
+      }, scenario);
+      const play = page.locator('.cgpt-ra-play');
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      await next.click();
+      await expect(next).toBeDisabled();
+      if (scenario === 'rejected play') {
+        expect(await page.evaluate(() => deliver())).toBe('NotSupportedError');
+      } else if (scenario === 'pending play') {
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        await page.route('**/delayed.wav', async route => { await gate; await route.fulfill({contentType:'audio/wav',body:wav()}); });
+        const request = page.waitForRequest('**/delayed.wav');
+        await page.evaluate(() => { window.started = deliver(); });
+        await request;
+        await page.locator('.cgpt-ra-stop').click();
+        release();
+        expect(await page.evaluate(() => started)).toBe('AbortError');
+      } else {
+        await page.locator('.cgpt-ra-stop').click();
+        expect(await page.evaluate(() => deliver())).toBe('AbortError');
+      }
+      await expect(next).toBeEnabled();
+      await expect(play).toHaveAttribute('aria-busy','false');
+      expect(await page.evaluate(() => target.paused)).toBe(true);
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(wav());
+      const before = await time(page);
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(before);
+      await page.evaluate(() => { document.querySelectorAll('article button')[1].onclick = start; });
+      await next.click();
+      await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
+      await setting(page, {language:'en',firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
+  for (const reused of [false,true]) for (const lateFirst of [true,false]) {
+    test(`overlapping switches reject cancelled audio ${lateFirst ? 'before' : 'after'} replacement on ${reused ? 'reused' : 'separate'} host`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view', notifyDownloadReady:false});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      const replacement = wav();
+      replacement.writeInt16LE(123,44);
+      await page.route(reused ? '**/speech.wav?*' : '**/backend-api/synthesize?*', route => route.fulfill({
+        contentType:'audio/wav', body:route.request().url().endsWith('=c') ? replacement : wav()
+      }));
+      await page.evaluate(reused => {
+        document.querySelector('main').innerHTML = ['c','a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        window.deliveries = {};
+        for (const button of document.querySelectorAll('article button')) button.onclick = async () => {
+          const id = button.previousElementSibling.dataset.messageId;
+          if (id === 'a') return start();
+          const media = reused ? host : new Audio();
+          // One path carries only the initiating click, the other an asynchronous synthesis ID.
+          if (!reused) await Promise.resolve();
+          const response = await fetch((reused ? '/speech.wav?clip=' : '/backend-api/synthesize?message_id=') + id);
+          const blob = await response.blob();
+          deliveries[id] = async () => {
+            media.src = URL.createObjectURL(blob);
+            try { await media.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+        };
+        document.querySelector('[data-message-id=a]').scrollIntoView({block:'center'});
+      }, reused);
+      await page.locator('.cgpt-ra-play').click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      const prev = page.getByRole('button',{name:'Previous reply',exact:true});
+      await next.click();
+      await page.waitForFunction(() => !!deliveries.b);
+      await page.locator('.cgpt-ra-stop').click();
+      await prev.click();
+      await page.waitForFunction(() => !!deliveries.c);
+      if (lateFirst) {
+        expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+        await expect(page.locator('.cgpt-ra-play')).toHaveAttribute('aria-busy','true');
+        await expect(next).toBeDisabled();
+      }
+      expect(await page.evaluate(() => deliveries.c())).toBe('playing');
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      const before = await time(page);
+      if (!lateFirst) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+      await expect.poll(() => time(page)).toBeGreaterThan(before);
+      await expect(prev).toBeDisabled();
+      await expect(next).toBeEnabled();
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(replacement);
+      await setting(page, {language:'en', firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
+  for (const scenario of ['stream first','stream last','stream alone','reader last','XHR first','XHR last','unknown','unknown stream']) {
+    test(`overlapping transport: replacement via ${scenario}`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view', notifyDownloadReady:false});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      const replacement = await fs.readFile('tests/fixtures/speech.mp3');
+      const cancelled = Buffer.from(replacement);
+      cancelled[cancelled.length - 1] ^= 1; // Identical prefixes must not select the wrong request.
+      await page.route('**/backend-api/synthesize?*', route => route.fulfill({
+        contentType:'audio/mpeg', body:route.request().url().endsWith('=c') ? replacement : cancelled
+      }));
+      await page.evaluate(scenario => {
+        document.querySelector('main').innerHTML = ['c','a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        window.deliveries = {};
+        for (const button of document.querySelectorAll('article button')) button.onclick = async () => {
+          const id = button.previousElementSibling.dataset.messageId;
+          if (id === 'a') return start();
+          const media = new Audio();
+          const play = async object => {
+            media.src = URL.createObjectURL(object);
+            try { await media.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+          const url = '/backend-api/synthesize?message_id=' + id;
+          if (scenario.startsWith('XHR')) {
+            deliveries[id] = () => new Promise(resolve => {
+              const xhr = new XMLHttpRequest();
+              xhr.open('GET',url);
+              xhr.responseType = 'blob';
+              xhr.onload = () => resolve(play(xhr.response));
+              xhr.send();
+            });
+            return;
+          }
+          if (scenario.startsWith('unknown')) {
+            deliveries[id] = async () => play(scenario === 'unknown stream' ? new MediaSource() : await (await fetch('/speech.wav')).blob());
+            return;
+          }
+          const response = await fetch(url);
+          deliveries[id] = () => {
+            const source = new MediaSource();
+            source.addEventListener('sourceopen',async () => {
+              const buffer = source.addSourceBuffer('audio/mpeg');
+              const append = data => new Promise(resolve => {
+                buffer.addEventListener('updateend',resolve,{once:true});
+                buffer.appendBuffer(data);
+              });
+              if (scenario === 'reader last') {
+                const reader = response.body.getReader();
+                for (let part = await reader.read(); !part.done; part = await reader.read()) {
+                  await append(part.value.subarray(0));
+                }
+              } else await append(await response.arrayBuffer());
+              if (source.readyState === 'open') source.endOfStream();
+            },{once:true});
+            return play(source);
+          };
+        };
+        document.querySelector('[data-message-id=a]').scrollIntoView({block:'center'});
+      },scenario);
+      const play = page.locator('.cgpt-ra-play');
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      const prev = page.getByRole('button',{name:'Previous reply',exact:true});
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      await next.click();
+      await page.waitForFunction(() => !!deliveries.b);
+      await page.locator('.cgpt-ra-stop').click();
+      await prev.click();
+      await page.waitForFunction(() => !!deliveries.c);
+      if (scenario.endsWith('first')) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+      const result = page.evaluate(() => deliveries.c());
+      if (scenario.startsWith('unknown')) {
+        await expect(play).toHaveAttribute('aria-busy','false',{timeout:4000});
+        expect(await result).toBe('AbortError');
+        await expect(prev).toBeEnabled();
+      } else {
+        expect(await result).toBe('playing');
+        if (scenario.endsWith('last')) expect(await page.evaluate(() => deliveries.b())).toBe('AbortError');
+        await expect.poll(() => time(page)).toBeGreaterThan(0);
+        await expect(prev).toBeDisabled();
+      }
+      await expect(next).toBeEnabled();
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(scenario.startsWith('unknown') ? wav() : replacement);
+      await setting(page,{language:'en',firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
+  test('a failed reply switch retains the prior audio and allows an explicit retry after remount', async () => {
+    test.setTimeout(60000);
+    const page = await open();
+    await page.bringToFront();
+    await layout(page, profile({preset:'composer'}));
+    await setting(page, {language:'en', firstPlayReply:'in-view'});
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await page.evaluate(() => {
+      document.querySelector('main').innerHTML = ['a','b','c'].map(id =>
+        `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+        <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+      window.reads = [];
+      for (const button of document.querySelectorAll('article button')) button.onclick = () => {
+        window.reads.push(button.previousElementSibling.dataset.messageId);
+        if (window.reads.length !== 2) void start();
+      };
+    });
+    const next = page.getByRole('button',{name:'Next reply',exact:true});
+    await next.click(); // Idle anchor is the first visible turn.
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    await next.click(); // ChatGPT supplies no new audio.
+    await expect(next).toBeDisabled();
+    await page.evaluate(() => {
+      const origin = document.querySelector('[data-message-id=b]').closest('article');
+      window.replacement = origin.cloneNode(true);
+      origin.remove();
+    });
+    await expect(page.locator('.cgpt-ra-play')).toHaveAttribute('aria-busy','false',{timeout:35000});
+    await expect(next).toBeDisabled();
+    await page.evaluate(() => document.querySelector('[data-message-id=c]').closest('article').before(replacement));
+    await expect(next).toBeEnabled();
+    await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
+    expect(await page.evaluate(() => window.reads)).toEqual(['b','c']);
+    const download = page.waitForEvent('download');
+    await page.locator('.cgpt-ra-download').click();
+    expect(await fs.readFile(await (await download).path())).toEqual(wav());
+    await next.click();
+    await expect.poll(() => page.evaluate(() => window.reads)).toEqual(['b','c','c']);
+    await setting(page, {language:'en', firstPlayReply:'latest'});
+    await page.close();
+  });
+  test('first Play preference survives reopening settings and follows scrolling before a shortcut', async () => {
+    const page = await open();
+    await setting(page, {language:'en'});
+    if (distribution === 'extension') {
+      const surface = await context.newPage();
+      await surface.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+      const selector = surface.getByLabel('When starting Read Aloud');
+      await selector.selectOption('in-view');
+      await expect.poll(() => worker.evaluate(async () => (await chrome.storage.sync.get('cgpt-ra-settings.firstPlayReply'))['cgpt-ra-settings.firstPlayReply'])).toBe('in-view');
+      await surface.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+      await expect(selector).toHaveValue('in-view');
+      await surface.close();
+    } else {
+      await page.evaluate(() => window.postMessage({source:'chatgpt-audio-controls-settings-bridge', type:'CGPT_RA_COMMAND', command:'open-settings'}, '*'));
+      const dialog = page.locator('#cgpt-ra-settings-dialog');
+      await dialog.getByLabel('When starting Read Aloud').selectOption('in-view');
+      await dialog.getByRole('button').last().click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await page.reload();
+    await page.bringToFront();
+    await page.evaluate(() => {
+      document.querySelector('main').innerHTML = ['first','middle','last'].map(id => `<article>
+        <p style="height:1100px" data-message-author-role="assistant" data-message-id="${id}">Sample reply.</p>
+        <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+      window.firstReads = [];
+      for (const b of document.querySelectorAll('article button')) b.onclick = () => window.firstReads.push(b.previousElementSibling.dataset.messageId);
+      document.querySelector('[data-message-id="middle"]').scrollIntoView({block:'center'});
+    });
+    await expect(page.locator('.cgpt-ra-play')).toBeEnabled();
+    if (distribution === 'extension') {
+      await worker.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({active:true, lastFocusedWindow:true});
+        await chrome.tabs.sendMessage(tab.id, {type:'play-pause'}, {frameId:0});
+      });
+      await worker.evaluate(() => chrome.storage.sync.remove('cgpt-ra-settings.firstPlayReply'));
+    } else await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => window.firstReads)).toEqual(['middle']);
+    await page.close();
+  });
+  test('first Play waits for the native action and allows an explicit retry after a failed start', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await page.locator('#cgpt-ra-floating-toggle').click();
+    await page.evaluate(() => {
+      document.querySelector('main').innerHTML = '<article><p data-message-author-role="assistant" data-message-id="completed">Finished reply.</p></article>';
+      window.firstReads = 0;
+    });
+    const play = page.locator('.cgpt-ra-play');
+    await expect(play).toBeDisabled();
+    await page.evaluate(() => {
+      const b = document.createElement('button');
+      b.dataset.testid = 'voice-play-turn-action-button';
+      b.textContent = 'Read aloud';
+      b.onclick = () => window.firstReads++;
+      document.querySelector('article').append(b);
+    });
+    await expect(play).toBeEnabled();
+    await play.click();
+    await expect(play).toBeDisabled();
+    // ChatGPT may replace response markup while its native audio request is in flight.
+    await page.evaluate(() => { const p = document.querySelector('[data-message-id="completed"]'); p.replaceWith(p.cloneNode(true)); });
+    await page.waitForTimeout(700); // Allow the response observer to process the replacement.
+    await expect(play).toBeDisabled();
+    await expect(play).toBeEnabled({timeout:35000});
+    expect(await page.evaluate(() => window.firstReads)).toBe(1);
+    await play.click();
+    expect(await page.evaluate(() => window.firstReads)).toBe(2);
+    await page.close();
+  });
+  test('autoplay preserves the message ID when the rail remounts before playback', async () => {
+    const page = await open();
+    await page.bringToFront();
+    await layout(page, profile({preset:'composer'}));
+    await setting(page, {language:'en',autoReadResponses:true,firstPlayReply:'in-view',notifyDownloadReady:false});
+    await page.evaluate(() => {
+      history.replaceState({},'', '/c/remount');
+      const main = document.querySelector('main');
+      main.setAttribute('data-rail-chat-transcript','');
+      window.turn = id => `<article data-turn-key="turn-${id}"><p data-chatgpt-assistant-response data-final-response
+        data-message-id="message-${id}">Reply ${id}</p><button data-testid="voice-play-turn-action-button">Read aloud</button></article>`;
+      main.innerHTML = turn('previous');
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.evaluate(() => {
+      document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true}));
+      document.querySelector('main').insertAdjacentHTML('beforeend',turn('target'));
+      const response = document.querySelector('[data-message-id=message-target]');
+      response.nextElementSibling.onclick = () => {
+        response.replaceWith(response.cloneNode(true));
+        window.requested = true;
+      };
+    });
+    await page.waitForFunction(() => window.requested);
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')); return start(); });
+    await expect.poll(() => time(page)).toBeGreaterThan(0);
+    await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
+    const dialog = page.waitForEvent('dialog',{timeout:4000});
+    const click = page.locator('.cgpt-ra-stop').click({modifiers:['Shift']});
+    await (await dialog).dismiss();
+    await click;
+    await setting(page,{autoReadResponses:false,firstPlayReply:'latest'});
+    await page.close();
+  });
   test('foreground autoplay starts only new completed responses and Stop suppresses repeats',async()=>{
     const page=await open(); await page.bringToFront();
     await page.evaluate(()=>{
@@ -1007,7 +1469,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     const page=await open();await setting(page,{language:'en',notifyDownloadReady:false});await layout(page);await page.locator('#native-read').click();
     await revealSecondary(page);await page.locator('.cgpt-ra-help-wrap > button').click();await page.locator('.cgpt-ra-help').getByRole('button',{name:'Open Dashboard & Settings'}).click();
     const dialog=page.locator('#cgpt-ra-settings-dialog');await expect(dialog).toBeVisible();
-    await dialog.locator('select').nth(1).selectOption('top-left');await dialog.getByRole('button',{name:'Got it'}).click();
+    await dialog.getByLabel(/^Placement/).first().selectOption('top-left');await dialog.getByRole('button',{name:'Got it'}).click();
     await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('top-left');
     await expect(page.locator('#cgpt-ra-floating-toggle')).toHaveAttribute('data-preset','top-left');
     const saved=await storedLayout(page);
@@ -1257,7 +1719,7 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('split-bottom');
     await page.locator('.layout-settings').getByLabel('Seek pill first',{exact:true}).uncheck();
     await expect.poll(async()=>(await storedLayout(page)).desktop.seekFirst).toBe(false);
-    await page.locator('.layout-settings').getByRole('button',{name:'Reset layout'}).click();
+    await page.locator('.layout-reset').getByRole('button',{name:'Reset layout'}).click();
     await expect.poll(async()=>(await storedLayout(page)).desktop.preset).toBe('composer');
     await page.getByRole('button',{name:'Shortcuts & Gestures'}).click();
     const commands = await worker.evaluate(() => Object.keys(chrome.runtime.getManifest().commands));
@@ -1281,6 +1743,28 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await expect(page.locator('.sidebar-footer > :first-child')).toHaveAttribute('role','radiogroup');
     await fs.mkdir('assets/store/screenshots',{recursive:true});
     await page.screenshot({path:'build/browser-results/v1.4.1-dashboard.png'});
+    const languageNav = page.locator('.sidebar-link').filter({hasText:/language/i});
+    await expect(page.getByRole('button',{name:/Japanese/})).toHaveCount(0);
+    await languageNav.click();
+    const choices = page.locator('.settings-section button[aria-pressed]');
+    await expect(choices).toHaveCount(68);
+    await expect(choices.first()).toContainText(/auto/i);
+    await expect(choices.first()).toContainText(/detected/i);
+    await page.screenshot({path:'build/browser-results/dashboard-language-grid.png'});
+    const japanese = choices.filter({hasText:'Japanese'});
+    await japanese.focus();
+    await japanese.press('Enter');
+    await expect(japanese).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('html')).toHaveAttribute('lang','ja');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang','ja');
+    await page.locator('.sidebar-link').filter({hasText:localized.ja.t.options.general.languageTitle}).click();
+    await expect(japanese).toHaveAttribute('aria-pressed','true');
+    await page.setViewportSize({width:360,height:800});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await choices.filter({hasText:/^English/}).click();
+    await expect(page.locator('html')).toHaveAttribute('lang','en');
+    await page.setViewportSize({width:1280,height:900});
     await page.getByRole('button',{name:'Shortcuts & Gestures'}).click();
     const edit=page.locator('.shortcut-edit').first();await expect(edit).toHaveAccessibleName(/Edit in browser:/);const command=(await edit.getAttribute('aria-label')).split(': ').slice(1).join(': ');
     const created=context.waitForEvent('page');await edit.click();const shortcuts=await created;

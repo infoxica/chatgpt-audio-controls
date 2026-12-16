@@ -6,9 +6,21 @@ import { dockGeometry, fits } from '../src/content/layout-geometry';
 import copy from '../src/shared/i18n/next.json';
 import { LOCALES } from '../src/shared/i18n/core';
 import { nextEnglish, nextCopy } from '../src/shared/i18n/next';
+import { rangeFill } from '../src/shared/range-fill';
 import { getStoredSettings } from '../src/shared/storage';
 
+test('range fill follows the usable media interval and clamps unknown or outlying values', () => {
+  expect(rangeFill(95, 10, 110)).toBe('85%');
+  expect(rangeFill(-1, 0, 1)).toBe('0%');
+  expect(rangeFill(5, 0, 1)).toBe('100%');
+  expect(rangeFill(1, 1, 1)).toBe('0%');
+  expect(rangeFill(NaN, 0, 1)).toBe('0%');
+});
+
 test('automation preferences require explicit booleans and do not enable from malformed storage', () => {
+  expect(getStoredSettings({}).firstPlayReply).toBe('latest');
+  expect(getStoredSettings({'cgpt-ra-settings.firstPlayReply':'in-view'}).firstPlayReply).toBe('in-view');
+  expect(getStoredSettings({'cgpt-ra-settings.firstPlayReply':'invalid'}).firstPlayReply).toBe('latest');
   expect(getStoredSettings({}).autoReadResponses).toBe(false);
   expect(getStoredSettings({'cgpt-ra-settings':{autoReadResponses:'true',estimatedHighlight:'false'}})).not.toHaveProperty('estimatedHighlight');
   expect(getStoredSettings({'cgpt-ra-settings.autoReadResponses':true}).autoReadResponses).toBe(true);
@@ -40,6 +52,26 @@ test('autoplay consumes interrupted and busy completions without queuing, and pa
   c.scan('/c/a',false,true,false,[row('auto')]); c.submitted(); c.scan('/c/a',false,true,false,[row('disabled')]); expect(reads).toBe(1);
 });
 
+test('autoplay keeps the assistant ID even when audio starts between unmount and remount', () => {
+  const c = new ResponseLifecycle(() => {}, () => {});
+  const row = () => ({
+    id:'turn-target', streaming:false,
+    element:{isConnected:true, dataset:{messageId:'message-target'}} as HTMLElement,
+    read:{click() {}, disabled:false} as HTMLButtonElement,
+  });
+  const original = row();
+  c.scan('/c/chat',true,true,false,[]);
+  c.submitted();
+  c.scan('/c/chat',true,true,false,[original]);
+  Object.assign(original.element, {isConnected:false});
+  c.scan('/c/chat',true,true,false,[]);
+  c.activity({session:1,event:'start',position:0,duration:10,rate:1,advancing:true,now:0});
+  expect(c.messageId).toBe('message-target');
+  const replacement = row();
+  c.scan('/c/chat',true,true,true,[replacement]);
+  expect(c.response).toBe(replacement.element);
+  expect(c.isAutomatic(1)).toBe(true);
+});
 test('autoplay ignores history, background completions and duplicates; Stop cannot complete it', () => {
   let reads = 0, expanded = 0, collapsed = 0;
   const controller = new ResponseLifecycle(() => expanded++, () => collapsed++);

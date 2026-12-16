@@ -10,6 +10,7 @@ export function playbackFaq(language?: string): [string, string][] {
   const player = nextCopy(locale);
   const layout = featureCopy(locale);
   return [
+    [player.firstPlayReply, player.firstPlayHelp],
     [faq.autoplayQuestion, faq.autoplayAnswer],
     [faq.stopQuestion, faq.stopAnswer],
     [faq.dictationQuestion, player.dictationHelp],

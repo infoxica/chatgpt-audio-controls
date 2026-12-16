@@ -1,4 +1,5 @@
-import { ResponseLifecycle, observeResponses, readControl, responseForReadButton } from './response-lifecycle';
+import { rangeFill } from '../shared/range-fill';
+import { ResponseLifecycle, canRead, firstPlayTarget, observeResponses, readControl, responseForReadButton, responseKey, type ResponseObservation } from './response-lifecycle';
 declare const __WORD_POC__: boolean;
 import { toggleDictation } from './dictation';
 import { nextCopy } from '../shared/i18n/next';
@@ -12,7 +13,7 @@ import { polishCopy } from '../shared/i18n/polish';
 import { languageDirection, resolveLanguage } from '../shared/i18n/core';
 import { COMMANDS, isPlayerCommand, matchesShortcut, PlayerCommand } from '../shared/shortcuts';
 import { PlaybackSession } from "./playback-session";
-import { StreamingAudioCapture } from "./streaming-audio";
+import { StreamingAudioCapture, type SpeechRequest } from "./streaming-audio";
 import { getReleaseCopy } from "../shared/i18n/release-copy";
 import { floatingVisibility, isPlayerPage } from "../shared/visibility";
 import { playbackAction, platformKeys } from "../shared/shortcuts";
@@ -64,7 +65,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   let seekSlider: HTMLInputElement | null = null;
   let currentLabel: HTMLElement | null = null;
   let durationLabel: HTMLElement | null = null;
-  let playButton: HTMLElement | null = null;
+  let playButton: HTMLButtonElement | null = null;
   let speedButton: HTMLElement | null = null;
   let speedMenu: HTMLElement | null = null;
   let volumeWrap: HTMLElement | null = null;
@@ -116,12 +117,215 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }
   window.addEventListener('blur', () => responseLifecycle.interrupted());
   document.addEventListener('visibilitychange', () => { if (document.hidden) responseLifecycle.interrupted(); });
+  let responseRows: ResponseObservation[] = [];
+  let pendingRefresh = 0;
+  function idlePlayTarget(rows: ResponseObservation[]) {
+    if (!rows.length || document.hidden || !pageAllowsPlayer() || responseLifecycle.startDeadline > performance.now()) return null;
+    if (getSavedSettings().firstPlayReply !== 'in-view') return firstPlayTarget(rows, null);
+    return firstPlayTarget(rows, replyViewport(rows));
+  }
+  function replyViewport(rows: ResponseObservation[]) {
+    const view = window.visualViewport;
+    const top = view?.offsetTop ?? 0, bottom = top + (view?.height ?? innerHeight);
+    const composer = getComposer()?.getBoundingClientRect();
+    const bounds = {top, bottom: composer && composer.bottom > top ? Math.min(bottom, composer.top) : bottom};
+    // ChatGPT can scroll the transcript inside a pane beneath its own header.
+    for (let pane = rows[0].element.parentElement; pane && pane !== document.body; pane = pane.parentElement) {
+      if (pane.scrollHeight <= pane.clientHeight || !/^(auto|scroll)$/.test(getComputedStyle(pane).overflowY)) continue;
+      if (!pane.contains(rows[rows.length - 1].element)) continue;
+      const rect = pane.getBoundingClientRect();
+      bounds.top = Math.max(bounds.top, rect.top + pane.clientTop);
+      bounds.bottom = Math.min(bounds.bottom, rect.top + pane.clientTop + pane.clientHeight);
+    }
+    return bounds;
+  }
+  function refreshIdlePlay() {
+    if (!playButton || activeMedia) return responseLifecycle.messageId;
+    const target = idlePlayTarget(responseRows);
+    const disabled = !target;
+    if (playButton.disabled !== disabled) playButton.disabled = disabled;
+    const label = getI18n().content.tooltips.readAloud;
+    if (playButton.title !== label) playButton.title = label;
+    if (playButton.getAttribute('aria-label') !== label) playButton.setAttribute('aria-label', label);
+    clearTimeout(pendingRefresh);
+    const delay = responseLifecycle.startDeadline - performance.now();
+    playButton.setAttribute('aria-busy', String(delay > 0));
+    if (delay > 0) pendingRefresh = window.setTimeout(syncResponses, delay + 1);
+    return responseKey(target?.element ?? null);
+  }
+  type ReplySwitch = {
+    origin: string | null; request: SpeechRequest; session: number; path: string;
+    timer: number; candidate?: AbortController; requireIdentity: boolean;
+  };
+  let switchAttempt: ReplySwitch | null = null;
+  let cancelledSwitchSession: number | null = null;
+  let dispatchingSpeech: SpeechRequest | null = null;
+  const speechBlobs = new WeakMap<Blob, SpeechRequest>();
+  const speechSources = new Map<string, SpeechRequest>();
+  const cancelledRequests = new Set<SpeechRequest>();
+  function speechRequest(source: string) {
+    if (!source.includes('/backend-api/synthesize')) return dispatchingSpeech;
+    const url = URL.parse(source, location.href);
+    const message = url?.origin === location.origin && url.pathname === '/backend-api/synthesize' && url.searchParams.get('message_id');
+    if (!message) return dispatchingSpeech;
+    if (switchAttempt?.request.message === message) return switchAttempt.request;
+    return Array.from(cancelledRequests).find(request => request.message === message) ?? {message, cancelled:false};
+  }
+  let replyButtons: HTMLButtonElement[] = [];
+  function clearSwitch(outcome: 'restore' | 'commit' | 'cancel' = 'cancel') {
+    const attempt = switchAttempt;
+    if (!attempt) return;
+    switchAttempt = null;
+    clearTimeout(attempt.timer);
+    if (outcome !== 'commit') {
+      const request = attempt.request;
+      request.cancelled = true;
+      if (!attempt.candidate) {
+        cancelledRequests.add(request);
+        window.setTimeout(() => cancelledRequests.delete(request), 30000);
+      }
+    }
+    if (outcome === 'restore' && location.pathname === attempt.path && playback.sessionId === attempt.session) {
+      cancelledSwitchSession = attempt.session;
+      responseLifecycle.restoreAssociation(attempt.origin);
+    }
+    attempt.candidate?.abort();
+  }
+  function failSwitch(attempt: ReplySwitch) {
+    if (switchAttempt !== attempt) return;
+    clearSwitch('restore');
+    if (location.pathname !== attempt.path) return;
+    showStatus(recoveryCopy().playError, true);
+    updateControls();
+    syncResponses();
+  }
+  function isCancelledStart(media: HTMLMediaElement) {
+    const source = media.src || media.currentSrc;
+    let request = speechSources.get(source) ?? speechRequest(source);
+    const target = switchAttempt?.request;
+    if (request?.cancelled) {
+      if (cancelledRequests.delete(request) && switchAttempt && !cancelledRequests.size) {
+        switchAttempt.requireIdentity = false;
+      }
+      // A later explicit click can reuse ChatGPT's cached URL for the same reply.
+      const selected = responseLifecycle.response;
+      const requested = target?.message ?? (selected && responseLifecycle.startDeadline > performance.now()
+        ? selectionId(selected) || responseKey(selected) : null);
+      if (requested !== request.message) return true;
+      request = target ?? {message:requested, cancelled:false};
+      if (speechSources.has(source)) speechSources.set(source, request);
+    }
+    if (target && request) return target.message !== request.message;
+    // With two unlabelled deliveries either can arrive first. Never guess by order.
+    if (!request && switchAttempt?.requireIdentity) {
+      if (!switchAttempt.candidate) failSwitch(switchAttempt);
+      return true;
+    }
+    if (!request && !target && cancelledRequests.size && source !== playback.url) return true;
+    return cancelledSwitchSession === playback.sessionId && !target && responseLifecycle.startDeadline <= performance.now();
+  }
+  function rememberSpeechSource(source: string, request: SpeechRequest) {
+    speechSources.set(source, request);
+    if (speechSources.size > 64) speechSources.delete(speechSources.keys().next().value!);
+  }
+  async function playIdentifiedStream(media: HTMLMediaElement, source: string, play: () => Promise<void>) {
+    const attempt = switchAttempt;
+    const session = playback.sessionId;
+    if (media.preload === 'none') media.load();
+    const request = await streamingAudio.identify(source);
+    if (request) rememberSpeechSource(source, request);
+    if (source !== (media.src || media.currentSrc) || attempt !== switchAttempt || session !== playback.sessionId ||
+        isCancelledStart(media)) {
+      if (source === (media.src || media.currentSrc)) playback.recoverDisplacedHost(media);
+      throw new DOMException('Reply switch cancelled', 'AbortError');
+    }
+    if (attempt) return playSwitchTarget(attempt, media, play);
+    attachMedia(media, 'identified stream', responseLifecycle.manualRequested);
+    return play();
+  }
+  async function playSwitchTarget(attempt: ReplySwitch, media: HTMLMediaElement, play: () => Promise<void>) {
+    attempt.candidate?.abort();
+    const candidate = new AbortController();
+    attempt.candidate = candidate;
+    media.addEventListener('error', () => failSwitch(attempt), {signal: candidate.signal});
+    try {
+      await playback.trySwitch(media, play, candidate.signal);
+      if (candidate.signal.aborted || switchAttempt !== attempt || attempt.path !== location.pathname ||
+          attempt.session !== playback.sessionId) throw new DOMException('Reply switch cancelled', 'AbortError');
+    } catch (error) {
+      if (!candidate.signal.aborted) failSwitch(attempt);
+      throw error;
+    }
+    attachMedia(media, 'reply switch', true);
+  }
+  function anchorId(rows: ResponseObservation[]) {
+    return activeMedia ? responseLifecycle.messageId : responseKey(idlePlayTarget(rows)?.element ?? null);
+  }
+  function neighbor(rows: ResponseObservation[], step: number, id = anchorId(rows)) {
+    if (switchAttempt || responseLifecycle.startDeadline > performance.now() || !pageAllowsPlayer()) return null;
+    if (!id) return null;
+    const index = rows.findIndex(row => responseKey(row.element) === id);
+    if (index < 0) return null;
+    for (let i = index + step; i >= 0 && i < rows.length; i += step) {
+      if (canRead(rows[i])) return rows[i];
+    }
+    return null;
+  }
+  function refreshNavigation(id?: string | null) {
+    const enabled = getSavedSettings().firstPlayReply === 'in-view';
+    rightRail?.classList.toggle('cgpt-ra-with-replies', enabled);
+    if (!enabled) return;
+    const anchor = id === undefined ? anchorId(responseRows) : id;
+    for (const button of replyButtons) {
+      const disabled = String(!neighbor(responseRows, Number(button.dataset.step), anchor));
+      if (button.getAttribute('aria-disabled') !== disabled) button.setAttribute('aria-disabled', disabled);
+    }
+  }
+  function switchReply(step: number) {
+    if (getSavedSettings().firstPlayReply !== 'in-view') return;
+    const rows = observeResponses();
+    const row = neighbor(rows, step);
+    if (!row?.read) return;
+    const message = selectionId(row.element) || responseKey(row.element);
+    if (!message) return;
+    const origin = responseLifecycle.messageId, session = playback.sessionId, path = location.pathname;
+    if (!canRead(row)) { showStatus(recoveryCopy().playError, true); return; }
+    playback.pauseForSwitch();
+    retryIntent++;
+    reloadRead = null;
+    responseLifecycle.manual(row.element);
+    const request = {message, cancelled:false};
+    const attempt: ReplySwitch = {
+      origin, request, session, path,
+      requireIdentity: Array.from(cancelledRequests).some(old => old.message !== message),
+      timer: window.setTimeout(() => failSwitch(attempt), 30000)
+    };
+    switchAttempt = attempt;
+    refreshNavigation();
+    updateControls();
+    const rect = row.element.getBoundingClientRect();
+    const {top, bottom} = replyViewport(rows);
+    if (rect.bottom <= top || rect.top >= bottom) row.element.scrollIntoView({block:'start', behavior:'instant'});
+    dispatchingSpeech = request;
+    try { row.read.click(); } finally { dispatchingSpeech = null; }
+  }
+  let scrollFrame = 0;
+  function viewportChanged() {
+    if (activeMedia || scrollFrame || getSavedSettings().firstPlayReply !== 'in-view') return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; refreshNavigation(refreshIdlePlay()); });
+  }
+  window.addEventListener('scroll', viewportChanged, {capture: true, passive: true});
+  window.addEventListener('resize', viewportChanged);
+  window.visualViewport?.addEventListener('scroll', viewportChanged);
+  window.visualViewport?.addEventListener('resize', viewportChanged);
   function syncResponses() {
     if (wordExperiment && wordResponse && !pageAllowsPlayer()) { wordPlayer?.cancel(); wordResponse = null; }
     const rows = observeResponses();
+    responseRows = rows;
     const foreground = !document.hidden && document.hasFocus() && pageAllowsPlayer();
     responseLifecycle.scan(location.pathname, getSavedSettings().autoReadResponses === true,
       foreground, !!activeMedia && (!playback.paused || playback.loading), rows);
+    refreshNavigation(refreshIdlePlay());
     if (reloadRead) {
       if (reloadRead.path !== location.pathname || Date.now() > reloadRead.expires || activeMedia) { reloadRead = null; return; }
       const row = rows.find(item => item.id === reloadRead!.turn);
@@ -150,6 +354,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const button = event.target.closest('button');
     const response = button && responseForReadButton(button);
     if (response) {
+      clearSwitch();
       retryIntent++;
       reloadRead = null; freshSpeech = null;
       if (wordExperiment) {
@@ -331,6 +536,13 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       const backBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-back");
       if (backBtn) backBtn.title = t.content.tooltips.back.replace("{s}", String(step));
 
+      const replyCopy = nextCopy(settingsCache?.language);
+      for (const button of replyButtons) {
+        const label = button.dataset.step === '1' ? replyCopy.nextReply : replyCopy.previousReply;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.querySelector('span')!.textContent = label;
+      }
       const stopBtn = rightRail.querySelector<HTMLElement>(".cgpt-ra-stop");
       if (stopBtn) {
         const labels = nextCopy(settingsCache?.language);
@@ -668,6 +880,10 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     if (ready && pageAllowsPlayer() && getSavedSettings().notifyDownloadReady !== false) readyToast.show(featureCopy(settingsCache?.language).ready, getI18n().content.tooltips.download, recoveryCopy().dismiss, languageDirection(settingsCache?.language), () => void downloadCurrentAudio(), resolveLanguage(settingsCache?.language));
   }, activity => {
     supportPrompts.observe(activity); responseLifecycle.activity(activity);
+    if (activity.event === 'start') {
+      clearSwitch('commit');
+      refreshNavigation();
+    }
     if (wordExperiment && activity.event === 'start') {
       const response = responseLifecycle.response;
       const manual = wordIntent?.response === response && wordIntent && performance.now() <= wordIntent.until;
@@ -676,7 +892,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     }
     if (wordExperiment && activity.event === 'dispose') { wordResponse = null; wordPlayer?.cancel(); }
   });
-  window.addEventListener('pagehide', () => { responseLifecycle.reset(); playback.dispose(); activeMedia = null; blobURLMap.clear(); blobURLBytes = 0; streamingAudio.clearExcept(); });
+  window.addEventListener('pagehide', () => { clearSwitch(); responseLifecycle.reset(); playback.dispose(); activeMedia = null; blobURLMap.clear(); blobURLBytes = 0; streamingAudio.clearExcept(); });
 
   function installObjectURLInterceptor(): void {
     try {
@@ -688,6 +904,8 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
       urlObj.createObjectURL = function (object: any) {
         const url = originalCreate(object);
+        const request = speechBlobs.get(object) ?? (object instanceof PAGE.Blob && !looksLikeAudio(url, object.type) ? null : dispatchingSpeech);
+        if (request) rememberSpeechSource(url, request);
         if (PAGE.MediaSource && object instanceof PAGE.MediaSource) streamingAudio.register(object, url);
 
         try {
@@ -701,6 +919,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       };
 
       urlObj.revokeObjectURL = function (url: string) {
+        speechSources.delete(url);
         removeBlobURL(url);
         return originalRevoke(url);
       };
@@ -723,7 +942,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       async function wrappedFetch(...args: any[]) {
         const inputURL = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href || '';
         const signal = args[1]?.signal || args[0]?.signal;
-        const capture = looksLikeAudio(inputURL, '') && !signal?.aborted ? streamingAudio.begin(signal) : null;
+        const audio = looksLikeAudio(inputURL, '') && !signal?.aborted;
+        const request = audio ? speechRequest(inputURL) : null;
+        const capture = audio ? streamingAudio.begin(signal, request ?? undefined) : null;
         let response: Response;
         try {
           // ChatGPT aborts its reader on Pause. Keep only the recognized audio
@@ -750,10 +971,19 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
           const type = response.headers?.get("content-type") || "";
 
           if (looksLikeAudio(requestURL, type)) {
+            if (request) {
+              const blob = response.blob.bind(response);
+              response.blob = async () => {
+                const data = await blob();
+                speechBlobs.set(data, request);
+                return data;
+              };
+            }
             const pending = readAudio(response.clone(), capture?.retentionController.signal,
               capture ? () => streamingAudio.progress(capture) : undefined);
             if (capture) streamingAudio.complete(capture, pending);
             void pending.catch(() => {});
+            if (request && capture) streamingAudio.trackResponse(response, capture);
           } else if (capture) streamingAudio.complete(capture, Promise.reject(new Error('Not audio')));
         } catch (_) {}
 
@@ -801,26 +1031,26 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       };
 
       proto.send = function (...args: any[]) {
-        this.addEventListener(
-          "load",
-          () => {
-            try {
-              const type = this.getResponseHeader("content-type") || "";
-              const url = this.responseURL || this.__cgptRAURL || "";
-
-              if (!looksLikeAudio(url, type)) return;
-
-              if (this.response instanceof PAGE.Blob) {
-                rememberAudioBlob(this.response, url);
-              } else if (this.response instanceof PAGE.ArrayBuffer) {
-                rememberAudioBlob(new Blob([this.response], { type }), url);
-              }
-            } catch (_) {}
-          },
-          { once: true },
-        );
-
-        return originalSend.apply(this, args);
+        const request = speechRequest(this.__cgptRAURL || '');
+        const done = () => {
+          if (this.readyState !== PAGE.XMLHttpRequest.DONE) return;
+          this.removeEventListener('readystatechange', done);
+          try {
+            const type = this.getResponseHeader("content-type") || "";
+            const url = this.responseURL || this.__cgptRAURL || "";
+            if (!looksLikeAudio(url, type)) return;
+            if (this.response instanceof PAGE.Blob) {
+              if (request) speechBlobs.set(this.response, request);
+              rememberAudioBlob(this.response, url);
+            } else if (this.response instanceof PAGE.ArrayBuffer) {
+              rememberAudioBlob(new Blob([this.response], { type }), url);
+            }
+          } catch (_) {}
+        };
+        // DONE precedes load even when the page assigned onload before send().
+        this.addEventListener('readystatechange', done);
+        try { return originalSend.apply(this, args); }
+        catch (error) { this.removeEventListener('readystatechange', done); throw error; }
       };
 
       Object.defineProperty(proto, "__cgptRAXHRHook", {
@@ -871,6 +1101,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     const source = media.src || media.currentSrc || "";
     return (
       blobURLMap.has(source) ||
+      speechSources.has(source) ||
       streamingAudio.has(source) ||
       looksLikeAudio(source, "")
     );
@@ -952,6 +1183,18 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         let isReadAloud = false;
         try {
           isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+          const source = this.src || this.currentSrc;
+          if (isReadAloud && (switchAttempt?.requireIdentity || cancelledRequests.size) &&
+              streamingAudio.has(source) && !speechSources.has(source) && source !== playback.url) {
+            return playIdentifiedStream(this, source, () => originalPlay.apply(this, args));
+          }
+          if (isReadAloud && isCancelledStart(this)) {
+            playback.recoverDisplacedHost(this);
+            return Promise.reject(new DOMException('Reply switch cancelled', 'AbortError'));
+          }
+          if (isReadAloud && switchAttempt) {
+            return playSwitchTarget(switchAttempt, this, () => originalPlay.apply(this, args));
+          }
           if (isReadAloud && freshSpeech) {
             const retry = freshSpeech;
             // Native code may have captured fetch before our hook was installed.
@@ -1047,7 +1290,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     rightRail.className = "cgpt-ra-no-media cgpt-ra-collapsed";
 
     rightRail.innerHTML = `
-      <div class="cgpt-ra-transport-row cgpt-ra-media-control">
+      <div class="cgpt-ra-transport-row">
         <button class="cgpt-ra-icon-btn cgpt-ra-play cgpt-ra-media-control"
                 disabled>
           ${getLucideSvg("play")}
@@ -1067,6 +1310,10 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         </button>
       </div>
 
+      <div class="cgpt-ra-reply-nav">
+        <button type="button" class="cgpt-ra-icon-btn" data-step="-1">${getLucideSvg('skip-back')}<span></span></button>
+        <button type="button" class="cgpt-ra-icon-btn" data-step="1">${getLucideSvg('skip-forward')}<span></span></button>
+      </div>
       <div class="cgpt-ra-speed-wrap cgpt-ra-media-control">
         <button class="cgpt-ra-icon-btn cgpt-ra-speed-btn" disabled>
           ${getSavedSpeed()}×
@@ -1108,10 +1355,13 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     durationLabel = leftRail.querySelector(".cgpt-ra-duration");
     playButton = rightRail.querySelector(".cgpt-ra-play");
 
+    replyButtons = Array.from(rightRail.querySelectorAll<HTMLButtonElement>('.cgpt-ra-reply-nav button'));
+    for (const b of replyButtons) b.onclick = () => switchReply(Number(b.dataset.step));
     speedButton = rightRail.querySelector(".cgpt-ra-speed-btn");
     speedMenu = rightRail.querySelector(".cgpt-ra-speed-menu");
     volumeWrap = rightRail.querySelector(".cgpt-ra-volume-wrap");
     volumeSlider = rightRail.querySelector(".cgpt-ra-volume-slider");
+    if (volumeSlider) updateRangeFill(volumeSlider);
     volumeLabel = rightRail.querySelector(".cgpt-ra-volume-value");
     downloadButton = rightRail.querySelector(".cgpt-ra-download");
 
@@ -1162,6 +1412,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
     seekSlider?.addEventListener("input", () => {
       if (!activeMedia || !seekSlider || !currentLabel) return;
+      updateRangeFill(seekSlider);
       const target = parseFloat(seekSlider.value);
       seekAbsolute(target, false);
       currentLabel.textContent = formatTime(target);
@@ -1198,6 +1449,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
     applyI18nLabels();
     setControlsEnabled(Boolean(activeMedia));
+    refreshNavigation(refreshIdlePlay());
     detectAndCacheChatGPTTheme();
     syncComposerLayout();
   }
@@ -1463,6 +1715,16 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   // ---------------------------------------------------------------------
 
   function togglePlayback(): void {
+    if (switchAttempt) return;
+    if (!activeMedia) {
+      const row = idlePlayTarget(observeResponses());
+      if (!row?.read) return;
+      retryIntent++;
+      responseLifecycle.manual(row.element);
+      refreshIdlePlay();
+      row.read.click();
+      return;
+    }
     playback.toggle();
     updateControls();
     broadcastLiveAudioState(true);
@@ -1521,11 +1783,16 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     volumeFeedbackTimer = setTimeout(() => { if (feedback) feedback.hidden = true; }, 1500);
   }
 
+  function updateRangeFill(slider: HTMLInputElement) {
+    slider.style.setProperty('--range-fill', slider.disabled && slider === seekSlider ? '0%' : rangeFill(slider.valueAsNumber, Number(slider.min), Number(slider.max)));
+  }
   function updateControls(): void {
     if (!leftRail || !rightRail) return;
 
     if (!activeMedia) {
+      seekSlider?.style.setProperty("--range-fill", "0%");
       setControlsEnabled(false);
+      refreshIdlePlay();
       return;
     }
 
@@ -1560,14 +1827,16 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       } else if (!seekSlider.disabled) {
         seekSlider.disabled = true;
       }
+      updateRangeFill(seekSlider);
     }
 
     const isPaused = playback.paused;
-    playButton?.setAttribute('aria-busy', String(playback.loading));
-    playButton?.classList.toggle('cgpt-ra-buffering', playback.loading);
+    const loading = !!switchAttempt || playback.loading;
+    playButton?.setAttribute('aria-busy', String(loading));
+    playButton?.classList.toggle('cgpt-ra-buffering', loading);
     if (playButton) {
       playButton.dataset.defaultTitle ||= playButton.title;
-      playButton.title = playback.loading ? recoveryCopy().pending : playButton.dataset.defaultTitle;
+      playButton.title = loading ? recoveryCopy().pending : playButton.dataset.defaultTitle;
       playButton.setAttribute('aria-label', playButton.title);
     }
     if (cache.isPaused !== isPaused) {
@@ -1595,7 +1864,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       cache.volume = volume;
       cache.isMuted = isMuted;
 
-      if (volumeSlider) volumeSlider.value = String(volume);
+      if (volumeSlider) { volumeSlider.value = String(isMuted ? 0 : volume); updateRangeFill(volumeSlider); }
       if (volumeLabel) volumeLabel.textContent = `${Math.round((isMuted ? 0 : volume) * 100)}%`;
 
       const volumeButton = rightRail.querySelector<HTMLElement>(".cgpt-ra-volume-btn");
@@ -1698,10 +1967,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
         return;
       }
 
-      if (!activeMedia) return;
-
       const action = playbackAction(event);
       if (!action || Object.values(commandBindings).some(binding => binding && matchesShortcut(event, binding))) return;
+      if (!activeMedia && (action !== 'play' || !idlePlayTarget(observeResponses()))) return;
       event.preventDefault();
       event.stopPropagation();
       if (action === 'play') { event.stopImmediatePropagation(); if (event.repeat) return; }
@@ -1720,7 +1988,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
   }
   async function regenerateAudio(): Promise<void> {
     const id = responseLifecycle.messageId, path = location.pathname;
-    const findResponse = () => observeResponses().find(row => row.id === id)?.element;
+    const findResponse = () => observeResponses().find(row => responseKey(row.element) === id)?.element;
     const target = findResponse();
     if (!id || !target || path !== conversationPath || !pageAllowsPlayer()) {
       showStatus(recoveryCopy().nativeHelp, true); return;
@@ -1731,7 +1999,7 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       // ChatGPT caches speech in document memory. Let it issue its own authenticated
       // request in a clean document. Preserve unsent work unless the user agrees.
       if (!window.confirm(nextCopy(settingsCache?.language).reloadAudio)) return;
-      try { sessionStorage.setItem(retryKey, JSON.stringify({path, turn:id, message, expires:Date.now()+60000})); }
+      try { sessionStorage.setItem(retryKey, JSON.stringify({path, turn:target.closest<HTMLElement>('[data-turn-key]')?.dataset.turnKey || id, message, expires:Date.now()+60000})); }
       catch { showStatus(recoveryCopy().savedError, true); return; }
       location.reload(); return;
     }
@@ -1772,11 +2040,11 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
       rightRail?.querySelectorAll('.cgpt-ra-extras, .cgpt-ra-help-wrap').forEach(el => el.classList.add('cgpt-open'));
       scheduleLayoutSync(); return;
     }
-    if (command === 'open-settings') { window.postMessage({ source: 'chatgpt-audio-controls-settings-bridge', type: 'CGPT_RA_OPEN_SETTINGS' }, '*'); if (standalone) openStandaloneSettings(settingsCache || DEFAULT_SETTINGS, value => { settingsCache = value; readyToast.clear(); applyI18nLabels(); scheduleLayoutSync(); }); return; }
-    if (command === 'stop-audio') { retryIntent++; playback.stop(); return; }
+    if (command === 'open-settings') { window.postMessage({ source: 'chatgpt-audio-controls-settings-bridge', type: 'CGPT_RA_OPEN_SETTINGS' }, '*'); if (standalone) openStandaloneSettings(settingsCache || DEFAULT_SETTINGS, value => { settingsCache = value; syncResponses(); readyToast.clear(); applyI18nLabels(); scheduleLayoutSync(); }); return; }
+    if (command === 'stop-audio') { clearSwitch('restore'); retryIntent++; playback.stop(); syncResponses(); return; }
+    if (command === 'play-pause') return togglePlayback();
     if (!activeMedia) return;
     if (command === 'regenerate-audio') { void regenerateAudio(); return; }
-    if (command === 'play-pause') togglePlayback();
     if (command === 'seek-back') seekRelative(-step);
     if (command === 'seek-forward') seekRelative(step);
     if (command === 'speed-decrease') changeSpeed(-1);
@@ -1813,7 +2081,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
 
   function scanDOMForPlayingMedia(): void {
     document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
-      if (!media.paused && !media.ended && isReadAloudMedia(media)) {
+      if (!media.paused && !media.ended && !playback.isOwned(media) && isReadAloudMedia(media)) {
+        if (switchAttempt) return;
+        if (isCancelledStart(media)) { playback.recoverDisplacedHost(media); media.pause(); return; }
         attachMedia(media, "DOM fallback");
       }
     });
@@ -1863,6 +2133,9 @@ const standalone = typeof __USERSCRIPT__ !== 'undefined' && __USERSCRIPT__;
     });
 
     const resetResponse = () => {
+      clearSwitch();
+      cancelledSwitchSession = null;
+      cancelledRequests.clear();
       responseLifecycle.reset();
       if (wordExperiment) { wordPlayer?.cancel(); wordResponse = null; wordIntent = null; }
       syncResponses();
