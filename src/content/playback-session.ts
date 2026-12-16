@@ -21,6 +21,7 @@ export class PlaybackSession {
   private playTimer: ReturnType<typeof setTimeout> | undefined;
   private playAttempt = 0;
   private stopped = false;
+  private candidate: HTMLMediaElement | null = null;
 
   constructor(
     private retain: (source: string, signal: AbortSignal) => Promise<Blob>,
@@ -113,7 +114,7 @@ export class PlaybackSession {
     for (const name of ['play', 'playing', 'pause', 'ended', 'waiting', 'timeupdate', 'seeking', 'seeked', 'ratechange']) {
       media.addEventListener(name, () => {
         if (!current()) {
-          if (generation === this.generation && this.stopped && media === this.host && !media.paused) media.pause();
+          if (generation === this.generation && this.stopped && media === this.host && media !== this.candidate && !media.paused) media.pause();
           return;
         }
         if (this.stopped) {
@@ -179,9 +180,43 @@ export class PlaybackSession {
       });
       return;
     }
+    this.takeOwnership();
+  }
+
+  pauseForSwitch(): void {
+    // Even a natively paused host can be reused for the next response.
+    if (!this.owned) this.takeOwnership();
+    else if (this.wantsPlay) this.toggle();
+  }
+
+  async trySwitch(media: HTMLMediaElement, play: () => Promise<void>, signal: AbortSignal): Promise<void> {
+    const source = media.src || media.currentSrc;
+    const cancel = () => {
+      if (this.candidate === media) {
+        this.candidate = null;
+        media.pause();
+      }
+    };
+    this.candidate = media;
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      await play();
+      const sameSource = (media.src || media.currentSrc) === source;
+      if (signal.aborted && !media.paused && this.candidate !== media && this.media !== media) media.pause();
+      if (signal.aborted || media.paused || media.error || !sameSource) {
+        throw new DOMException('Reply playback interrupted', 'AbortError');
+      }
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      if (!signal.aborted) this.candidate = null;
+    }
+  }
+
+  private takeOwnership(): void {
     const host = this.media;
+    if (!host) return;
     this.report('pause');
-    this.savedTime = host.currentTime || 0;
+    this.savedTime = host.ended ? 0 : host.currentTime || 0;
     if (Number.isFinite(host.duration) && host.duration > 0) this.savedDuration = host.duration;
     const owned = new Audio();
     owned.preload = 'auto';
@@ -204,10 +239,7 @@ export class PlaybackSession {
   stop(): void {
     if (!this.media) return;
     // Take ownership before native pause can destroy the host source.
-    if (!this.owned) {
-      this.wantsPlay = true;
-      this.toggle();
-    }
+    if (!this.owned) this.takeOwnership();
     this.stopped = true;
     this.playAttempt++;
     this.wantsPlay = this.advancing = false;

@@ -71,10 +71,10 @@ export class ResponseLifecycle {
     this.sessionMessageId = responseKey(this.current);
     this.manualUntil = 0;
   }
-  restoreAssociation(row: ResponseObservation | undefined) {
+  restoreAssociation(id: string | null) {
     this.manualUntil = 0;
-    this.current = row?.element ?? null;
-    this.requestedId = this.sessionMessageId = responseKey(this.current);
+    this.current = null;
+    this.requestedId = this.sessionMessageId = id;
   }
   isAutomatic(session: number) { return this.automaticSession === session; }
   submitted() { this.candidates.clear(); this.armedUntil = performance.now() + 60000; }
@@ -97,8 +97,8 @@ export class ResponseLifecycle {
   scan(path: string, enabled: boolean, foreground: boolean, busy: boolean, responses: ResponseObservation[], now = performance.now()): void {
     if (path !== this.path && !this.adoptsConversation(path)) this.reset();
     this.path = path;
-    if (this.current && !this.current.isConnected && this.requestedId) {
-      this.current = responses.find(row => responseKey(row.element) === this.requestedId)?.element ?? this.current;
+    if (!this.current?.isConnected && this.requestedId) {
+      this.current = responses.find(row => responseKey(row.element) === this.requestedId)?.element ?? null;
     }
     if (enabled !== this.enabled) {
       this.interrupted(); this.seen.clear(); this.initialized = false; this.enabled = enabled;
@@ -130,8 +130,11 @@ export class ResponseLifecycle {
     if (a.event === 'dispose') this.sessionMessageId = null;
     if (a.event === 'start') {
       this.automaticSession = this.pending && performance.now() <= this.pending.deadline ? a.session : null;
-      if (this.automaticSession === null && performance.now() >= this.manualUntil) this.current = null;
-      this.sessionMessageId = responseKey(this.current);
+      if (this.automaticSession === null && performance.now() >= this.manualUntil) {
+        this.current = null;
+        this.requestedId = null;
+      }
+      this.sessionMessageId = responseKey(this.current) ?? this.requestedId;
       this.manualUntil = 0;
       this.progressed = false;
       this.pending = null;

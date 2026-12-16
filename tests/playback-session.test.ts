@@ -73,6 +73,27 @@ test('Stop silences destructive native playback, resets to zero and retains exac
   expect(session.playing).toBe(true); expect(session.time).toBe(1);
 });
 
+test('a late native play completion after cancelling a switch cannot resume a reused host', async () => {
+  const { session, host } = setup();
+  host.pause();
+  session.pauseForSwitch();
+  const retained = session.media;
+  expect(retained).not.toBe(host as unknown as HTMLMediaElement);
+  host.src = 'next.wav';
+  const controller = new AbortController();
+  let complete!: () => void;
+  const pending = session.trySwitch(host as unknown as HTMLMediaElement, () =>
+    new Promise<void>(resolve => { complete = () => { host.paused = false; resolve(); }; }), controller.signal);
+  controller.abort();
+  session.stop();
+  complete();
+  await expect(pending).rejects.toMatchObject({name:'AbortError'});
+  expect(host.paused).toBe(true);
+  expect(session.media).toBe(retained);
+  expect(session.isStopped).toBe(true);
+  expect(session.time).toBe(0);
+});
+
 test('unknown streaming duration does not conceal advancing time or invent an end', () => {
   globalThis.Audio = Media as unknown as typeof Audio;
   const session = new PlaybackSession(async () => new Blob(['audio']), () => {}, () => {}); sessions.push(session);

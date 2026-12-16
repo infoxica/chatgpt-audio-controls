@@ -10197,10 +10197,10 @@
       this.sessionMessageId = responseKey(this.current);
       this.manualUntil = 0;
     }
-    restoreAssociation(row) {
+    restoreAssociation(id) {
       this.manualUntil = 0;
-      this.current = row?.element ?? null;
-      this.requestedId = this.sessionMessageId = responseKey(this.current);
+      this.current = null;
+      this.requestedId = this.sessionMessageId = id;
     }
     isAutomatic(session) {
       return this.automaticSession === session;
@@ -10241,8 +10241,8 @@
       if (path !== this.path && !this.adoptsConversation(path))
         this.reset();
       this.path = path;
-      if (this.current && !this.current.isConnected && this.requestedId) {
-        this.current = responses.find((row) => responseKey(row.element) === this.requestedId)?.element ?? this.current;
+      if (!this.current?.isConnected && this.requestedId) {
+        this.current = responses.find((row) => responseKey(row.element) === this.requestedId)?.element ?? null;
       }
       if (enabled !== this.enabled) {
         this.interrupted();
@@ -10289,9 +10289,11 @@
         this.sessionMessageId = null;
       if (a.event === "start") {
         this.automaticSession = this.pending && performance.now() <= this.pending.deadline ? a.session : null;
-        if (this.automaticSession === null && performance.now() >= this.manualUntil)
+        if (this.automaticSession === null && performance.now() >= this.manualUntil) {
           this.current = null;
-        this.sessionMessageId = responseKey(this.current);
+          this.requestedId = null;
+        }
+        this.sessionMessageId = responseKey(this.current) ?? this.requestedId;
         this.manualUntil = 0;
         this.progressed = false;
         this.pending = null;
@@ -23193,6 +23195,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     playTimer;
     playAttempt = 0;
     stopped = false;
+    candidate = null;
     constructor(retain, changed, failed, retained = () => {}, activity = () => {}) {
       this.retain = retain;
       this.changed = changed;
@@ -23310,7 +23313,7 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       for (const name of ["play", "playing", "pause", "ended", "waiting", "timeupdate", "seeking", "seeked", "ratechange"]) {
         media.addEventListener(name, () => {
           if (!current()) {
-            if (generation === this.generation && this.stopped && media === this.host && !media.paused)
+            if (generation === this.generation && this.stopped && media === this.host && media !== this.candidate && !media.paused)
               media.pause();
             return;
           }
@@ -23386,9 +23389,44 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
         });
         return;
       }
+      this.takeOwnership();
+    }
+    pauseForSwitch() {
+      if (!this.owned)
+        this.takeOwnership();
+      else if (this.wantsPlay)
+        this.toggle();
+    }
+    async trySwitch(media, play, signal) {
+      const source = media.src || media.currentSrc;
+      const cancel = () => {
+        if (this.candidate === media) {
+          this.candidate = null;
+          media.pause();
+        }
+      };
+      this.candidate = media;
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        await play();
+        const sameSource = (media.src || media.currentSrc) === source;
+        if (signal.aborted && !media.paused && this.candidate !== media && this.media !== media)
+          media.pause();
+        if (signal.aborted || media.paused || media.error || !sameSource) {
+          throw new DOMException("Reply playback interrupted", "AbortError");
+        }
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        if (!signal.aborted)
+          this.candidate = null;
+      }
+    }
+    takeOwnership() {
       const host = this.media;
+      if (!host)
+        return;
       this.report("pause");
-      this.savedTime = host.currentTime || 0;
+      this.savedTime = host.ended ? 0 : host.currentTime || 0;
       if (Number.isFinite(host.duration) && host.duration > 0)
         this.savedDuration = host.duration;
       const owned = new Audio;
@@ -23410,10 +23448,8 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
     stop() {
       if (!this.media)
         return;
-      if (!this.owned) {
-        this.wantsPlay = true;
-        this.toggle();
-      }
+      if (!this.owned)
+        this.takeOwnership();
       this.stopped = true;
       this.playAttempt++;
       this.wantsPlay = this.advancing = false;
@@ -23933,16 +23969,48 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       return responseKey(target?.element ?? null);
     }
     let switchAttempt = null;
+    let cancelledSwitchSession = null;
     let replyButtons = [];
     function clearSwitch(restore = false) {
-      if (!switchAttempt)
+      const attempt = switchAttempt;
+      if (!attempt)
         return;
-      clearTimeout(switchAttempt.timer);
-      if (restore && location.pathname === switchAttempt.path && playback.sessionId === switchAttempt.session) {
-        const origin = switchAttempt.origin;
-        responseLifecycle.restoreAssociation(observeResponses().find((row) => responseKey(row.element) === origin));
-      }
       switchAttempt = null;
+      clearTimeout(attempt.timer);
+      if (restore && location.pathname === attempt.path && playback.sessionId === attempt.session) {
+        cancelledSwitchSession = attempt.session;
+        responseLifecycle.restoreAssociation(attempt.origin);
+      }
+      attempt.candidate?.abort();
+    }
+    function failSwitch(attempt) {
+      if (switchAttempt !== attempt)
+        return;
+      clearSwitch(true);
+      if (location.pathname !== attempt.path)
+        return;
+      showStatus(recoveryCopy().playError, true);
+      updateControls();
+      syncResponses();
+    }
+    function isCancelledStart() {
+      return cancelledSwitchSession === playback.sessionId && !switchAttempt && responseLifecycle.startDeadline <= performance.now();
+    }
+    async function playSwitchTarget(attempt, media, play) {
+      attempt.candidate?.abort();
+      const candidate = new AbortController;
+      attempt.candidate = candidate;
+      media.addEventListener("error", () => failSwitch(attempt), { signal: candidate.signal });
+      try {
+        await playback.trySwitch(media, play, candidate.signal);
+        if (candidate.signal.aborted || switchAttempt !== attempt || attempt.path !== location.pathname || attempt.session !== playback.sessionId)
+          throw new DOMException("Reply switch cancelled", "AbortError");
+      } catch (error) {
+        if (!candidate.signal.aborted)
+          failSwitch(attempt);
+        throw error;
+      }
+      attachMedia(media, "reply switch", true);
     }
     function anchorId(rows) {
       return activeMedia ? responseLifecycle.messageId : responseKey(idlePlayTarget(rows)?.element ?? null);
@@ -23980,27 +24048,19 @@ html.dark #cgpt-ra-ready-toast, [data-theme=dark] #cgpt-ra-ready-toast { backgro
       const row = neighbor(rows, step);
       if (!row?.read)
         return;
-      const target = responseKey(row.element);
-      if (!target)
+      if (!responseKey(row.element))
         return;
       const origin = responseLifecycle.messageId, session = playback.sessionId, path = location.pathname;
-      if (activeMedia && !playback.paused)
-        playback.toggle();
       if (!canRead(row)) {
         showStatus(recoveryCopy().playError, true);
         return;
       }
+      playback.pauseForSwitch();
       retryIntent++;
       reloadRead = null;
       responseLifecycle.manual(row.element);
-      switchAttempt = { target, origin, session, path, timer: window.setTimeout(() => {
-        clearSwitch(true);
-        if (location.pathname !== path)
-          return;
-        showStatus(recoveryCopy().playError, true);
-        updateControls();
-        syncResponses();
-      }, 30000) };
+      const attempt = { origin, session, path, timer: window.setTimeout(() => failSwitch(attempt), 30000) };
+      switchAttempt = attempt;
       refreshNavigation();
       updateControls();
       const rect = row.element.getBoundingClientRect();
@@ -24611,6 +24671,7 @@ Shift + click · ` + labels.regenerate;
       }
     });
     window.addEventListener("pagehide", () => {
+      clearSwitch();
       responseLifecycle.reset();
       playback.dispose();
       activeMedia = null;
@@ -24789,13 +24850,8 @@ Shift + click · ` + labels.regenerate;
       playback.attach(media, explicitNativePlay);
       if (playback.media !== media)
         return;
-      if (explicitNativePlay) {
+      if (explicitNativePlay)
         responseLifecycle.nativeReplay();
-        if (switchAttempt?.target === responseLifecycle.messageId) {
-          clearSwitch();
-          refreshNavigation();
-        }
-      }
       if (changed) {
         streamingAudio.clearExcept(source);
         for (const url of blobURLMap.keys())
@@ -24859,6 +24915,12 @@ Shift + click · ` + labels.regenerate;
           let isReadAloud = false;
           try {
             isReadAloud = !playback.isOwned(this) && isReadAloudMedia(this);
+            if (isReadAloud && isCancelledStart()) {
+              return Promise.reject(new DOMException("Reply switch cancelled", "AbortError"));
+            }
+            if (isReadAloud && switchAttempt) {
+              return playSwitchTarget(switchAttempt, this, () => originalPlay.apply(this, args));
+            }
             if (isReadAloud && freshSpeech) {
               const retry = freshSpeech;
               const fresh = retry.expires > Date.now() && (retry.confirmed || performance.getEntriesByType("resource").some((entry) => entry.startTime >= retry.since && entry.transferSize > 0 && matchesFreshSpeech(new URL(entry.name), retry.message)));
@@ -25659,7 +25721,7 @@ Shift + click · ` + labels.regenerate;
         clearSwitch(true);
         retryIntent++;
         playback.stop();
-        refreshNavigation();
+        syncResponses();
         return;
       }
       if (command === "play-pause")
@@ -25707,7 +25769,13 @@ Shift + click · ` + labels.regenerate;
     }
     function scanDOMForPlayingMedia() {
       document.querySelectorAll("audio, video").forEach((media) => {
-        if (!media.paused && !media.ended && isReadAloudMedia(media)) {
+        if (!media.paused && !media.ended && !playback.isOwned(media) && isReadAloudMedia(media)) {
+          if (switchAttempt)
+            return;
+          if (isCancelledStart()) {
+            media.pause();
+            return;
+          }
           attachMedia(media, "DOM fallback");
         }
       });
@@ -25754,6 +25822,7 @@ Shift + click · ` + labels.regenerate;
       });
       const resetResponse = () => {
         clearSwitch();
+        cancelledSwitchSession = null;
         responseLifecycle.reset();
         if (wordExperiment) {
           wordPlayer?.cancel();

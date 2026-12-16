@@ -325,7 +325,71 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await expect(next).toBeHidden();
     await page.close();
   });
-  test('a failed reply switch retains the prior audio and allows an explicit retry', async () => {
+  for (const scenario of ['late reused host','late separate host','rejected play','pending play']) {
+    test(`reply switch protects the original recording on ${scenario}`, async () => {
+      const page = await open();
+      await page.bringToFront();
+      await layout(page, profile({preset:'composer'}));
+      await setting(page, {language:'en', firstPlayReply:'in-view'});
+      await page.locator('#cgpt-ra-floating-toggle').click();
+      await page.evaluate(scenario => {
+        document.querySelector('main').innerHTML = ['a','b'].map(id =>
+          `<article><p data-message-author-role="assistant" data-message-id="${id}" style="height:1000px">${id}</p>
+          <button data-testid="voice-play-turn-action-button">Read aloud</button></article>`).join('');
+        const [a,b] = document.querySelectorAll('article button');
+        a.onclick = start;
+        b.onclick = () => {
+          window.target = scenario === 'late separate host' ? new Audio() : host;
+          window.deliver = async () => {
+            if (scenario === 'pending play') target.src = '/delayed.wav';
+            else {
+              const blob = scenario === 'rejected play' ? new Blob(['invalid'], {type:'audio/wav'}) :
+                await (await fetch('/speech.mp3')).blob();
+              target.src = URL.createObjectURL(blob);
+            }
+            try { await target.play(); return 'playing'; } catch (error) { return error.name; }
+          };
+        };
+      }, scenario);
+      const play = page.locator('.cgpt-ra-play');
+      const next = page.getByRole('button',{name:'Next reply',exact:true});
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(0);
+      await next.click();
+      await expect(next).toBeDisabled();
+      if (scenario === 'rejected play') {
+        expect(await page.evaluate(() => deliver())).toBe('NotSupportedError');
+      } else if (scenario === 'pending play') {
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        await page.route('**/delayed.wav', async route => { await gate; await route.fulfill({contentType:'audio/wav',body:wav()}); });
+        const request = page.waitForRequest('**/delayed.wav');
+        await page.evaluate(() => { window.started = deliver(); });
+        await request;
+        await page.locator('.cgpt-ra-stop').click();
+        release();
+        expect(await page.evaluate(() => started)).toBe('AbortError');
+      } else {
+        await page.locator('.cgpt-ra-stop').click();
+        expect(await page.evaluate(() => deliver())).toBe('AbortError');
+      }
+      await expect(next).toBeEnabled();
+      await expect(play).toHaveAttribute('aria-busy','false');
+      expect(await page.evaluate(() => target.paused)).toBe(true);
+      const download = page.waitForEvent('download');
+      await page.locator('.cgpt-ra-download').click();
+      expect(await fs.readFile(await (await download).path())).toEqual(wav());
+      const before = await time(page);
+      await play.click();
+      await expect.poll(() => time(page)).toBeGreaterThan(before);
+      await page.evaluate(() => { document.querySelectorAll('article button')[1].onclick = start; });
+      await next.click();
+      await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
+      await setting(page, {language:'en',firstPlayReply:'latest'});
+      await page.close();
+    });
+  }
+  test('a failed reply switch retains the prior audio and allows an explicit retry after remount', async () => {
     test.setTimeout(60000);
     const page = await open();
     await page.bringToFront();
@@ -347,7 +411,16 @@ for (const distribution of ['extension','userscript']) test.describe(distributio
     await expect.poll(() => time(page)).toBeGreaterThan(0);
     await next.click(); // ChatGPT supplies no new audio.
     await expect(next).toBeDisabled();
-    await expect(next).toBeEnabled({timeout:35000});
+    await page.evaluate(() => {
+      const origin = document.querySelector('[data-message-id=b]').closest('article');
+      window.replacement = origin.cloneNode(true);
+      origin.remove();
+    });
+    await expect(page.locator('.cgpt-ra-play')).toHaveAttribute('aria-busy','false',{timeout:35000});
+    await expect(next).toBeDisabled();
+    await page.evaluate(() => document.querySelector('[data-message-id=c]').closest('article').before(replacement));
+    await expect(next).toBeEnabled();
+    await expect(page.getByRole('button',{name:'Previous reply',exact:true})).toBeEnabled();
     expect(await page.evaluate(() => window.reads)).toEqual(['b','c']);
     const download = page.waitForEvent('download');
     await page.locator('.cgpt-ra-download').click();
